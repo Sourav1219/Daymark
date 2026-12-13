@@ -853,17 +853,14 @@ describe("TodayTasks completed section", () => {
     // Shell is now swiped open
     expect(shell).toHaveAttribute("data-swiped", "true")
 
-    // Delete button is revealed on the right with integrated circular badge
+    // Delete button is revealed on the right with an accessible icon
     const deleteBtn = screen.getByRole("button", {
       name: "Delete active task Prepare presentation",
     })
     expect(deleteBtn).toBeInTheDocument()
-    expect(
-      deleteBtn.querySelector(".today-card__swipe-delete-badge"),
-    ).toBeInTheDocument()
-    expect(
-      deleteBtn.querySelector(".today-card__swipe-delete-text"),
-    ).toHaveTextContent("Delete")
+    expect(deleteBtn).toHaveAttribute("title", "Delete task")
+    expect(deleteBtn).toHaveTextContent("")
+    expect(deleteBtn.querySelector(".today-card__swipe-lid")).toBeInTheDocument()
 
     // Click Delete button
     fireEvent.click(deleteBtn)

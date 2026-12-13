@@ -549,7 +549,7 @@ function TodayCompletedSection({
   )
 }
 
-const SWIPE_REVEAL_WIDTH = 80
+const SWIPE_REVEAL_WIDTH = 60
 
 function applyCardDragTransform(
   element: HTMLElement | null,
@@ -561,6 +561,8 @@ function applyCardDragTransform(
     element.setAttribute("data-dragging", "true")
     element.style.transition = "none"
   }
+  const reveal = Math.max(0, Math.min(1, -translateX / SWIPE_REVEAL_WIDTH))
+  element.parentElement?.style.setProperty("--reveal", String(reveal))
   element.style.transform = `translate3d(${translateX}px, 0, 0)`
 }
 
@@ -570,7 +572,7 @@ function applyCardSnapTransform(
 ) {
   if (!element) return
   element.removeAttribute("data-dragging")
-  element.style.transition = "transform 0.32s cubic-bezier(0.16, 1, 0.3, 1)"
+  element.style.transition = "transform var(--swipe-settle)"
   element.style.transform =
     translateX === 0
       ? "translate3d(0, 0, 0)"
@@ -819,7 +821,7 @@ function TodayTaskCard({
         } else if (targetX < -SWIPE_REVEAL_WIDTH) {
           // Smooth rubber-band resistance dragging left past reveal width
           const overscroll = Math.abs(targetX) - SWIPE_REVEAL_WIDTH
-          const damped = (overscroll * 0.3) / (1 + overscroll * 0.006)
+          const damped = (overscroll * 3) / (15 + overscroll)
           clampedX = -(SWIPE_REVEAL_WIDTH + damped)
         } else {
           clampedX = targetX
@@ -843,11 +845,7 @@ function TodayTaskCard({
 
       shellElementRef.current?.removeAttribute("data-dragging")
 
-      // If closed, pulling left past -34px opens it.
-      // If open, pulling right past -50px closes it.
-      const shouldOpen = isSwipedOpen
-        ? currentTranslateX.current < -50
-        : currentTranslateX.current < -34
+      const shouldOpen = currentTranslateX.current < -SWIPE_REVEAL_WIDTH / 2
 
       if (shouldOpen) {
         currentTranslateX.current = -SWIPE_REVEAL_WIDTH
@@ -863,7 +861,7 @@ function TodayTaskCard({
         wasDragged.current = false
       }, 50)
     }
-  }, [canSwipeToDelete, isSwipedOpen])
+  }, [canSwipeToDelete])
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLElement>) => {
@@ -997,10 +995,22 @@ function TodayTaskCard({
             title="Delete task"
             type="button"
           >
-            <span className="today-card__swipe-delete-badge" aria-hidden="true">
-              <Trash2 className="today-card__swipe-delete-icon" />
-            </span>
-            <span className="today-card__swipe-delete-text">Delete</span>
+            <svg
+              aria-hidden="true"
+              className="today-card__swipe-delete-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 6l1 13q.1 2 2 2h8q1.9 0 2-2l1-13M10 10v7M14 10v7" />
+              <path
+                className="today-card__swipe-lid"
+                d="M3 6h18M9 6V4q0-1.5 1.5-1.5h3Q15 2.5 15 4v2"
+              />
+            </svg>
           </button>
         </div>
       ) : null}

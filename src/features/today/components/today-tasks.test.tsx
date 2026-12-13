@@ -23,6 +23,7 @@ vi.mock("@/features/quests/application/actions", () => ({
   editQuestScheduleAction: vi.fn(),
   rescheduleMissedQuestAction: vi.fn(),
   softDeleteQuestAction: vi.fn(),
+  restoreQuestAction: vi.fn(),
 }))
 
 vi.mock(
@@ -810,8 +811,8 @@ describe("TodayTasks completed section", () => {
     expect(shell).toHaveAttribute("data-details-open", "false")
   })
 
-  it("swipes an active task from right to left to reveal delete button, then clicking deletes immediately with animation popup", async () => {
-    const { softDeleteQuestAction } =
+  it("deletes a swiped task immediately and offers non-modal Undo", async () => {
+    const { softDeleteQuestAction, restoreQuestAction } =
       await import("@/features/quests/application/actions")
     vi.mocked(softDeleteQuestAction).mockResolvedValueOnce({
       data: { id: "active-swipe-1", version: 2 },
@@ -853,14 +854,16 @@ describe("TodayTasks completed section", () => {
     // Shell is now swiped open
     expect(shell).toHaveAttribute("data-swiped", "true")
 
-    // Delete button is revealed on the right with an accessible icon
+    // Delete button is revealed on the right with an independently animated lid
     const deleteBtn = screen.getByRole("button", {
       name: "Delete active task Prepare presentation",
     })
     expect(deleteBtn).toBeInTheDocument()
+    expect(
+      deleteBtn.querySelector(".today-card__swipe-lid"),
+    ).toBeInTheDocument()
     expect(deleteBtn).toHaveAttribute("title", "Delete task")
-    expect(deleteBtn).toHaveTextContent("")
-    expect(deleteBtn.querySelector(".today-card__swipe-lid")).toBeInTheDocument()
+    expect(deleteBtn).toHaveTextContent(/^$/u)
 
     // Click Delete button
     fireEvent.click(deleteBtn)
@@ -870,8 +873,10 @@ describe("TodayTasks completed section", () => {
       screen.queryByLabelText("Prepare presentation"),
     ).not.toBeInTheDocument()
 
-    // Deletion animation popup is displayed
-    expect(screen.getByRole("dialog", { name: "Moved to Trash" })).toBeVisible()
+    // The floating Undo notice never blocks the rest of the page.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByRole("status", { name: "Moved to Trash" })).toBeVisible()
+    expect(screen.getByText("Restore by the end of today.")).toBeVisible()
     expect(screen.getByText("Prepare presentation")).toBeVisible()
 
     // Soft delete action was invoked
@@ -883,6 +888,76 @@ describe("TodayTasks completed section", () => {
     // Empty state with direct "Create task" action appears immediately without requiring screen refresh
     expect(screen.getByRole("link", { name: "Create task" })).toBeVisible()
     expect(screen.getByText("No active tasks for this date.")).toBeVisible()
+    vi.mocked(restoreQuestAction).mockResolvedValueOnce({
+      data: { id: "active-swipe-1", version: 3 },
+      ok: true,
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    })
+    expect(restoreQuestAction).toHaveBeenCalledWith({
+      questId: "active-swipe-1",
+      expectedVersion: 2,
+    })
+    expect(screen.getByLabelText("Prepare presentation")).toBeVisible()
+    expect(screen.getByRole("status", { name: "Task restored" })).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull()
+  })
+
+  it("never confirms a pending or failed Undo", async () => {
+    const { softDeleteQuestAction, restoreQuestAction } =
+      await import("@/features/quests/application/actions")
+    vi.mocked(softDeleteQuestAction).mockResolvedValueOnce({
+      ok: true,
+      data: { id: "retry", version: 2 },
+    })
+    let fail!: () => void
+    vi.mocked(restoreQuestAction).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          fail = () =>
+            resolve({
+              ok: false,
+              error: { code: "INTERNAL_ERROR", message: "Restore failed" },
+            })
+        }),
+    )
+    render(
+      <TodayTasks
+        empty={false}
+        sections={[
+          {
+            title: "My tasks",
+            cards: [
+              {
+                id: "retry",
+                priority: "medium",
+                status: "open",
+                steps: 0,
+                timeLabel: "11:00",
+                title: "Try again",
+                version: 1,
+              },
+            ],
+          },
+        ]}
+      />,
+    )
+    const card = screen.getByLabelText("Try again")
+    fireEvent.pointerDown(card, { button: 0, clientX: 100, clientY: 10 })
+    fireEvent.pointerMove(card, { buttons: 1, clientX: 40, clientY: 10 })
+    fireEvent.pointerUp(card)
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete active task Try again" }),
+    )
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    })
+    expect(screen.getByRole("button", { name: "Restoring…" })).toBeDisabled()
+    expect(screen.queryByRole("status", { name: "Task restored" })).toBeNull()
+    await act(async () => fail())
+    expect(screen.queryByRole("status", { name: "Task restored" })).toBeNull()
+    expect(screen.queryByLabelText("Try again")).toBeNull()
   })
 
   it("immediately displays the Create task empty state above missed and completed sections when the last active task is deleted", () => {

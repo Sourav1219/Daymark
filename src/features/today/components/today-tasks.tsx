@@ -6,6 +6,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -38,6 +39,7 @@ import { toast } from "sonner"
 
 import {
   completeQuestAction,
+  restoreQuestAction,
   softDeleteQuestAction,
 } from "@/features/quests/application/actions"
 import {
@@ -59,6 +61,13 @@ import {
 } from "@/features/quests/domain/quest-links"
 import type { TodayCard, TodaySection } from "@/features/today/types"
 import { triggerHaptic } from "@/lib/platform/platform-bridge"
+
+import {
+  captureFold,
+  TaskTrashNotice,
+  unfoldRestoredTask,
+  type TodayDeletion,
+} from "./task-trash-notice"
 
 const priorityIcon: Record<QuestPriority, LucideIcon> = {
   critical: Flame,
@@ -109,7 +118,11 @@ export function TodayTasks({
   const router = useRouter()
   const lastFocusedQuestId = useRef<string | null>(null)
   const glowTimer = useRef<number | null>(null)
-  const [deletedTask, setDeletedTask] = useState<DeletedTaskNotice | null>(null)
+  const [deletedTask, setDeletedTask] = useState<TodayDeletion | null>(null)
+  const dismissDeletion = useCallback((task: TodayDeletion) => {
+    setDeletedTask((current) => (current === task ? null : current))
+  }, [])
+  const restoreId = useRef<string | null>(null)
   const [rescheduledTask, setRescheduledTask] =
     useState<RestoredTaskNotice | null>(null)
   const [optimisticallyDeletedIds, setOptimisticallyDeletedIds] = useState<
@@ -297,7 +310,7 @@ export function TodayTasks({
     return () => window.cancelAnimationFrame(frame)
   }, [beginTaskGlow, focusedQuestId, visibleSections])
 
-  const deleteStarted = useCallback((task: DeletedTaskNotice) => {
+  const deleteStarted = useCallback((task: TodayDeletion) => {
     setOptimisticallyDeletedIds((current) => {
       const next = new Set(current)
       next.add(task.id)
@@ -306,13 +319,23 @@ export function TodayTasks({
     setDeletedTask(task)
   }, [])
 
-  const deleteFailed = useCallback((questId: string) => {
+  useLayoutEffect(() => {
+    if (!restoreId.current) return
+    const card = document.getElementById(todayTaskElementId(restoreId.current))
+    if (!card) return
+    restoreId.current = null
+    unfoldRestoredTask(card)
+  }, [visibleSections])
+
+  const rollbackDelete = useCallback((questId: string, restored = false) => {
+    if (restored) restoreId.current = questId
     setOptimisticallyDeletedIds((current) => {
       const next = new Set(current)
       next.delete(questId)
       return next
     })
-    setDeletedTask((current) => (current?.id === questId ? null : current))
+    if (!restored)
+      setDeletedTask((current) => (current?.id === questId ? null : current))
   }, [])
 
   return (
@@ -330,9 +353,15 @@ export function TodayTasks({
           task={rescheduledTask}
         />
       ) : null}
-      {deletedTask ? (
+      {deletedTask?.kind === "cancelled" ? (
+        <TaskTrashNotice
+          key={deletedTask.id}
+          task={deletedTask}
+          onDismiss={dismissDeletion}
+        />
+      ) : deletedTask ? (
         <TaskDeletedPopup
-          onDismiss={() => setDeletedTask(null)}
+          onDismiss={() => dismissDeletion(deletedTask)}
           task={deletedTask}
         />
       ) : null}
@@ -408,7 +437,7 @@ export function TodayTasks({
               key={section.title}
               now={now}
               onCompleted={showCompletion}
-              onDeleteFailed={deleteFailed}
+              onDeleteRollback={rollbackDelete}
               onDeleteStarted={deleteStarted}
               section={section}
             />
@@ -446,7 +475,7 @@ export function TodayTasks({
                     }`}
                     now={now}
                     onCompleted={showCompletion}
-                    onDeleteFailed={deleteFailed}
+                    onDeleteRollback={rollbackDelete}
                     onDeleteStarted={deleteStarted}
                     reopening={optimisticallyReopened.get(card.id) === null}
                   />
@@ -465,7 +494,7 @@ function TodayCompletedSection({
   historical,
   now,
   onCompleted,
-  onDeleteFailed,
+  onDeleteRollback,
   onDeleteStarted,
   section,
 }: Readonly<{
@@ -474,8 +503,8 @@ function TodayCompletedSection({
   historical: boolean
   now: number
   onCompleted: (task: CompletedTaskNotice) => void
-  onDeleteFailed: (questId: string) => void
-  onDeleteStarted: (task: DeletedTaskNotice) => void
+  onDeleteRollback: (questId: string, restored?: boolean) => void
+  onDeleteStarted: (task: TodayDeletion) => void
   section: TodaySection
 }>) {
   const [collapsed, setCollapsed] = useState(false)
@@ -538,7 +567,7 @@ function TodayCompletedSection({
                 key={`${card.id}:${card.status}`}
                 now={now}
                 onCompleted={onCompleted}
-                onDeleteFailed={onDeleteFailed}
+                onDeleteRollback={onDeleteRollback}
                 onDeleteStarted={onDeleteStarted}
               />
             </Fragment>
@@ -593,7 +622,7 @@ function TodayTaskCard({
   historical,
   now,
   onCompleted,
-  onDeleteFailed,
+  onDeleteRollback,
   onDeleteStarted,
   reopening = false,
 }: Readonly<{
@@ -603,8 +632,8 @@ function TodayTaskCard({
   historical: boolean
   now: number
   onCompleted: (task: CompletedTaskNotice) => void
-  onDeleteFailed: (questId: string) => void
-  onDeleteStarted: (task: DeletedTaskNotice) => void
+  onDeleteRollback: (questId: string, restored?: boolean) => void
+  onDeleteStarted: (task: TodayDeletion) => void
   reopening?: boolean | undefined
 }>) {
   const { selectedDate, timezone, onClassified, onRescheduled } =
@@ -694,24 +723,57 @@ function TodayTaskCard({
     if (isDiscarding) return
     triggerHaptic("heavy")
 
+    const fold =
+      kind === "cancelled"
+        ? captureFold(cardElementRef.current, actionRef.current)
+        : undefined
     clearCardTransform(cardElementRef.current)
+
+    // Undo needs the version returned by this exact delete, even on a fast tap.
+    const deletion = softDeleteQuestAction({
+      expectedVersion: card.version,
+      questId: card.id,
+    })
+
+    async function undo() {
+      try {
+        const deleted = await deletion
+        if (!deleted.ok) return false
+        const restored = await restoreQuestAction({
+          questId: card.id,
+          expectedVersion: deleted.data.version,
+        })
+        if (!restored.ok) {
+          toast.error(restored.error.message)
+          return false
+        }
+        onDeleteRollback(card.id, true)
+        router.refresh()
+        return true
+      } catch {
+        toast.error("Unable to undo. You can restore the task from Trash.")
+        return false
+      }
+    }
 
     // Remove the card/empty section and open the trash confirmation in the
     // click frame. The network mutation then confirms or rolls this back.
     flushSync(() => {
       setIsDiscarding(true)
-      onDeleteStarted({ id: card.id, kind, title: card.title })
+      onDeleteStarted({
+        id: card.id,
+        kind,
+        title: card.title,
+        ...(kind === "cancelled" ? { restore: undo, fold } : {}),
+      })
     })
 
     void (async () => {
       try {
-        const result = await softDeleteQuestAction({
-          expectedVersion: card.version,
-          questId: card.id,
-        })
+        const result = await deletion
 
         if (!result.ok) {
-          onDeleteFailed(card.id)
+          onDeleteRollback(card.id)
           toast.error(result.error.message)
           return
         }
@@ -728,7 +790,7 @@ function TodayTaskCard({
         }
         router.refresh()
       } catch {
-        onDeleteFailed(card.id)
+        onDeleteRollback(card.id)
         toast.error("The task could not be moved to Trash. Refresh and retry.")
       }
     })()
@@ -742,6 +804,7 @@ function TodayTaskCard({
     !isDiscarding &&
     !detailsOpen
 
+  const actionRef = useRef<HTMLDivElement | null>(null)
   const shellElementRef = useRef<HTMLDivElement | null>(null)
   const cardElementRef = useRef<HTMLElement | null>(null)
   const [isSwipedOpen, setIsSwipedOpen] = useState(false)
@@ -982,7 +1045,11 @@ function TodayTaskCard({
       data-swiped={isSwipedOpen}
     >
       {canSwipeToDelete ? (
-        <div aria-hidden={!isSwipedOpen} className="today-card__swipe-action">
+        <div
+          ref={actionRef}
+          aria-hidden={!isSwipedOpen}
+          className="today-card__swipe-action"
+        >
           <button
             aria-label={`Delete active task ${card.title}`}
             className="today-card__swipe-delete"

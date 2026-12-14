@@ -342,6 +342,7 @@ export function RestoreQuestScheduleDialog({
       </AlertDialogTrigger>
       <AlertDialogContent
         className="restore-schedule-dialog"
+        data-mode={mode}
         disableDefaultOverlayBlur
         overlayClassName="restore-schedule-dialog__overlay"
         placement="viewport"

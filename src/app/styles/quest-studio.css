@@ -1790,6 +1790,63 @@ Quest studio — creation-first workspace. The page borrows the
   }
 }
 
+.restore-schedule-dialog[data-mode="restore"] .restore-schedule-dialog__footer {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+  padding: 0.75rem 1.25rem calc(0.875rem + env(safe-area-inset-bottom, 0px));
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__footer
+  button {
+  grid-row: auto;
+  width: 100%;
+  min-width: 0;
+  height: 3rem;
+  padding-inline: 0.2rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.restore-schedule-dialog[data-mode="restore"] .restore-schedule-dialog__submit {
+  gap: 0.375rem;
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__submit:not(:disabled) {
+  box-shadow: 0 5px 12px -6px #2f6bf665;
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__submit
+  svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 375px) {
+  .restore-schedule-dialog[data-mode="restore"]
+    .restore-schedule-dialog__footer {
+    padding-inline: 0.875rem;
+  }
+
+  .restore-schedule-dialog[data-mode="restore"]
+    .restore-schedule-dialog__footer
+    button {
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .restore-schedule-dialog[data-mode="restore"]
+    .restore-schedule-dialog__submit
+    svg {
+    display: none;
+  }
+}
+
 @media (max-width: 420px) {
   .quest-deleted-card__recovery {
     align-items: stretch;

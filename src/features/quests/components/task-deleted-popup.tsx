@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 import { createPortal } from "react-dom"
-import { ArrowRight, Sparkles, Trash2 } from "lucide-react"
+import { ArrowRight, Check, Sparkles, Trash2 } from "lucide-react"
 
 export type DeletedTaskNotice = Readonly<{
   id: string
@@ -11,15 +11,6 @@ export type DeletedTaskNotice = Readonly<{
 }>
 
 function deletionCopy(kind: DeletedTaskNotice["kind"]) {
-  if (kind === "permanent") {
-    return {
-      description:
-        "The task has been permanently removed from Trash and can no longer be restored.",
-      eyebrow: "Clean slate",
-      title: "Task deleted",
-    }
-  }
-
   if (kind === "missed") {
     return {
       description:
@@ -44,12 +35,12 @@ export function TaskDeletedPopup({
   onDismiss: () => void
   task: DeletedTaskNotice
 }>) {
-  const copy = deletionCopy(task.kind)
+  const permanent = task.kind === "permanent"
 
   useEffect(() => {
-    const timeout = window.setTimeout(onDismiss, 8_000)
+    const timeout = window.setTimeout(onDismiss, permanent ? 2200 : 8_000)
     return () => window.clearTimeout(timeout)
-  }, [onDismiss, task.id])
+  }, [onDismiss, permanent, task.id])
 
   useEffect(() => {
     function dismissOnEscape(event: KeyboardEvent) {
@@ -60,6 +51,17 @@ export function TaskDeletedPopup({
     return () => window.removeEventListener("keydown", dismissOnEscape)
   }, [onDismiss])
 
+  if (permanent) {
+    return createPortal(
+      <div role="status" className="permanent-delete-notice">
+        <Check size={17} aria-hidden="true" /> Task deleted
+        <span className="sr-only">{task.title}</span>
+      </div>,
+      document.getElementById("app-device-viewport") ?? document.body,
+    )
+  }
+
+  const copy = deletionCopy(task.kind)
   return createPortal(
     <div className="task-created-popup__stage task-created-popup__stage--deleted">
       <div aria-hidden="true" className="task-created-popup__ambient">

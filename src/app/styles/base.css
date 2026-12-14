@@ -8,6 +8,10 @@
   --surface-base: #eaf1fe;
   --surface-elevated: #ffffff;
   --surface-overlay: #ffffff;
+  --task-sheet-background:
+    radial-gradient(ellipse 75% 170px at 95% 0, #d7e5ff, transparent),
+    radial-gradient(ellipse 68% 138px at 0 0, #ecebff, transparent),
+    linear-gradient(#f2f6ff, #f9fbff 46%, #fff 89%);
   --surface-inset: #eef3fd;
   --system-blue: #2f6bf6;
   --mana-violet: #7c5cff;

@@ -542,10 +542,18 @@ describe("Quest organisation controls", () => {
         resolve({ data: { id: "recoverable", version: 2 }, ok: true })
     })
 
-    questActions.permanentlyDeleteQuestAction.mockResolvedValue({
-      data: { id: "recoverable", version: 2 },
-      ok: true,
-    })
+    questActions.permanentlyDeleteQuestAction
+      .mockResolvedValueOnce({
+        ok: false,
+        error: {
+          code: "CONFLICT",
+          message: "The task changed. Refresh and try again.",
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { id: "recoverable", version: 2 },
+        ok: true,
+      })
     questActions.restoreQuestWithScheduleAction.mockReturnValue(restoreRequest)
     const user = userEvent.setup()
 
@@ -587,27 +595,40 @@ describe("Quest organisation controls", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete Task" }))
     const deleteDialog = screen.getByRole("alertdialog", {
-      name: "Delete this task forever?",
+      name: "Delete task forever?",
     })
     expect(deleteDialog).toHaveClass("permanent-delete-dialog")
-    expect(deleteDialog).toHaveTextContent("This cannot be undone")
-    expect(deleteDialog).toHaveTextContent("cannot be restored")
+    expect(deleteDialog).toHaveTextContent("Quest recoverable")
+    expect(deleteDialog).toHaveTextContent("Personal · Deleted at 9:00 AM")
+    expect(deleteDialog).toHaveTextContent(
+      "You won’t be able to restore this task.",
+    )
+    const cancel = within(deleteDialog).getByRole("button", { name: "Cancel" })
+    expect(cancel).toHaveFocus()
+    await user.click(cancel)
+    expect(questActions.permanentlyDeleteQuestAction).not.toHaveBeenCalled()
     await user.click(
-      within(deleteDialog).getByRole("button", { name: "Delete forever" }),
+      within(trashCard).getByRole("button", { name: "Delete Task" }),
+    )
+    const reopened = screen.getByRole("alertdialog", {
+      name: "Delete task forever?",
+    })
+    await user.click(
+      within(reopened).getByRole("button", { name: "Delete forever" }),
+    )
+    expect(await within(reopened).findByRole("alert")).toHaveTextContent(
+      "The task changed. Refresh and try again.",
+    )
+    expect(screen.queryByText("Task deleted")).not.toBeInTheDocument()
+    await user.click(
+      within(reopened).getByRole("button", { name: "Delete forever" }),
     )
     expect(questActions.permanentlyDeleteQuestAction).toHaveBeenCalledWith({
       expectedVersion: 1,
       questId: "recoverable",
     })
-    const deletedPopup = await screen.findByRole("dialog", {
-      name: "Task deleted",
-    })
-    expect(deletedPopup).toHaveTextContent("Clean slate")
-    expect(deletedPopup).toHaveTextContent("Quest recoverable")
-    expect(deletedPopup).toHaveTextContent("can no longer be restored")
-    await user.click(
-      within(deletedPopup).getByRole("button", { name: "Continue" }),
-    )
+    expect(await screen.findByText("Task deleted")).toBeVisible()
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Restore Task" }))
     const restoreTimeline = screen.getByRole("alertdialog", {

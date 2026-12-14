@@ -31,13 +31,13 @@ import { AttachmentManager } from "@/features/attachments/components/attachment-
 import type { AttachmentView } from "@/features/attachments/domain/types"
 import {
   completeQuestAction,
-  permanentlyDeleteQuestAction,
   reopenQuestAction,
   reorderQuestsAction,
   restoreQuestAction,
   softDeleteQuestAction,
   type QuestTransitionInput,
 } from "@/features/quests/application/actions"
+import { PermanentDeleteSheet } from "@/features/quests/components/permanent-delete-sheet"
 import { QuestEditForm } from "@/features/quests/components/quest-edit-form"
 import { useTaskCompletionCelebration } from "@/features/quests/components/task-completion-celebration-provider"
 import type {
@@ -296,55 +296,6 @@ function DeleteQuestControl({
   )
 }
 
-function PermanentlyDeleteQuestControl({
-  input,
-  onDeleted,
-  title,
-}: Readonly<{
-  input: QuestTransitionInput
-  onDeleted: (task: DeletedTaskNotice) => void
-  title: string
-}>) {
-  const [isPending, startTransition] = useTransition()
-  const router = useRouter()
-
-  function permanentlyDelete() {
-    startTransition(async () => {
-      try {
-        if (!navigator.onLine) {
-          toast.error(
-            "Connect to the internet before permanently deleting a task.",
-          )
-          return
-        }
-
-        const result = await permanentlyDeleteQuestAction(input)
-        if (!result.ok) {
-          toast.error(result.error.message)
-          return
-        }
-
-        onDeleted({ id: result.data.id, kind: "permanent", title })
-        router.refresh()
-      } catch {
-        toast.error("The task could not be deleted. Refresh and retry.")
-      }
-    })
-  }
-
-  return (
-    <ConfirmationDialog
-      appearance="permanent-delete"
-      confirmLabel={isPending ? "Deleting forever" : "Delete forever"}
-      description={`“${title}” will be removed from Trash and cannot be restored.`}
-      onConfirm={permanentlyDelete}
-      title="Delete this task forever?"
-      triggerLabel="Delete Task"
-      variant="destructive"
-    />
-  )
-}
-
 function QuestDates({
   quest,
   timezone,
@@ -528,11 +479,14 @@ function QuestCard({
                   title={quest.title}
                 />
               ) : null}
-              <PermanentlyDeleteQuestControl
-                input={input}
+              <PermanentDeleteSheet
                 onDeleted={onPermanentlyDeleted}
-                title={quest.title}
-              />
+                quest={quest}
+                referenceNow={referenceNow}
+                timezone={timezone}
+              >
+                <Button variant="destructive">Delete Task</Button>
+              </PermanentDeleteSheet>
             </div>
           </footer>
         </CardContent>

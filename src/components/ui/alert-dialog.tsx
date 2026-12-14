@@ -52,6 +52,7 @@ function AlertDialogContent({
   className,
   disableDefaultOverlayBlur = false,
   overlayClassName,
+  onOverlayClick,
   placement = "centered",
   portalContainer,
   size = "default",
@@ -59,6 +60,8 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   disableDefaultOverlayBlur?: boolean
   overlayClassName?: string | undefined
+  /** Alert dialogs ignore outside taps; a sheet may opt in to closing. */
+  onOverlayClick?: (() => void) | undefined
   placement?: "centered" | "viewport"
   portalContainer?: HTMLElement | null | undefined
   size?: "default" | "sm"
@@ -68,6 +71,7 @@ function AlertDialogContent({
       <AlertDialogOverlay
         className={overlayClassName}
         disableDefaultBlur={disableDefaultOverlayBlur}
+        onClick={onOverlayClick}
       />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"

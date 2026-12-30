@@ -5,16 +5,12 @@ import { completeEmailVerification } from "./helpers/complete-email-verification
 async function sheetLayout(dialog: Locator) {
   return dialog.evaluate((sheet) => {
     const bounds = sheet.getBoundingClientRect()
-    const body = sheet.querySelector(".today-sheet__body")!
-    const footer = sheet.querySelector(".quest-create-card__footer")!
     const title = sheet.querySelector('input[name="title"]')!
+    const frame = sheet.closest("#app-device-viewport")!
     return {
-      height: Math.round(bounds.height),
       titleTop: Math.round(title.getBoundingClientRect().top - bounds.top),
-      bodyHeight: body.clientHeight,
-      scrollRange: body.scrollHeight - body.clientHeight,
-      footerBottom: Math.round(
-        bounds.bottom - footer.getBoundingClientRect().bottom,
+      bottomGap: Math.round(
+        frame.getBoundingClientRect().bottom - bounds.bottom,
       ),
     }
   })
@@ -50,7 +46,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
     )
   })
   const newLayout = await sheetLayout(dialog)
-  expect(newLayout.scrollRange).toBeGreaterThan(0)
+  expect(newLayout.bottomGap).toBeGreaterThan(0)
   await dialog.getByRole("button", { name: "Anytime", exact: true }).click()
   await dialog.getByRole("button", { name: "Create Task" }).click()
   const task = page.getByRole("article", { name: "Playing", exact: true })
@@ -71,7 +67,12 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
     dialog.getByRole("button", { name: "Tomorrow", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
-  await expect.poll(() => sheetLayout(dialog)).toEqual(newLayout)
+  await expect
+    .poll(() => sheetLayout(dialog))
+    .toEqual({
+      titleTop: newLayout.titleTop,
+      bottomGap: 0,
+    })
   await dialog.getByLabel("Task title").fill("Play tennis")
   await dialog.getByRole("button", { name: "Anytime" }).click()
   await dialog.getByRole("button", { name: "Save changes" }).click()

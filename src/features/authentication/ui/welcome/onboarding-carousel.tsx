@@ -102,8 +102,8 @@ export function FitToSpace({
 }
 
 const wordVariants = {
-  hidden: { filter: "blur(8px)", opacity: 0, y: 14 },
-  shown: { filter: "blur(0px)", opacity: 1, y: 0 },
+  hidden: { opacity: 0, y: 9 },
+  shown: { opacity: 1, y: 0 },
 }
 
 function Title({
@@ -141,8 +141,8 @@ function Title({
                       : {}
                   }
                   transition={{
-                    delay,
-                    duration: 0.5,
+                    delay: active ? delay : 0,
+                    duration: reduceMotion ? 0 : active ? 0.56 : 0.16,
                     ease: [0.22, 1, 0.36, 1],
                   }}
                   variants={wordVariants}
@@ -171,6 +171,7 @@ function Slide({
   progress: MotionValue<number>
   width: number
 }>) {
+  const reduceMotion = useWelcomeReducedMotion()
   // -1 = one page to the left, 0 = centred, 1 = one page to the right.
   const offset = useTransform(progress, (value) => index - value)
   // The art trails the finger (depth); the text leads and fades.
@@ -219,7 +220,14 @@ function Slide({
         style={{ opacity: textOpacity, x: textX }}
       >
         <Title active={active} page={page} />
-        <p className="wl-body">{page.body}</p>
+        <motion.p
+          className="wl-body"
+          initial={active && !reduceMotion ? { opacity: 0, y: 5 } : false}
+          animate={{ opacity: active ? 1 : 0.55, y: active ? 0 : 4 }}
+          transition={{ duration: reduceMotion ? 0 : 0.32, ease: "easeOut" }}
+        >
+          {page.body}
+        </motion.p>
       </motion.div>
     </section>
   )
@@ -540,12 +548,15 @@ export function OnboardingCarousel({
         >
           <AnimatePresence initial={false} mode="popLayout">
             <motion.span
-              animate={{ filter: "blur(0px)", opacity: 1, y: 0 }}
+              animate={{ opacity: 1, y: 0 }}
               className="inline-flex items-center gap-2"
-              exit={{ filter: "blur(6px)", opacity: 0, y: -12 }}
-              initial={{ filter: "blur(6px)", opacity: 0, y: 12 }}
+              exit={{ opacity: 0, y: -5 }}
+              initial={{ opacity: 0, y: 5 }}
               key={isLast ? "start" : "next"}
-              transition={{ duration: 0.28 }}
+              transition={{
+                duration: reduceMotion ? 0 : 0.22,
+                ease: "easeOut",
+              }}
             >
               {isLast ? "Get started" : "Continue"}
               <ArrowRight aria-hidden="true" className="size-5" />

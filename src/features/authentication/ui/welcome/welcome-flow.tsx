@@ -149,7 +149,7 @@ export function WelcomeFlow({
     setWatchedIntro(true)
     setReveal(origin)
     // Keep the intro painted underneath until the circle has covered it.
-    setIntroBehind(true)
+    setIntroBehind(!reduceMotion)
     setStage("sheet")
   }
 
@@ -174,8 +174,12 @@ export function WelcomeFlow({
         {current === "intro" || introBehind ? (
           <motion.div
             animate={{ opacity: 1 }}
+            aria-hidden={introBehind}
             className="wl-edge-to-edge"
-            initial={stage === "intro" ? { opacity: 0 } : false}
+            inert={introBehind}
+            initial={
+              !reduceMotion && stage === "intro" ? { opacity: 0 } : false
+            }
             transition={{ duration: 0.3 }}
           >
             <OnboardingCarousel onFinish={finishIntro} pages={pages} />
@@ -187,11 +191,11 @@ export function WelcomeFlow({
             className="wl-edge-to-edge"
             initial={revealing ? { clipPath: circle("0px") } : false}
             onAnimationComplete={() => setIntroBehind(false)}
-            transition={{ duration: 0.65, ease: [0.65, 0, 0.35, 1] }}
+            transition={{ duration: 0.48, ease: [0.4, 0, 0.2, 1] }}
           >
             <WelcomeSheet
               currentUser={currentUser}
-              entranceDelay={revealing ? 0.42 : 0.2}
+              entranceDelay={revealing ? 0.24 : 0.12}
               googleAuthConfigured={googleAuthConfigured}
               nextPath={nextPath}
               oauthError={oauthError}

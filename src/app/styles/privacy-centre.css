@@ -185,7 +185,13 @@
   border: 1px solid #dce5f6;
   border-radius: 17px;
   box-shadow: 0 2px 6px #24448006;
-  transition: none;
+  transition: border-color 180ms var(--ease-system);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .privacy-accordion-card[open] > .policy-body {
+    animation: var(--content-arrival);
+    animation-duration: 240ms;
+  }
 }
 .policy-list .privacy-accordion-card[open] {
   border-color: #bcd1ff;

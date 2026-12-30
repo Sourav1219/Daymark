@@ -1371,19 +1371,19 @@
   align-items: center;
   grid-template-columns: 2.95rem 1.15rem minmax(0, 1fr);
   column-gap: 0.25rem;
-  animation: td-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: var(--content-arrival);
 }
 
 .today-timeline__row:nth-child(2) {
-  animation-delay: 60ms;
+  animation-delay: 35ms;
 }
 
 .today-timeline__row:nth-child(3) {
-  animation-delay: 120ms;
+  animation-delay: 70ms;
 }
 
 .today-timeline__row:nth-child(n + 4) {
-  animation-delay: 180ms;
+  animation-delay: 105ms;
 }
 
 .today-timeline__time {
@@ -2476,7 +2476,7 @@
 
   .today-card__check[data-done="true"]::after {
     position: absolute;
-    inset: .5rem;
+    inset: 0.5rem;
     border-radius: 50%;
     border: 1px solid var(--td-green);
     content: "";
@@ -2499,7 +2499,12 @@
 
   .today-page .today-section .today-card[data-done="true"]::after {
     background: linear-gradient(
-      105deg, transparent, #ffb62755, #ffffffb5, #ffb62722, transparent
+      105deg,
+      transparent,
+      #ffb62755,
+      #ffffffb5,
+      #ffb62722,
+      transparent
     );
     animation: td-golden-sweep 375ms 36ms ease-in-out both;
   }
@@ -2523,8 +2528,14 @@
 }
 
 @keyframes td-check-ripple {
-  from { opacity: .72; transform: scale(.95); }
-  to { opacity: 0; transform: scale(1.65); }
+  from {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.65);
+  }
 }
 
 @keyframes td-check-glow {
@@ -2535,15 +2546,29 @@
 }
 
 @keyframes td-check-in {
-  12% { transform: scale(.84); }
-  50% { transform: scale(1.25); }
-  84% { transform: scale(.95); }
+  12% {
+    transform: scale(0.84);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+  84% {
+    transform: scale(0.95);
+  }
 }
 
 @keyframes td-golden-sweep {
-  from { opacity: 0; transform: translateX(310%) skewX(-12deg); }
-  50% { opacity: 1; }
-  to { opacity: 0; transform: translateX(0) skewX(-12deg); }
+  from {
+    opacity: 0;
+    transform: translateX(310%) skewX(-12deg);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(0) skewX(-12deg);
+  }
 }
 
 .today-completion-spark {

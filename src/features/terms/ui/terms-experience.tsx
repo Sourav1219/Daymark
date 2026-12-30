@@ -434,6 +434,7 @@ export function TermsExperience({ loading = false }: { loading?: boolean }) {
             </button>
           </div>
           <section
+            key={activeCategory}
             aria-label="Terms of service clauses"
             className="policy-list"
           >

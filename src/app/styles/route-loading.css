@@ -560,7 +560,7 @@
    scale or translation and make the page appear to jump. */
 @keyframes route-content-reveal {
   from {
-    opacity: 0.86;
+    opacity: 0.35;
   }
   to {
     opacity: 1;
@@ -572,7 +572,6 @@
     .enter-up,
     .quest-overview,
     .quest-studio__panel,
-    .quest-create-card,
     .profile-header,
     .profile-hero,
     .profile-editor,
@@ -583,8 +582,8 @@
     .progress-pace-card,
     .progress-streak-card,
     .progress-timeline li
-  ) {
-  animation: route-content-reveal 160ms ease-out both;
+  ):where(:not(.exact-route-loading *)) {
+  animation: route-content-reveal 280ms var(--motion-ease-emphasized) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -593,7 +592,6 @@
       .enter-up,
       .quest-overview,
       .quest-studio__panel,
-      .quest-create-card,
       .profile-header,
       .profile-hero,
       .profile-editor,

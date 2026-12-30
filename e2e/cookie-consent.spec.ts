@@ -91,9 +91,21 @@ test("welcome cookie choices share the sheet and restore the sign-up state", asy
   await expect(choices).toBeVisible()
   await expect(page.locator(".cookie-sheet__overlay")).toHaveCount(0)
   await expect(welcome).toHaveCSS("opacity", "0")
+  // The sheet can still be settling. Compare both rectangles in the same frame.
   await expect
-    .poll(() => choices.boundingBox())
-    .toEqual(await sheet.boundingBox())
+    .poll(() =>
+      choices.evaluate((dialog) => {
+        const panel = dialog.closest(".wl-sheet")!.getBoundingClientRect()
+        const bounds = dialog.getBoundingClientRect()
+        return (
+          bounds.x === panel.x &&
+          bounds.y === panel.y &&
+          bounds.width === panel.width &&
+          bounds.height === panel.height
+        )
+      }),
+    )
+    .toBe(true)
   await choices.getByRole("checkbox").click()
   await page.keyboard.press("Escape")
   await expect(settings).toBeFocused()

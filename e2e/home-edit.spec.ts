@@ -1,6 +1,24 @@
 import { randomUUID } from "node:crypto"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator } from "@playwright/test"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
+
+async function sheetLayout(dialog: Locator) {
+  return dialog.evaluate((sheet) => {
+    const bounds = sheet.getBoundingClientRect()
+    const body = sheet.querySelector(".today-sheet__body")!
+    const footer = sheet.querySelector(".quest-create-card__footer")!
+    const title = sheet.querySelector('input[name="title"]')!
+    return {
+      height: Math.round(bounds.height),
+      titleTop: Math.round(title.getBoundingClientRect().top - bounds.top),
+      bodyHeight: body.clientHeight,
+      scrollRange: body.scrollHeight - body.clientHeight,
+      footerBottom: Math.round(
+        bounds.bottom - footer.getBoundingClientRect().bottom,
+      ),
+    }
+  })
+}
 
 test("edit an Anytime task from Home, schedule it and move it back", async ({
   page,
@@ -8,7 +26,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
 }) => {
   test.setTimeout(150000)
   page.setDefaultTimeout(20000)
-  await page.setViewportSize({ width: 375, height: 812 })
+  await page.setViewportSize({ width: 375, height: 650 })
   await page.goto("/sign-up")
   await page.getByLabel("Name").fill("Home Editor")
   await page.getByLabel("Email").fill(`editor-${randomUUID()}@example.com`)
@@ -22,6 +40,18 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await page.getByRole("button", { name: "New task", exact: true }).click()
   const dialog = page.getByRole("dialog")
   await dialog.getByLabel("Task title").fill("Playing")
+  await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await expect(dialog).toHaveAttribute("data-step", "3")
+  await dialog.evaluate(async (sheet) => {
+    await Promise.all(
+      sheet
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => {})),
+    )
+  })
+  const newLayout = await sheetLayout(dialog)
+  expect(newLayout.scrollRange).toBeGreaterThan(0)
+  await dialog.getByRole("button", { name: "Anytime", exact: true }).click()
   await dialog.getByRole("button", { name: "Create Task" }).click()
   const task = page.getByRole("article", { name: "Playing", exact: true })
   await expect(task).toBeVisible()
@@ -40,6 +70,8 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await expect(
     dialog.getByRole("button", { name: "Tomorrow", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")
+  await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await expect.poll(() => sheetLayout(dialog)).toEqual(newLayout)
   await dialog.getByLabel("Task title").fill("Play tennis")
   await dialog.getByRole("button", { name: "Anytime" }).click()
   await dialog.getByRole("button", { name: "Save changes" }).click()

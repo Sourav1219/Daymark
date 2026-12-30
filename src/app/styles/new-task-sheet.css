@@ -529,29 +529,31 @@
   }
 }
 
-/* The editor has its own close button and covers the navigation bar. */
-.today-sheet.task-editor {
-  --sheet-floor: var(--sheet-covered, 0px);
-  --keyboard-fill: 0 min(7rem, var(--sheet-floor)) 0 #fff;
+/* The editor has its own close button. Hide the raised New control while
+   editing so it does not peek over the shared footer. */
+.device-frame:has(.task-editor) .tab-new {
+  visibility: hidden;
 }
 
-.task-editor .today-sheet__head > div {
-  min-width: 0;
+.today-sheet.task-editor .today-sheet__head {
+  position: relative;
 }
 .task-editor__close {
+  position: absolute;
+  inset-inline-end: 1.15rem;
+  top: 50%;
+  translate: 0 -50%;
   display: grid;
   place-items: center;
-  flex: 0 0 44px;
+  width: 44px;
   height: 44px;
   background: #ffffffcb;
   color: var(--td-ink);
   border-radius: 50%;
 }
-.task-editor .quest-create-card__footer {
-  padding-bottom: max(
-    0.8rem,
-    calc(env(safe-area-inset-bottom, 0px) - var(--sheet-floor))
-  );
+.task-editor[data-compact] .task-editor__close {
+  width: 36px;
+  height: 36px;
 }
 .task-editor .quest-composer__submit {
   color: white;

@@ -165,8 +165,10 @@ export function EditTaskSheet({
         <div className="today-sheet__head">
           <div>
             <DialogTitle className="today-sheet__title">Edit task</DialogTitle>
-            <DialogDescription className="sr-only">
-              {quest.title}
+            <DialogDescription className="today-sheet__description">
+              {step === 1
+                ? "Start with a title. You can set a time next."
+                : "Choose a day or keep it flexible."}
             </DialogDescription>
           </div>
           <button

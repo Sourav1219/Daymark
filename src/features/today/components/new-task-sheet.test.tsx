@@ -48,6 +48,40 @@ function openSheet() {
 }
 
 describe("NewTaskSheet, step by step", () => {
+  it("tracks the keyboard and viewport pan while the sheet is open", async () => {
+    const viewport = Object.assign(new EventTarget(), {
+      height: 844,
+      offsetTop: 0,
+    })
+    vi.stubGlobal("visualViewport", viewport)
+    const frame = document.createElement("div")
+    frame.id = "app-device-viewport"
+    document.body.append(frame)
+    frame.getBoundingClientRect = () => new DOMRect(0, 0, 390, 844)
+    try {
+      const sheet = openSheet()
+      const inset = () => sheet.style.getPropertyValue("--sheet-covered")
+      expect(inset()).toBe("0px")
+      viewport.height = 460
+      viewport.dispatchEvent(new Event("resize"))
+      await waitFor(() => expect(inset()).toBe("384px"))
+      viewport.offsetTop = 80
+      viewport.dispatchEvent(new Event("scroll"))
+      await waitFor(() => expect(inset()).toBe("304px"))
+      expect(sheet.style.getPropertyValue("--sheet-top")).toBe("80px")
+      viewport.height = 844
+      viewport.offsetTop = 0
+      viewport.dispatchEvent(new Event("resize"))
+      await waitFor(() => expect(inset()).toBe("0px"))
+      expect(sheet.style.getPropertyValue("--sheet-top")).toBe("0px")
+      fireEvent.click(within(sheet).getByRole("button", { name: "Close" }))
+      await waitFor(() => expect(sheet).not.toBeInTheDocument())
+    } finally {
+      vi.unstubAllGlobals()
+      frame.remove()
+    }
+  })
+
   it("starts on the title and keeps the future Home day for quick saves and When", async () => {
     const date = addDaysToLocalDate(new Date().toISOString().slice(0, 10), 1)
     render(

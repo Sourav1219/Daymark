@@ -12,14 +12,15 @@
 /* The sheet rises from the top of the bottom bar, whose raised × stays in
    view to close it (see redesign.css); the bar keeps the safe area. */
 .today-sheet {
-  --sheet-floor: var(--app-tabbar-height, 0px);
+  --sheet-floor: max(var(--app-tabbar-height, 0px), var(--sheet-covered, 0px));
+  --sheet-room: calc(100% - var(--sheet-floor) - var(--sheet-top, 0px));
   position: absolute;
   z-index: 121;
   right: 0;
   bottom: var(--sheet-floor);
   left: 0;
   display: flex;
-  max-height: calc(92% - var(--sheet-floor));
+  max-height: min(calc(92% - var(--sheet-floor)), var(--sheet-room));
   flex-direction: column;
   border-radius: 26px 26px 0 0;
   background: var(--task-sheet-background);
@@ -135,8 +136,8 @@
 }
 
 .today-sheet[data-step="3"] {
-  height: calc(100% - var(--sheet-floor));
-  max-height: none;
+  height: var(--sheet-room);
+  max-height: var(--sheet-room);
   padding-top: env(safe-area-inset-top, 0px);
   border-radius: 0;
   box-shadow: none;
@@ -209,6 +210,28 @@
 .today-sheet .quest-composer__submit:disabled {
   opacity: 0.45;
   box-shadow: none;
+}
+
+/* Keep the input and Create visible together above tall keyboards. */
+.today-sheet[data-compact] {
+  max-height: var(--sheet-room);
+}
+
+.today-sheet[data-compact] .today-sheet__description {
+  display: none;
+}
+
+.today-sheet[data-compact] .today-sheet__head {
+  padding-block: 0.2rem;
+}
+
+.today-sheet[data-compact] .today-sheet__title {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.today-sheet[data-compact] .quest-create-card__footer {
+  padding-bottom: 0.5rem;
 }
 
 /* Each step's new fields rise in softly, a beat after the sheet grows. */
@@ -298,6 +321,14 @@
   min-height: 4.25rem;
   height: 4.25rem;
   resize: none;
+}
+
+.today-sheet[data-compact]
+  .quest-create-card
+  .quest-fields__description
+  textarea {
+  min-height: 3rem;
+  height: 3rem;
 }
 
 .today-sheet

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { parseEnv } from "node:util"
 
+import { databaseTls } from "./src/db/database-tls"
 import { defineConfig } from "drizzle-kit"
 
 const production = process.env.NODE_ENV === "production"
@@ -46,7 +47,7 @@ export default defineConfig({
   out: "./drizzle",
   dbCredentials: {
     url: migrationDatabaseUrl,
-    ...(production ? { ssl: "verify-full" as const } : {}),
+    ...(production ? { ssl: databaseTls(migrationDatabaseUrl) } : {}),
   },
   migrations: {
     table: "__drizzle_migrations",

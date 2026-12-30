@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 
+import { databaseTls } from "./database-tls"
 import * as schema from "@/db/schema"
 import { isLoopbackE2ETestEnvironment } from "@/lib/env/schema"
 import { readServerEnv } from "@/lib/env/server"
@@ -34,7 +35,7 @@ function createPostgresClient(databaseUrl: string, verifyTls: boolean) {
     max: keepDevelopmentConnectionsWarm ? 12 : 3,
     max_lifetime: keepDevelopmentConnectionsWarm ? 30 * 60 : 60,
     prepare: false,
-    ...(verifyTls ? { ssl: "verify-full" as const } : {}),
+    ...(verifyTls ? { ssl: databaseTls(databaseUrl) } : {}),
   })
 }
 

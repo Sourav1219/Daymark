@@ -104,3 +104,34 @@ test("welcome cookie choices share the sheet and restore the sign-up state", asy
   await choices.getByRole("button", { name: "Back to welcome" }).click()
   await expect(settings).toBeFocused()
 })
+
+test("Contact support returns to the same welcome sheet with essential storage only", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto("/sign-in", { waitUntil: "networkidle" })
+  await page.getByRole("button", { name: "Skip", exact: true }).click()
+  const contact = page.getByRole("link", { name: "Contact support" })
+  const sheet = page.locator(".wl-sheet__welcome")
+  for (const back of ["app", "browser"]) {
+    await contact.focus()
+    await contact.scrollIntoViewIfNeeded()
+    const offset = await sheet.evaluate((element) => element.scrollTop)
+    await contact.press("Enter")
+    await expect(page.locator("main.contact-page form")).toBeVisible()
+    if (back === "app")
+      await page.getByRole("link", { name: "Back", exact: true }).click()
+    else await page.goBack()
+    await expect(
+      page.getByRole("heading", { name: "Create your account" }),
+    ).toBeVisible()
+    await expect
+      .poll(() => sheet.evaluate((element) => element.scrollTop))
+      .toBe(offset)
+    await expect(contact).toBeInViewport()
+  }
+  await page.getByRole("button", { name: "See the intro" }).click()
+  await expect(
+    page.getByRole("button", { name: "Skip", exact: true }),
+  ).toBeVisible()
+})

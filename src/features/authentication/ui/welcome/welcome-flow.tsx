@@ -66,6 +66,16 @@ function subscribe() {
   return () => undefined
 }
 
+// This return point belongs only to the history entry that opened Contact.
+// A new visit still follows the visitor's intro and cookie preferences.
+function readSupportReturn(): { returning: boolean; scrollTop: number } | null {
+  const saved = window.history.state?.traketoWelcome
+  return typeof saved?.returning === "boolean" &&
+    Number.isFinite(saved.scrollTop)
+    ? saved
+    : null
+}
+
 function readSeen() {
   try {
     return window.localStorage.getItem(onboardingSeenStorageKey) === "1"
@@ -119,8 +129,15 @@ export function WelcomeFlow({
   const [reveal, setReveal] = useState<Origin | null>(null)
   const [introBehind, setIntroBehind] = useState(false)
 
-  const current = stage ?? (offerIntro && !seenBefore ? "intro" : "sheet")
-  const returning = (!offerIntro || seenBefore) && !watchedIntro
+  const supportReturn = useSyncExternalStore(
+    subscribe,
+    readSupportReturn,
+    () => null,
+  )
+  const current =
+    stage ?? (offerIntro && !seenBefore && !supportReturn ? "intro" : "sheet")
+  const returning =
+    supportReturn?.returning ?? ((!offerIntro || seenBefore) && !watchedIntro)
   const revealing = reveal !== null && !reduceMotion
 
   function finishIntro(intent: FinishIntent, origin: Origin) {
@@ -137,6 +154,12 @@ export function WelcomeFlow({
   }
 
   function replayIntro() {
+    if (window.history.state?.traketoWelcome) {
+      window.history.replaceState(
+        { ...window.history.state, traketoWelcome: null },
+        "",
+      )
+    }
     setReveal(null)
     setIntroBehind(false)
     setStage("intro")
@@ -176,6 +199,7 @@ export function WelcomeFlow({
               onSignIn={onSignIn}
               onSignUp={onSignUp}
               returning={returning}
+              restoreScroll={supportReturn?.scrollTop}
             />
           </motion.div>
         ) : null}

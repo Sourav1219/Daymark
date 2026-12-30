@@ -92,6 +92,7 @@ export function WelcomeSheet({
   onSignIn,
   onSignUp,
   returning,
+  restoreScroll,
 }: Readonly<{
   currentUser?: { name: string } | null | undefined
   entranceDelay?: number
@@ -102,6 +103,7 @@ export function WelcomeSheet({
   onSignIn: () => void
   onSignUp: (agreements: RegistrationAgreements) => void
   returning: boolean
+  restoreScroll?: number | undefined
 }>) {
   const { openPreferences } = useCookieConsent()
   const reduceMotion = useWelcomeReducedMotion()
@@ -113,6 +115,7 @@ export function WelcomeSheet({
   const agreed = termsAccepted && privacyNoticeAcknowledged
   const showAgreementError = needsAgreements && !agreed
   const scroller = useRef<HTMLDivElement>(null)
+  const sheetBody = useRef<HTMLDivElement>(null)
   const primary = useRef<HTMLDivElement>(null)
   const [heroHeight, setHeroHeight] = useState<number | null>(null)
 
@@ -136,6 +139,16 @@ export function WelcomeSheet({
     measure()
     return () => observer.disconnect()
   }, [])
+
+  useLayoutEffect(() => {
+    if (
+      heroHeight !== null &&
+      restoreScroll !== undefined &&
+      sheetBody.current
+    ) {
+      sheetBody.current.scrollTop = restoreScroll
+    }
+  }, [heroHeight, restoreScroll])
 
   function requireAgreements() {
     setNeedsAgreements(true)
@@ -257,7 +270,9 @@ export function WelcomeSheet({
           animate={{ y: 0 }}
           aria-labelledby="welcome-sheet-title"
           className="wl-sheet relative z-10 min-h-0 flex-1 overflow-clip rounded-t-[32px] bg-white"
-          initial={reduceMotion ? false : { y: "100%" }}
+          initial={
+            reduceMotion || restoreScroll !== undefined ? false : { y: "100%" }
+          }
           style={{
             boxShadow: "0 -12px 40px -20px rgba(10, 30, 90, 0.5)",
           }}
@@ -269,6 +284,7 @@ export function WelcomeSheet({
           }}
         >
           <div
+            ref={sheetBody}
             className="wl-sheet__welcome absolute inset-0 overflow-y-auto overscroll-contain px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{ paddingBottom: "calc(var(--wl-inset-bottom) + 10px)" }}
           >
@@ -332,6 +348,18 @@ export function WelcomeSheet({
               <Link
                 className="min-h-8 basis-full text-center leading-8 underline"
                 href="/contact"
+                onNavigate={() => {
+                  window.history.replaceState(
+                    {
+                      ...window.history.state,
+                      traketoWelcome: {
+                        returning,
+                        scrollTop: sheetBody.current?.scrollTop ?? 0,
+                      },
+                    },
+                    "",
+                  )
+                }}
               >
                 Contact support
               </Link>

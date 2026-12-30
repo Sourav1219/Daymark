@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import LegalLoading from "@/app/(legal)/loading"
 import { RouteLoadingScreen } from "./route-loading-screen"
 
 const navigationState = vi.hoisted(() => ({ pathname: "/quests" }))
@@ -14,6 +15,13 @@ vi.mock("next/navigation", () => ({
 describe("RouteLoadingScreen", () => {
   beforeEach(() => {
     navigationState.pathname = "/quests"
+  })
+
+  it("keeps the shared Contact fallback inside the device frame", () => {
+    navigationState.pathname = "/contact"
+    render(<LegalLoading />)
+    const loading = screen.getByRole("status", { name: "Loading Contact us" })
+    expect(loading.closest(".device-frame.contact-frame")).toBeInTheDocument()
   })
 
   it("keeps a Tasks page refresh on the Tasks page shape", () => {

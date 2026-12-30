@@ -14,6 +14,7 @@ import {
 } from "react"
 import Link from "next/link"
 import {
+  ArrowLeft,
   Cookie,
   ChevronRight,
   ShieldCheck,
@@ -168,15 +169,23 @@ export function CookieConsentProvider({
     [consent, openPreferences, registerInlineNotice],
   )
 
+  const welcomeView =
+    isOpen && showChoices
+      ? document.getElementById("welcome-cookie-view")
+      : null
   const closeButton = (
     <button
-      aria-label="Close cookie settings"
+      aria-label={welcomeView ? "Back to welcome" : "Close cookie settings"}
       className={showChoices ? "cookie-sheet__close" : "cookie-consent__close"}
       disabled={pending}
       onClick={closePreferences}
       type="button"
     >
-      <X aria-hidden="true" size={17} />
+      {welcomeView ? (
+        <ArrowLeft aria-hidden="true" size={20} />
+      ) : (
+        <X aria-hidden="true" size={17} />
+      )}
     </button>
   )
   const errorMessage = error ? (
@@ -243,9 +252,13 @@ export function CookieConsentProvider({
             }}
           >
             <Dialog.Portal
-              container={document.getElementById("app-device-viewport")}
+              container={
+                welcomeView ?? document.getElementById("app-device-viewport")
+              }
             >
-              <Dialog.Overlay className="cookie-sheet__overlay" />
+              {!welcomeView && (
+                <Dialog.Overlay className="cookie-sheet__overlay" />
+              )}
               <Dialog.Content
                 aria-modal="true"
                 className="cookie-sheet"
@@ -256,58 +269,61 @@ export function CookieConsentProvider({
               >
                 <span aria-hidden="true" className="cookie-sheet__grip" />
                 <header>
+                  {welcomeView && closeButton}
                   <Dialog.Title>Manage cookie choices</Dialog.Title>
-                  {closeButton}
+                  {!welcomeView && closeButton}
                 </header>
                 <Dialog.Description className="sr-only">
                   Choose what Traketo can remember on this device.
                 </Dialog.Description>
-                <section
-                  className="cookie-sheet__list"
-                  aria-label="Cookie choices"
-                >
-                  <div className="cookie-sheet__row">
-                    <span className="cookie-sheet__icon">
-                      <ShieldCheck aria-hidden="true" size={19} />
-                    </span>
-                    <div>
-                      <strong>Essential cookies &amp; storage</strong>
-                      <p>Keep you signed in securely.</p>
-                    </div>
-                    <span className="cookie-sheet__badge">Always active</span>
-                  </div>
-                  <label className="cookie-sheet__row">
-                    <span className="cookie-sheet__icon">
-                      <SlidersHorizontal aria-hidden="true" size={18} />
-                    </span>
-                    <span>
-                      <strong>Optional preferences</strong>
-                      <span id="optional-storage-description">
-                        Remember which alerts you’ve read and notices you’ve
-                        dismissed.
+                <div className="cookie-sheet__details">
+                  <section
+                    className="cookie-sheet__list"
+                    aria-label="Cookie choices"
+                  >
+                    <div className="cookie-sheet__row">
+                      <span className="cookie-sheet__icon">
+                        <ShieldCheck aria-hidden="true" size={19} />
                       </span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      aria-label="Toggle optional preferences"
-                      aria-describedby="optional-storage-description"
-                      checked={customPreferencesAllowed}
-                      disabled={pending}
-                      onChange={(e) =>
-                        setExplicitPreferencesAllowed(e.target.checked)
-                      }
-                    />
-                  </label>
-                </section>
-                <Link
-                  className="cookie-sheet__policy"
-                  href="/privacy"
-                  onNavigate={closePreferences}
-                  prefetch={false}
-                >
-                  Read our privacy policy{" "}
-                  <ChevronRight aria-hidden="true" size={15} />
-                </Link>
+                      <div>
+                        <strong>Essential cookies &amp; storage</strong>
+                        <p>Keep you signed in securely.</p>
+                      </div>
+                      <span className="cookie-sheet__badge">Always active</span>
+                    </div>
+                    <label className="cookie-sheet__row">
+                      <span className="cookie-sheet__icon">
+                        <SlidersHorizontal aria-hidden="true" size={18} />
+                      </span>
+                      <span>
+                        <strong>Optional preferences</strong>
+                        <span id="optional-storage-description">
+                          Remember which alerts you’ve read and notices you’ve
+                          dismissed.
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        aria-label="Toggle optional preferences"
+                        aria-describedby="optional-storage-description"
+                        checked={customPreferencesAllowed}
+                        disabled={pending}
+                        onChange={(e) =>
+                          setExplicitPreferencesAllowed(e.target.checked)
+                        }
+                      />
+                    </label>
+                  </section>
+                  <Link
+                    className="cookie-sheet__policy"
+                    href="/privacy"
+                    onNavigate={closePreferences}
+                    prefetch={false}
+                  >
+                    Read our privacy policy{" "}
+                    <ChevronRight aria-hidden="true" size={15} />
+                  </Link>
+                </div>
                 {errorMessage}
                 <div className="cookie-sheet__actions">
                   <button

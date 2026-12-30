@@ -147,7 +147,7 @@ export function WelcomeFlow({
 
   return (
     <main className="wl-live">
-      <div className="wl-flow">
+      <div className="wl-flow" id="app-device-viewport">
         {current === "intro" || introBehind ? (
           <motion.div
             animate={{ opacity: 1 }}

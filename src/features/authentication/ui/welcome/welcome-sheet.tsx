@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { motion, useAnimationControls } from "motion/react"
-import { ArrowRight, Check, Cookie, Mail } from "lucide-react"
+import { ArrowRight, Check, Mail } from "lucide-react"
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { BrandIcon } from "@/components/brand/traketo-brand"
@@ -103,7 +103,7 @@ export function WelcomeSheet({
   onSignUp: (agreements: RegistrationAgreements) => void
   returning: boolean
 }>) {
-  const { consent, openPreferences } = useCookieConsent()
+  const { openPreferences } = useCookieConsent()
   const reduceMotion = useWelcomeReducedMotion()
   const [termsAccepted, setTermsAccepted] = useState(false)
   const [privacyNoticeAcknowledged, setPrivacyNoticeAcknowledged] =
@@ -256,11 +256,10 @@ export function WelcomeSheet({
         <motion.section
           animate={{ y: 0 }}
           aria-labelledby="welcome-sheet-title"
-          className="wl-sheet relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-t-[32px] bg-white px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="wl-sheet relative z-10 min-h-0 flex-1 overflow-clip rounded-t-[32px] bg-white"
           initial={reduceMotion ? false : { y: "100%" }}
           style={{
             boxShadow: "0 -12px 40px -20px rgba(10, 30, 90, 0.5)",
-            paddingBottom: "calc(var(--wl-inset-bottom) + 10px)",
           }}
           transition={{
             damping: 30,
@@ -269,70 +268,76 @@ export function WelcomeSheet({
             type: "spring",
           }}
         >
-          <div className="flex shrink-0 flex-col gap-2.5" ref={primary}>
-            <span
-              aria-hidden="true"
-              className="mx-auto h-1 w-9 shrink-0 rounded-full"
-              style={{ background: "#d5dceb" }}
-            />
-            <h1
-              className="wl-display mt-1 !text-[24px]"
-              id="welcome-sheet-title"
-            >
-              {returning ? "Welcome back" : "Create your account"}
-            </h1>
-
-            {currentUser ? (
-              <TapButton
-                className="!min-h-[52px]"
-                href="/today"
-                variant="filled"
-              >
-                Continue as {currentUser.name}
-                <ArrowRight aria-hidden="true" className="size-5" />
-              </TapButton>
-            ) : null}
-
-            {returning ? (
-              <>
-                {signIn}
-                {divider("New to Traketo?")}
-                {newAccount}
-              </>
-            ) : (
-              <>
-                {newAccount}
-                {signIn}
-              </>
-            )}
-          </div>
-
           <div
-            className="mt-5 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] font-semibold"
-            style={{ color: "var(--wl-muted)" }}
+            className="wl-sheet__welcome absolute inset-0 overflow-y-auto overscroll-contain px-6 pt-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ paddingBottom: "calc(var(--wl-inset-bottom) + 10px)" }}
           >
-            <button
-              className="inline-flex min-h-8 items-center gap-1.5"
-              onClick={openPreferences}
-              type="button"
+            <div className="flex shrink-0 flex-col gap-2.5" ref={primary}>
+              <span
+                aria-hidden="true"
+                className="mx-auto h-1 w-9 shrink-0 rounded-full"
+                style={{ background: "#d5dceb" }}
+              />
+              <h1
+                className="wl-display mt-1 !text-[24px]"
+                id="welcome-sheet-title"
+              >
+                {returning ? "Welcome back" : "Create your account"}
+              </h1>
+
+              {currentUser ? (
+                <TapButton
+                  className="!min-h-[52px]"
+                  href="/today"
+                  variant="filled"
+                >
+                  Continue as {currentUser.name}
+                  <ArrowRight aria-hidden="true" className="size-5" />
+                </TapButton>
+              ) : null}
+
+              {returning ? (
+                <>
+                  {signIn}
+                  {divider("New to Traketo?")}
+                  {newAccount}
+                </>
+              ) : (
+                <>
+                  {newAccount}
+                  {signIn}
+                </>
+              )}
+            </div>
+
+            <div
+              className="mt-5 flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[12px] font-semibold"
+              style={{ color: "var(--wl-muted)" }}
             >
-              <Cookie aria-hidden="true" className="size-3.5" />
-              {consent === "preferences"
-                ? "Optional preferences allowed"
-                : "Essential cookies only"}{" "}
-              · <span className="underline">Settings</span>
-            </button>
-            <button
-              className="min-h-8 underline"
-              onClick={onReplayIntro}
-              type="button"
-            >
-              See the intro
-            </button>
-            <Link className="min-h-8 leading-8 underline" href="/contact">
-              Contact support
-            </Link>
+              <button
+                className="min-h-8 underline"
+                onClick={openPreferences}
+                type="button"
+              >
+                Cookie settings
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                className="min-h-8 underline"
+                onClick={onReplayIntro}
+                type="button"
+              >
+                See the intro
+              </button>
+              <Link
+                className="min-h-8 basis-full text-center leading-8 underline"
+                href="/contact"
+              >
+                Contact support
+              </Link>
+            </div>
           </div>
+          <div id="welcome-cookie-view" />
         </motion.section>
       </div>
     </motion.div>

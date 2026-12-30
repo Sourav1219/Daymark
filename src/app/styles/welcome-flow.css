@@ -205,3 +205,95 @@
     animation: none;
   }
 }
+
+/* Keep both views in one clipped sheet. The welcome scroll position and
+   agreement controls stay mounted while preferences are open. */
+.wl-sheet:has(#welcome-cookie-view > .cookie-sheet) .wl-sheet__welcome {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-18px);
+}
+
+#welcome-cookie-view .cookie-sheet {
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  padding-block: 12px var(--wl-inset-bottom);
+  scrollbar-width: none;
+  animation: none;
+}
+
+#welcome-cookie-view .cookie-sheet__grip {
+  margin: 0 auto;
+  flex: none;
+  width: 36px;
+  height: 4px;
+  background: #d5dceb;
+}
+
+#welcome-cookie-view header {
+  flex: none;
+  justify-content: flex-start;
+  gap: 12px;
+  margin: 9px 0 12px;
+}
+
+#welcome-cookie-view .cookie-sheet__details {
+  flex: 1 1 auto;
+  min-height: 5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+#welcome-cookie-view .cookie-sheet__row {
+  padding-block: 12px;
+}
+
+#welcome-cookie-view .cookie-sheet__actions {
+  flex: none;
+  padding-top: 6px;
+}
+
+@media (max-width: 370px) {
+  #welcome-cookie-view .cookie-sheet__icon {
+    display: none;
+  }
+  #welcome-cookie-view .cookie-sheet__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 9px;
+  }
+  #welcome-cookie-view .cookie-sheet__row + .cookie-sheet__row::before {
+    left: 10px;
+  }
+}
+
+#welcome-cookie-view .cookie-sheet__close {
+  color: var(--wl-blue-deep);
+  background: #f0f5ff;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wl-sheet__welcome {
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 120ms ease-out;
+  }
+  #welcome-cookie-view .cookie-sheet {
+    animation: welcome-cookie-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) 110ms
+      both;
+  }
+  @keyframes welcome-cookie-enter {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+}

@@ -150,6 +150,19 @@ export function WelcomeSheet({
     }
   }, [heroHeight, restoreScroll])
 
+  function rememberWelcomePosition() {
+    window.history.replaceState(
+      {
+        ...window.history.state,
+        traketoWelcome: {
+          returning,
+          scrollTop: sheetBody.current?.scrollTop ?? 0,
+        },
+      },
+      "",
+    )
+  }
+
   function requireAgreements() {
     setNeedsAgreements(true)
     triggerHaptic("warning")
@@ -181,7 +194,10 @@ export function WelcomeSheet({
           onChange={setTermsAccepted}
         >
           I confirm I am 18 or older and accept the{" "}
-          <Link href="/terms">Terms of Service</Link>.
+          <Link href="/terms" onNavigate={rememberWelcomePosition}>
+            Terms of Service
+          </Link>
+          .
         </AgreementBox>
         <AgreementBox
           checked={privacyNoticeAcknowledged}
@@ -189,8 +205,11 @@ export function WelcomeSheet({
           invalid={showAgreementError && !privacyNoticeAcknowledged}
           onChange={setPrivacyNoticeAcknowledged}
         >
-          I have read the <Link href="/privacy">Privacy Notice</Link>, including
-          how my account and task data are used.
+          I have read the{" "}
+          <Link href="/privacy" onNavigate={rememberWelcomePosition}>
+            Privacy Notice
+          </Link>
+          , including how my account and task data are used.
         </AgreementBox>
       </motion.div>
       {showAgreementError ? (
@@ -348,18 +367,7 @@ export function WelcomeSheet({
               <Link
                 className="min-h-8 basis-full text-center leading-8 underline"
                 href="/contact"
-                onNavigate={() => {
-                  window.history.replaceState(
-                    {
-                      ...window.history.state,
-                      traketoWelcome: {
-                        returning,
-                        scrollTop: sheetBody.current?.scrollTop ?? 0,
-                      },
-                    },
-                    "",
-                  )
-                }}
+                onNavigate={rememberWelcomePosition}
               >
                 Contact support
               </Link>

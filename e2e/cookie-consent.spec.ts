@@ -135,3 +135,30 @@ test("Contact support returns to the same welcome sheet with essential storage o
     page.getByRole("button", { name: "Skip", exact: true }),
   ).toBeVisible()
 })
+
+for (const { label, path } of [
+  { label: "Terms of Service", path: "/terms" },
+  { label: "Privacy Notice", path: "/privacy" },
+]) {
+  test(`${label} returns to the welcome sheet`, async ({ context, page }) => {
+    await page.goto("/sign-in")
+    await context.addCookies([
+      { name: consentCookieName, value: "v1.essential", url: page.url() },
+    ])
+    await page.getByRole("button", { name: "Skip", exact: true }).click()
+    const documentLink = page.getByRole("link", { name: label, exact: true })
+    for (const back of ["app", "browser"]) {
+      await documentLink.click()
+      await expect(page).toHaveURL(new RegExp(`${path}$`))
+      const backLink = page.getByRole("link", { name: "Back", exact: true })
+      await expect(backLink).toBeVisible()
+      if (back === "app") await backLink.click()
+      else await page.goBack()
+      await expect(page).toHaveURL(/\/sign-in$/)
+      await expect(
+        page.getByRole("heading", { name: "Create your account" }),
+      ).toBeVisible()
+      await expect(documentLink).toBeInViewport()
+    }
+  })
+}

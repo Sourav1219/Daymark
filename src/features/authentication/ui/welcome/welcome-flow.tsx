@@ -66,9 +66,9 @@ function subscribe() {
   return () => undefined
 }
 
-// This return point belongs only to the history entry that opened Contact.
+// The return point belongs to the history entry that opened a public page.
 // A new visit still follows the visitor's intro and cookie preferences.
-function readSupportReturn(): { returning: boolean; scrollTop: number } | null {
+function readWelcomeReturn(): { returning: boolean; scrollTop: number } | null {
   const saved = window.history.state?.traketoWelcome
   return typeof saved?.returning === "boolean" &&
     Number.isFinite(saved.scrollTop)
@@ -129,15 +129,15 @@ export function WelcomeFlow({
   const [reveal, setReveal] = useState<Origin | null>(null)
   const [introBehind, setIntroBehind] = useState(false)
 
-  const supportReturn = useSyncExternalStore(
+  const welcomeReturn = useSyncExternalStore(
     subscribe,
-    readSupportReturn,
+    readWelcomeReturn,
     () => null,
   )
   const current =
-    stage ?? (offerIntro && !seenBefore && !supportReturn ? "intro" : "sheet")
+    stage ?? (offerIntro && !seenBefore && !welcomeReturn ? "intro" : "sheet")
   const returning =
-    supportReturn?.returning ?? ((!offerIntro || seenBefore) && !watchedIntro)
+    welcomeReturn?.returning ?? ((!offerIntro || seenBefore) && !watchedIntro)
   const revealing = reveal !== null && !reduceMotion
 
   function finishIntro(intent: FinishIntent, origin: Origin) {
@@ -199,7 +199,7 @@ export function WelcomeFlow({
               onSignIn={onSignIn}
               onSignUp={onSignUp}
               returning={returning}
-              restoreScroll={supportReturn?.scrollTop}
+              restoreScroll={welcomeReturn?.scrollTop}
             />
           </motion.div>
         ) : null}

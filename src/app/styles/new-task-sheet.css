@@ -529,7 +529,6 @@
   }
 }
 
-/* The quick schedule and full editor share one form and its current values. */
 /* The editor has its own close button and covers the navigation bar. */
 .today-sheet.task-editor {
   --sheet-floor: var(--sheet-covered, 0px);
@@ -539,11 +538,6 @@
 .task-editor .today-sheet__head > div {
   min-width: 0;
 }
-.task-editor .today-sheet__description {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .task-editor__close {
   display: grid;
   place-items: center;
@@ -552,14 +546,6 @@
   background: #ffffffcb;
   color: var(--td-ink);
   border-radius: 50%;
-}
-.task-editor[data-step="2"] .quest-fields__title {
-  display: none;
-}
-.task-editor__more {
-  color: #2456ce;
-  font-weight: 750;
-  min-height: 44px;
 }
 .task-editor .quest-create-card__footer {
   padding-bottom: max(

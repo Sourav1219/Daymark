@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { X } from "lucide-react"
 import { toast } from "sonner"
 
@@ -18,6 +18,7 @@ import { parseEditQuestForm } from "@/features/quests/validation/quest-validatio
 import { loadNewTaskOptions } from "../application/home-actions"
 import { homeQuestSnapshot } from "../domain/home-snapshot"
 import type { TodayCard } from "../types"
+import { useTaskSheetSteps } from "./use-task-sheet-steps"
 import { fitTaskViewport } from "./fit-task-viewport"
 import "@/app/styles/new-task-sheet.css"
 
@@ -35,8 +36,16 @@ export function EditTaskSheet({
   // The editor keeps the original version even if Home refreshes mid-edit.
   const quest = homeQuestSnapshot(edit.card)
   const offline = useOptionalOffline()
-  const sheet = useRef<HTMLDivElement>(null)
-  const [quick, setQuick] = useState(edit.scheduleOnly)
+  const {
+    step,
+    hasTitle,
+    sheetRef: sheet,
+    cancelAdvance,
+    advance,
+    onClick,
+    onInput,
+    onScroll,
+  } = useTaskSheetSteps(edit.scheduleOnly ? 2 : 1, true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [options, setOptions] =
@@ -45,16 +54,20 @@ export function EditTaskSheet({
     disabled: saving,
     open: true,
     onClose,
+    onPullUp: step < 3 ? () => advance(3) : undefined,
     dragFrom: ".today-sheet__head, .today-sheet__grip",
   })
 
   useEffect(() => {
     toast.dismiss("home-task-saved")
-    if (quick || !navigator.onLine) return
+  }, [])
+
+  useEffect(() => {
+    if (step !== 3 || !navigator.onLine) return
     void loadNewTaskOptions()
       .then(setOptions)
       .catch(() => {})
-  }, [quick])
+  }, [step])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -75,6 +88,7 @@ export function EditTaskSheet({
       data.delete("customType")
     }
     const queued = !navigator.onLine || offline?.isOffline
+    cancelAdvance()
     setSaving(true)
     setError("")
     try {
@@ -82,7 +96,7 @@ export function EditTaskSheet({
         if (!offline) throw new Error("Offline storage unavailable")
         const parsed = parseEditQuestForm(Object.fromEntries(data), timezone)
         if (!parsed.success) {
-          setQuick(false)
+          advance(3)
           setError(
             parsed.error.issues[0]?.message ?? "Check your task details.",
           )
@@ -93,7 +107,7 @@ export function EditTaskSheet({
       } else {
         const result = await editQuestAction(null, data)
         if (!result?.ok) {
-          setQuick(false)
+          advance(3)
           setError(
             (result?.error.fieldErrors &&
               Object.values(result.error.fieldErrors).flat()[0]) ||
@@ -114,6 +128,7 @@ export function EditTaskSheet({
         )
       })
     } catch {
+      advance(3)
       setError("Could not save changes. Your edits are still here. Try again.")
       setSaving(false)
     }
@@ -122,7 +137,6 @@ export function EditTaskSheet({
   function close() {
     if (!saving) dismiss(sheet.current)
   }
-  const step = quick ? 2 : 3
   return (
     <Dialog
       open
@@ -139,18 +153,19 @@ export function EditTaskSheet({
         portalContainer={document.getElementById("app-device-viewport")}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          sheet.current?.focus({ preventScroll: true })
+          const focusTarget = edit.scheduleOnly
+            ? sheet.current
+            : sheet.current?.querySelector<HTMLInputElement>(
+                'input[name="title"]',
+              )
+          focusTarget?.focus({ preventScroll: true })
         }}
       >
         <div className="today-sheet__grip" aria-hidden="true" />
         <div className="today-sheet__head">
           <div>
-            <DialogTitle className="today-sheet__title">
-              {quick ? "Schedule task" : "Edit task"}
-            </DialogTitle>
-            <DialogDescription
-              className={quick ? "today-sheet__description" : "sr-only"}
-            >
+            <DialogTitle className="today-sheet__title">Edit task</DialogTitle>
+            <DialogDescription className="sr-only">
               {quest.title}
             </DialogDescription>
           </div>
@@ -164,9 +179,16 @@ export function EditTaskSheet({
             <X size={20} />
           </button>
         </div>
-        <div className="today-sheet__body" ref={fitTaskViewport}>
+        <div
+          className="today-sheet__body"
+          ref={fitTaskViewport}
+          onInput={onInput}
+          onClick={onClick}
+          onScroll={onScroll}
+        >
           <div className="quest-create-card" data-step={step}>
             <form
+              data-saving={saving || undefined}
               onSubmit={save}
               aria-busy={saving}
               inert={saving}
@@ -181,21 +203,12 @@ export function EditTaskSheet({
                 timezone={timezone}
                 inSheet
               />
-              {quick && (
-                <button
-                  type="button"
-                  className="task-editor__more"
-                  onClick={() => setQuick(false)}
-                >
-                  Edit all details
-                </button>
-              )}
               <div className="quest-create-card__footer">
                 {error && <p role="alert">{error}</p>}
                 <button
                   type="submit"
                   className="quest-composer__submit"
-                  disabled={saving}
+                  disabled={saving || !hasTitle}
                 >
                   {saving ? "Saving…" : "Save changes"}
                 </button>

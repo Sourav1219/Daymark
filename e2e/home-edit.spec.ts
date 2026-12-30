@@ -36,6 +36,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await page.getByRole("link", { name: "Next day" }).click()
   await task.getByRole("button", { name: "Edit task Playing" }).click()
   await expect(dialog.getByLabel("Task title")).toHaveValue("Playing")
+  await expect(dialog).toHaveAttribute("data-step", "2")
   await expect(
     dialog.getByRole("button", { name: "Tomorrow", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")
@@ -50,8 +51,13 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   })
   await expect(updated.getByText("Add date")).toBeVisible()
   await updated.getByText("Add date").click()
+  await expect(dialog).toHaveAttribute("data-step", "2")
+  await expect(dialog.getByRole("combobox", { name: "Priority" })).toBeHidden()
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
-  await dialog.getByRole("button", { name: "Edit all details" }).click()
+  await expect(
+    dialog.getByRole("button", { name: "Edit all details" }),
+  ).toHaveCount(0)
+  await expect(dialog.getByRole("combobox", { name: "Priority" })).toBeVisible()
   await expect(
     dialog.getByRole("button", { name: "Tomorrow", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")

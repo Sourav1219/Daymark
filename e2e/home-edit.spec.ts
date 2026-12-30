@@ -1,0 +1,109 @@
+import { randomUUID } from "node:crypto"
+import { expect, test } from "@playwright/test"
+import { completeEmailVerification } from "./helpers/complete-email-verification"
+
+test("edit an Anytime task from Home, schedule it and move it back", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150000)
+  page.setDefaultTimeout(20000)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto("/sign-up")
+  await page.getByLabel("Name").fill("Home Editor")
+  await page.getByLabel("Email").fill(`editor-${randomUUID()}@example.com`)
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("correct-horse-battery-staple")
+  await page.locator("#termsAccepted").check()
+  await page.locator("#privacyNoticeAcknowledged").check()
+  await page.getByRole("button", { name: "Create account" }).click()
+  await completeEmailVerification(page)
+  await page.getByRole("button", { name: "New task", exact: true }).click()
+  const dialog = page.getByRole("dialog")
+  await dialog.getByLabel("Task title").fill("Playing")
+  await dialog.getByRole("button", { name: "Create Task" }).click()
+  const task = page.getByRole("article", { name: "Playing", exact: true })
+  await expect(task).toBeVisible()
+  await expect
+    .poll(async () => (await task.boundingBox())?.height)
+    .toBeLessThan(86)
+  await task.getByText("Add date").click()
+  await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await dialog.getByRole("button", { name: "Save changes" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(task).toHaveCount(0)
+  await page.getByRole("link", { name: "Next day" }).click()
+  await task.getByRole("button", { name: "Edit task Playing" }).click()
+  await expect(dialog.getByLabel("Task title")).toHaveValue("Playing")
+  await expect(
+    dialog.getByRole("button", { name: "Tomorrow", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
+  await dialog.getByLabel("Task title").fill("Play tennis")
+  await dialog.getByRole("button", { name: "Anytime" }).click()
+  await dialog.getByRole("button", { name: "Save changes" }).click()
+  await expect(dialog).toHaveCount(0)
+  await page.goto("/today")
+  const updated = page.getByRole("article", {
+    name: "Play tennis",
+    exact: true,
+  })
+  await expect(updated.getByText("Add date")).toBeVisible()
+  await updated.getByText("Add date").click()
+  await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await dialog.getByRole("button", { name: "Edit all details" }).click()
+  await expect(
+    dialog.getByRole("button", { name: "Tomorrow", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
+  await dialog.getByRole("button", { name: "Close editor" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(updated.getByText("Add date")).toBeVisible()
+  await expect(task).toHaveCount(0)
+
+  await page.goto("/settings")
+  await page.getByLabel("Create offline passcode").fill("offline-test-passcode")
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+    page.getByRole("button", { name: "Enable encrypted offline data" }).click(),
+  ])
+  await page.goto("/today")
+  await page.getByLabel("Offline data passcode").fill("offline-test-passcode")
+  await page.getByRole("button", { name: "Unlock offline data" }).click()
+  await expect(page.getByText("Offline data unlocked")).toBeVisible()
+  await context.setOffline(true)
+  await updated.getByRole("button", { name: "Edit task Play tennis" }).click()
+  await dialog.getByLabel("Task title").fill("Tennis practice")
+  await dialog.getByRole("button", { name: "Save changes" }).click()
+  await expect(page.getByText(/1 change queued/u)).toBeVisible()
+  await expect(
+    page.getByRole("article", { name: "Tennis practice" }),
+  ).toBeVisible()
+  const replay = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/offline/mutations") &&
+      response.request().method() === "POST",
+    { timeout: 45000 },
+  )
+  await context.setOffline(false)
+  // Reconnecting to the development server may reload the page, which
+  // locks the local queue until its owner supplies the passcode again.
+  const locked = page.getByLabel("Offline data passcode")
+  const outcome = await Promise.race([
+    replay.then(() => "synced"),
+    locked
+      .waitFor({ state: "visible", timeout: 30000 })
+      .then(() => "locked")
+      .catch(() => "timeout"),
+  ])
+  if (outcome === "locked") {
+    await locked.fill("offline-test-passcode")
+    await page.getByRole("button", { name: "Unlock offline data" }).click()
+  }
+  expect((await replay).ok()).toBe(true)
+  await expect(page.getByText(/1 change queued/u)).toHaveCount(0)
+  await page.reload()
+  await expect(
+    page.getByRole("article", { name: "Tennis practice" }),
+  ).toHaveCount(1)
+  await expect(updated).toHaveCount(0)
+})

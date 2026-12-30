@@ -1,3 +1,4 @@
+import { parseZonedLocalDateTime } from "@/features/reminders/domain/timezone"
 import type { OfflineMutation } from "./types"
 import { questPriorities, type QuestView } from "@/features/quests/domain/types"
 import {
@@ -48,6 +49,21 @@ export function applyOfflineClassifications(
         ...(mutation.type === "edit"
           ? {
               title: payload.title,
+              recurrenceRule: mutation.payload.recurrenceRule || null,
+              ...(mutation.timezone
+                ? {
+                    startAt:
+                      parseZonedLocalDateTime(
+                        mutation.payload.startAt,
+                        mutation.timezone,
+                      )?.toISOString() ?? null,
+                    dueAt:
+                      parseZonedLocalDateTime(
+                        mutation.payload.dueAt,
+                        mutation.timezone,
+                      )?.toISOString() ?? null,
+                  }
+                : {}),
               description: mutation.payload.description,
               projectId: mutation.payload.projectId || null,
               gateName:

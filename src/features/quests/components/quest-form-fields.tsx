@@ -63,7 +63,7 @@ type QuestFormFieldsProps = Readonly<{
   initialDate?: string | undefined
   inSheet?: boolean
   timezone?: string | undefined
-  variant?: "create" | "default" | undefined
+  variant?: "create" | "edit-sheet" | "default" | undefined
 }>
 
 const priorities: ReadonlyArray<{
@@ -143,7 +143,7 @@ export function QuestFormFields({
   const currentGateMissing =
     defaults?.projectId &&
     !gates?.some((gate) => gate.id === defaults.projectId)
-  const createMode = variant === "create"
+  const createMode = variant !== "default"
   const hasGateOptions = Boolean(gates?.length || currentGateMissing)
   const [schedule, setSchedule] = useState(() => ({
     dueAt: formatZonedLocalInput(defaults?.dueAt, timezone),
@@ -408,6 +408,7 @@ export function QuestFormFields({
               errors={fieldErrors?.startAt ?? fieldErrors?.dueAt}
               idPrefix={idPrefix}
               initialDate={initialDate}
+              existing={variant === "edit-sheet" ? schedule : undefined}
               inSheet={inSheet}
               timezone={timezone}
             />
@@ -455,7 +456,9 @@ export function QuestFormFields({
                 }
                 value={selectedType ?? ""}
               >
-                <option value="">No type</option>
+                {variant !== "edit-sheet" ? (
+                  <option value="">No type</option>
+                ) : null}
                 {taskTypes.map((type) => (
                   <option key={type} value={type}>
                     {typeLabels[type]}

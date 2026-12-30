@@ -949,14 +949,14 @@
 .today-page .today-card-shell,
 .today-page .today-card {
   block-size: auto;
-  min-block-size: 6.7rem;
+  min-block-size: 4.6rem;
   overflow: visible;
 }
 
 .today-page .today-card__front {
   position: relative;
   inset: auto;
-  min-height: 5.35rem;
+  min-height: 2.9rem;
 }
 .today-page .today-card__body {
   grid-template-rows: auto;
@@ -965,7 +965,7 @@
 }
 .today-page .today-card__flipper {
   height: auto;
-  min-height: 5.35rem;
+  min-height: 2.9rem;
 }
 .today-page
   .today-card-shell:has(.task-classification__panel)

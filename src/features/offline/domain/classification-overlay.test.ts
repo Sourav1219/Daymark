@@ -23,6 +23,35 @@ const common = {
 } as const
 
 describe("offline classification", () => {
+  it("shows queued schedule edits in the task timezone and supports returning to Anytime", () => {
+    const edit = {
+      ...common,
+      type: "edit",
+      timezone: "Asia/Kolkata",
+      payload: {
+        expectedVersion: 1,
+        questId: quest.id,
+        title: quest.title,
+        description: "",
+        startAt: "2026-12-31T09:00",
+        dueAt: "2026-12-31T10:00",
+        priority: "medium",
+        parentTaskId: "",
+        projectId: "",
+        recurrenceRule: "",
+      },
+    } satisfies OfflineMutation
+    const scheduled = applyOfflineClassifications([quest], [edit])
+    expect(scheduled[0]).toMatchObject({
+      startAt: "2026-12-31T03:30:00.000Z",
+      dueAt: "2026-12-31T04:30:00.000Z",
+    })
+    const anytime = applyOfflineClassifications(scheduled, [
+      { ...edit, payload: { ...edit.payload, startAt: "", dueAt: "" } },
+    ])
+    expect(anytime[0]).toMatchObject({ startAt: null, dueAt: null })
+  })
+
   it("keeps manual corrections through later offline title edits", () => {
     const mutations: OfflineMutation[] = [
       {

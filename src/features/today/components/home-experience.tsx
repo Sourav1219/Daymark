@@ -4,6 +4,9 @@ import type { StreakDetails } from "@/features/progression/queries/progression-q
 import Link from "next/link"
 import { ChevronRight, Trash2 } from "lucide-react"
 import { use, useEffect, useMemo, useRef, useState, useTransition } from "react"
+import { applyOfflineClassifications } from "@/features/offline/domain/classification-overlay"
+import { formatZonedLocalInput } from "@/features/reminders/domain/timezone"
+import { formatTodaySchedule } from "../domain/today-time-label"
 import { homeQuestSnapshot } from "@/features/today/domain/home-snapshot"
 import { setAppBadge } from "@/lib/platform/platform-bridge"
 import {
@@ -404,12 +407,69 @@ export function HomeExperience(
     [normalizedQuery],
   )
 
+  const pendingEdits = offline?.pendingEdits
+  const editedPages = useMemo(() => {
+    if (!pendingEdits?.length) return pages
+    const ids = new Set(
+      pendingEdits.flatMap((edit) =>
+        edit.type === "edit" ? [edit.payload.questId] : [],
+      ),
+    )
+    return pages.map((page) => {
+      if (page.bucket !== "active") return page
+      const updates = applyOfflineClassifications(
+        page.cards.filter((card) => ids.has(card.id)).map(homeQuestSnapshot),
+        pendingEdits,
+      )
+      const byId = new Map(updates.map((task) => [task.id, task]))
+      const cards = page.cards.flatMap((card) => {
+        const task = byId.get(card.id)
+        if (!task) return [card]
+        if (!normalizedQuery) {
+          const start = formatZonedLocalInput(
+            task.startAt,
+            props.timezone,
+          ).slice(0, 10)
+          const end = formatZonedLocalInput(task.dueAt, props.timezone).slice(
+            0,
+            10,
+          )
+          const matches = start
+            ? start <= props.selectedDate && (!end || end >= props.selectedDate)
+            : (end || props.todayDate) === props.selectedDate
+          if (!matches) return []
+        }
+        return [
+          {
+            ...card,
+            ...task,
+            ...formatTodaySchedule(task.startAt, task.dueAt, props.timezone),
+          },
+        ]
+      })
+      return {
+        ...page,
+        cards,
+        total:
+          (page.total ?? page.cards.length) -
+          (page.cards.length - cards.length),
+      }
+    })
+  }, [
+    pages,
+    pendingEdits,
+    props.timezone,
+    props.selectedDate,
+    props.todayDate,
+    normalizedQuery,
+  ])
+
   const visiblePages = useMemo(() => {
     const seenTaskIds = new Set<string>()
     // Recurring series with an open or missed occurrence in view.
     const seenOpenSeriesIds = new Set<string>()
 
-    return pages
+    return editedPages
       .filter((page) => page.bucket !== "deleted")
       .slice()
       .sort(
@@ -497,7 +557,7 @@ export function HomeExperience(
         }
       })
   }, [
-    pages,
+    editedPages,
     filters.taskType,
     filters.customType,
     filters.priority,
@@ -515,7 +575,9 @@ export function HomeExperience(
     return (useTotal ? page?.total : undefined) ?? page?.cards.length ?? 0
   }
 
-  const dayActive = props.initialPages.find((page) => page.bucket === "active")
+  const dayActive = (
+    pendingEdits?.length ? editedPages : props.initialPages
+  ).find((page) => page.bucket === "active")
 
   return (
     <>

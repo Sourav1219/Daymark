@@ -71,7 +71,12 @@ type OfflineContextValue = Readonly<{
     input: ClassifyQuestCommand & { title: string },
   ) => Promise<void>
   queueCreate: (formData: FormData) => Promise<QuestView>
-  queueEdit: (quest: QuestView, formData: FormData) => Promise<void>
+  pendingEdits: readonly OfflineMutation[]
+  queueEdit: (
+    quest: QuestView,
+    formData: FormData,
+    timezone?: string,
+  ) => Promise<void>
   queueTransition: (
     quest: QuestView,
     type: "delete" | "reopen",
@@ -461,7 +466,10 @@ export function OfflineProvider({
         await refreshQueue()
         return quest
       },
-      queueEdit: async (quest, formData) => {
+      pendingEdits: replayableOfflineMutations(mutations).filter(
+        (mutation) => mutation.type === "edit",
+      ),
+      queueEdit: async (quest, formData, timezone) => {
         await queueOfflineMutation({
           conflict: null,
           createdAt: new Date().toISOString(),
@@ -474,6 +482,7 @@ export function OfflineProvider({
           scopeKey: scope.key,
           status: "pending",
           type: "edit",
+          timezone,
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()

@@ -81,6 +81,7 @@ import {
   unfoldRestoredTask,
   type TodayDeletion,
 } from "./task-trash-notice"
+import { EditTaskSheet, type TaskEdit } from "./edit-task-sheet"
 import { HomeDeletedRows } from "./home-deleted-rows"
 import { RestoreQuestScheduleDialog } from "@/features/quests/components/restore-quest-schedule-dialog"
 import {
@@ -123,6 +124,7 @@ const TodayTaskContext = createContext<{
   timezone: string
   selectedDate?: string | undefined
   onClassified?: ClassificationHandler | undefined
+  onEdit?: (edit: TaskEdit) => void
   onRescheduled?: ((task: RestoredTaskNotice) => void) | undefined
 }>({ timezone: "UTC" })
 
@@ -152,6 +154,7 @@ export function TodayTasks({
   selectedDate,
   sections,
 }: TodayTasksProps) {
+  const [editing, setEditing] = useState<TaskEdit | null>(null)
   const showCompletion = useTaskCompletionCelebration()
   // Only a collapsed Missed section needs delivery state for its layout.
   const addedId = sections.some(
@@ -454,10 +457,18 @@ export function TodayTasks({
       value={{
         onClassified,
         onRescheduled: setRescheduledTask,
+        onEdit: setEditing,
         selectedDate,
         timezone,
       }}
     >
+      {editing && (
+        <EditTaskSheet
+          edit={editing}
+          timezone={timezone}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {rescheduledTask ? (
         <TaskRescheduledPopup
           onDismiss={() => setRescheduledTask(null)}
@@ -822,7 +833,7 @@ function TodayTaskCard({
   onDeleteStarted: (task: TodayDeletion) => void
   reopening?: boolean | undefined
 }>) {
-  const { selectedDate, timezone, onClassified, onRescheduled } =
+  const { selectedDate, timezone, onClassified, onRescheduled, onEdit } =
     useContext(TodayTaskContext)
   const [pending, startTransition] = useTransition()
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -1000,6 +1011,7 @@ function TodayTaskCard({
     !isDiscarding &&
     !detailsOpen
 
+  const editable = canSwipeToDelete && !pending && card.status === "open"
   const shellElementRef = useRef<HTMLDivElement | null>(null)
   const cardElementRef = useRef<HTMLElement | null>(null)
   const [isSwipedOpen, setIsSwipedOpen] = useState(false)
@@ -1021,7 +1033,7 @@ function TodayTaskCard({
       e.button !== 0 ||
       (e.pointerType === "touch" && !e.isPrimary) ||
       (e.target as Element).closest(
-        "button, a, input, select, textarea, [data-slot='checkbox']",
+        "button:not(.today-card__title), a, input, select, textarea, [data-slot='checkbox']",
       )
     )
       return
@@ -1116,9 +1128,20 @@ function TodayTaskCard({
         e.stopPropagation()
         setIsSwipedOpen(false)
         applyCardSnapTransform(cardElementRef.current, 0)
+        return
+      }
+      const target = e.target as Element
+      if (
+        editable &&
+        e.currentTarget.contains(target) &&
+        !target.closest(
+          "button, a, input, select, textarea, .task-classification, [role='dialog']",
+        )
+      ) {
+        onEdit?.({ card, scheduleOnly: false })
       }
     },
-    [isSwipedOpen],
+    [isSwipedOpen, editable, onEdit, card],
   )
 
   useEffect(() => {
@@ -1199,6 +1222,7 @@ function TodayTaskCard({
         aria-label={detailsOpen ? `${card.title} description` : card.title}
         aria-busy={pending || isDiscarding || reopening}
         className="today-card"
+        data-editable={editable || undefined}
         data-discarding={isDiscarding}
         data-done={done}
         data-glowing={glowing}
@@ -1234,7 +1258,21 @@ function TodayTaskCard({
             <div className="today-card__body">
               <div className="today-card__copy">
                 <div className="today-card__heading-line">
-                  <p className="today-card__title">{card.title}</p>
+                  {editable ? (
+                    <button
+                      type="button"
+                      className="today-card__title"
+                      aria-label={`Edit task ${card.title}`}
+                      onClick={() => {
+                        if (!wasDragged.current && !isSwipedOpen)
+                          onEdit?.({ card, scheduleOnly: false })
+                      }}
+                    >
+                      {card.title}
+                    </button>
+                  ) : (
+                    <p className="today-card__title">{card.title}</p>
+                  )}
                   <span className="today-card__heading-actions">
                     {hasDescription ? (
                       <button
@@ -1276,7 +1314,26 @@ function TodayTaskCard({
               ) : null}
               <p className="today-card__meta">
                 <span className="today-card__schedule">
-                  {showDateBadge ? (
+                  {editable ? (
+                    <button
+                      type="button"
+                      className="today-card__date"
+                      aria-label={`Schedule ${card.title}`}
+                      onClick={() => {
+                        if (!isSwipedOpen)
+                          onEdit?.({ card, scheduleOnly: true })
+                      }}
+                    >
+                      <CalendarDays aria-hidden="true" />
+                      <span>
+                        {cardDateKey
+                          ? showDateBadge
+                            ? card.dateLabel
+                            : "Edit time"
+                          : "Add date"}
+                      </span>
+                    </button>
+                  ) : showDateBadge ? (
                     <span className="today-card__date">
                       <CalendarDays aria-hidden="true" />
                       <span>{card.dateLabel}</span>

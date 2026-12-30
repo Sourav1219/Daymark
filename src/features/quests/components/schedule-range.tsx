@@ -80,7 +80,7 @@ export function useScheduleRange({
   const dayEnd = `${fixedDate}T23:59`
   const startParts = timelineParts(timeline.startAt)
   const dueParts = timelineParts(timeline.dueAt)
-  const day = startParts.date || fixedDate
+  const day = startParts.date || dueParts.date || fixedDate
   const tomorrow = addDaysToLocalDate(fixedDate, 1)
   const dueNextDay = Boolean(dueParts.date && dueParts.date > day)
 
@@ -145,7 +145,7 @@ export function useScheduleRange({
    * as typed so the form can say what to fix. */
   function commitDue(text: string) {
     const typed = parseTypedTime(text)
-    if (!typed || !timeline.startAt) return
+    if (!typed) return
     const hours = typed.twentyFourHour
       ? [typed.hours]
       : typed.meridiem

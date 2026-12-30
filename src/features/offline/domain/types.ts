@@ -106,6 +106,7 @@ export type OfflineMutation =
       createdAt: string
       id: string
       payload: OfflineEditPayload
+      timezone?: string | undefined
       scopeKey: string
       status: "conflict" | "pending"
       type: "edit"

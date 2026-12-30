@@ -38,11 +38,13 @@ function pickedDayLabel(date: string) {
 
 export function QuestWhenField({
   errors,
+  existing,
   idPrefix,
   initialDate,
   inSheet = false,
   timezone,
 }: Readonly<{
+  existing?: ScheduleTimeline | undefined
   errors?: readonly string[] | undefined
   idPrefix: string
   initialDate?: string | undefined
@@ -51,11 +53,16 @@ export function QuestWhenField({
 }>) {
   const zoneLabel = timezoneAbbreviation(timezone)
   const [nowMs, setNowMs] = useState(() => Date.now())
-  const [scheduled, setScheduled] = useState(Boolean(initialDate))
+  const hasSchedule = Boolean(existing?.startAt || existing?.dueAt)
+  const [scheduled, setScheduled] = useState(
+    hasSchedule || Boolean(initialDate),
+  )
   const [timeline, setTimeline] = useState<ScheduleTimeline>(() =>
-    initialDate
-      ? { startAt: `${initialDate}T09:00`, dueAt: `${initialDate}T10:00` }
-      : suggestedTimeline(Date.now(), timezone),
+    existing && hasSchedule
+      ? existing
+      : initialDate
+        ? { startAt: `${initialDate}T09:00`, dueAt: `${initialDate}T10:00` }
+        : suggestedTimeline(Date.now(), timezone),
   )
 
   useEffect(() => {
@@ -90,9 +97,16 @@ export function QuestWhenField({
   const invalidOrder = Boolean(
     timeline.startAt && timeline.dueAt && timeline.dueAt <= timeline.startAt,
   )
-  const elapsed = timeline.startAt < minimum || timeline.dueAt < minimum
+  // An ongoing task can retain its original start while its end changes.
+  const elapsedStart = Boolean(
+    timeline.startAt &&
+    timeline.startAt !== existing?.startAt &&
+    timeline.startAt < minimum,
+  )
+  const elapsed =
+    elapsedStart || Boolean(timeline.dueAt && timeline.dueAt < minimum)
   const invalid = scheduled && (invalidOrder || elapsed)
-  const startInvalid = scheduled && timeline.startAt < minimum
+  const startInvalid = scheduled && elapsedStart
   const dueInvalid =
     scheduled &&
     (invalidOrder || (Boolean(timeline.dueAt) && timeline.dueAt < minimum))
@@ -114,7 +128,9 @@ export function QuestWhenField({
       return
     }
     setScheduled(true)
-    chooseDay(date)
+    if (!timeline.startAt && timeline.dueAt) {
+      setTimeline({ startAt: "", dueAt: date + "T" + dueParts.time })
+    } else chooseDay(date)
   }
 
   const note = !scheduled

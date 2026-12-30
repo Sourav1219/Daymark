@@ -21,7 +21,7 @@ test("sends a new account to its safe destination without an onboarding overlay"
 
   await expect(page).toHaveURL(/\/profile$/u)
   await expect(
-    page.getByRole("heading", { name: "Your profile" }),
+    page.getByRole("heading", { level: 1, name: "Profile" }),
   ).toBeVisible()
   await expect(
     page.getByRole("complementary", { name: "Getting started" }),

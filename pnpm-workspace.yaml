@@ -8,12 +8,11 @@ allowBuilds:
 overrides:
   "@esbuild-kit/core-utils>esbuild": 0.25.12
   nanoid: ">=3.3.18"
-  # Security: fast-uri host-confusion/SSRF (4× high) via shadcn→@dotenvx/dotenvx→conf→ajv
-  # and shadcn→@modelcontextprotocol/sdk→ajv. Patched in >=3.1.6.
-  fast-uri: ">=3.1.6"
+  # Keep fast-uri on the patched 3.x line declared by AJV.
+  fast-uri: "3.1.9"
   # Security: qs array-limit bypass + DoS (2× moderate) via shadcn→@modelcontextprotocol/sdk→express.
   # Patched in >=6.16.0.
-  qs: ">=6.16.0"
+  qs: "6.16.1"
   # Security: browserslist unbounded memory growth (GHSA-c83g-rgw3-j3cx) and crash (GHSA-73wf-gq98-2v4g).
   # Patched in >=4.28.7.
   browserslist: ">=4.28.7"
@@ -23,7 +22,6 @@ overrides:
   # Security: hono path-traversal in toSSG() + memory DoS in parseBody() + query-param cache differential
   # (GHSA-gqvv-2mrq-wpjv, GHSA-g6gw-c38x-mqfc, GHSA-crvj-82cr-hjcx). Dev-only via shadcn→MCP SDK.
   # Patched in >=4.13.5.
-  hono: ">=4.13.5"
+  hono: "4.13.26"
 minimumReleaseAgeExclude:
   - lucide-react@1.30.0
-  - shadcn@4.21.0

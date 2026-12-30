@@ -46,6 +46,9 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   experimental: {
     authInterrupts: true,
+    // Next 16.4.5 can restore stale HMR hashes after a dev server restart
+    // and repeatedly reload pages. Leave the production build cache intact.
+    turbopackFileSystemCacheForDev: false,
     // The public entry route is dominated by compact Tailwind CSS. Inlining it
     // removes the stylesheet discovery round trip that Lighthouse reports as
     // render-blocking, which is most valuable for first-time sign-in visits.
@@ -74,31 +77,6 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   async headers() {
     return [
-      // The anonymous sign-in render can stream behind an auth-cookie check.
-      // Start its mobile LCP image directly from the response headers instead
-      // of waiting for the browser to receive and parse the completed HTML.
-      // Keep this unconditional: Chromium does not reliably honor `media` on
-      // HTTP Link response headers, which would defer discovery until HTML.
-      {
-        headers: [
-          {
-            key: "Link",
-            value:
-              '</_next/image?url=%2Fmascots%2Ftraketo-guide-blue-transparent.png&w=640&q=75>; rel="preload"; as="image"; fetchpriority="high"',
-          },
-        ],
-        source: "/",
-      },
-      {
-        headers: [
-          {
-            key: "Link",
-            value:
-              '</_next/image?url=%2Fmascots%2Ftraketo-guide-blue-transparent.png&w=640&q=75>; rel="preload"; as="image"; fetchpriority="high"',
-          },
-        ],
-        source: "/sign-in",
-      },
       // Public static files (icons, manifest, splash screens) can be
       // cached for 30 days; they carry hash-busted filenames when
       // referenced from Next.js and are infrequently updated.

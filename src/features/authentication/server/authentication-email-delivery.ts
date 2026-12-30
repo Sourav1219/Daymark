@@ -11,6 +11,7 @@ import {
   isLoopbackE2ETestEnvironment,
 } from "@/lib/env/schema"
 import { logger } from "@/lib/observability/logger"
+import { escapeHtml } from "@/lib/formatting/escape-html"
 import { withDeadline } from "@/lib/timeouts"
 
 const emailDeadlineMilliseconds = 10_000
@@ -31,19 +32,6 @@ type VerificationCodeEmail = Readonly<{
 export interface AuthenticationEmailDelivery {
   sendPasswordReset(input: AuthenticationEmail): Promise<void>
   sendVerificationCode(input: VerificationCodeEmail): Promise<void>
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/gu, (character) => {
-    const entities: Record<string, string> = {
-      "&": "&amp;",
-      "'": "&#39;",
-      '"': "&quot;",
-      "<": "&lt;",
-      ">": "&gt;",
-    }
-    return entities[character] ?? character
-  })
 }
 
 function emailHtml(input: {

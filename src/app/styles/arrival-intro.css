@@ -1,0 +1,105 @@
+.arrival {
+  --sky: #e3f1ff;
+  --wash: #c6ddff;
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: max(env(safe-area-inset-top), min(5.4dvh, 46px));
+  background:
+    radial-gradient(ellipse 97% 55% at 0 0, var(--wash), transparent 84%),
+    linear-gradient(160deg, var(--sky), #f8faff 54%, #edf4ff);
+  color: #0f1b3d;
+  font-family: var(--font-nunito), sans-serif;
+  text-align: center;
+  cursor: pointer;
+  animation: arrival-out 250ms 1250ms ease-in both;
+}
+.arrival[data-part="morning"] {
+  --sky: #ddf5f5;
+  --wash: #bdebe4;
+}
+.arrival[data-part="evening"] {
+  --sky: #eeeaff;
+  --wash: #d5d9ff;
+}
+.arrival[data-part="night"] {
+  --sky: #d8e1fb;
+  --wash: #b5c6f8;
+}
+.arrival__content {
+  position: absolute;
+  inset: 48% 1rem auto;
+  transform: translateY(-50%);
+}
+.arrival__art {
+  width: min(205px, 28dvh);
+  margin: auto;
+  color: #719fff;
+  filter: drop-shadow(0 9px 12px #253e9710);
+  animation: arrival-rise 460ms ease-out both;
+}
+.arrival[data-part="evening"] .arrival__art,
+.arrival[data-part="night"] .arrival__art {
+  color: #8278ee;
+}
+.arrival__tick {
+  stroke-dasharray: 30;
+  animation: arrival-check 300ms 310ms ease-out both;
+}
+.arrival__greeting {
+  font-size: clamp(21px, 6.4vw, 25px);
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  margin: min(22px, 3dvh) 0 0;
+  animation: arrival-rise 360ms 80ms ease-out both;
+}
+.arrival__greeting strong {
+  display: block;
+  font:
+    800 clamp(36px, 12vw, 48px)/1.1 var(--font-baloo),
+    sans-serif;
+  letter-spacing: -0.04em;
+  color: #2f6bf6;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: arrival-rise 350ms 170ms ease-out both;
+}
+.arrival__detail {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #576584;
+  margin-top: 12px;
+  animation: arrival-rise 300ms 260ms ease-out both;
+}
+@keyframes arrival-rise {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+}
+@keyframes arrival-check {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes arrival-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrival,
+  .arrival * {
+    animation: none;
+  }
+}

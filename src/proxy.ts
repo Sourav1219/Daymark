@@ -1,7 +1,10 @@
 import { getSessionCookie } from "better-auth/cookies"
 import { NextResponse, type NextRequest } from "next/server"
 
-import { AUTH_COOKIE_PREFIX } from "@/features/authentication/config"
+import {
+  pendingLogoutCookie,
+  AUTH_COOKIE_PREFIX,
+} from "@/features/authentication/config"
 import { buildContentSecurityPolicy } from "@/lib/security/content-security-policy"
 
 export { buildContentSecurityPolicy } from "@/lib/security/content-security-policy"
@@ -17,9 +20,15 @@ function isProtectedPath(pathname: string) {
     pathname === "/today" ||
     pathname === "/quests" ||
     pathname.startsWith("/quests/") ||
-    ["/timer", "/gates", "/cleared", "/progress", "/profile"].includes(
-      pathname,
-    ) ||
+    [
+      "/timer",
+      "/gates",
+      "/cleared",
+      "/progress",
+      "/profile",
+      "/trash",
+    ].includes(pathname) ||
+    pathname.startsWith("/profile/") ||
     pathname === "/settings" ||
     pathname.startsWith("/settings/")
   )
@@ -46,6 +55,11 @@ export function proxy(request: NextRequest) {
     cookiePrefix: AUTH_COOKIE_PREFIX,
   })
   if (
+    request.cookies.get(pendingLogoutCookie)?.value === "1" &&
+    request.nextUrl.pathname !== "/sign-out"
+  ) {
+    response = NextResponse.redirect(new URL("/sign-out", request.url), 303)
+  } else if (
     request.nextUrl.pathname === "/unauthorized" ||
     request.nextUrl.pathname === "/session-expired"
   ) {
@@ -89,7 +103,7 @@ export const config = {
       // dynamic CSP enter the Node.js proxy. Public/static pages and arbitrary
       // scanner paths are served directly by Next/Vercel's CDN.
       source:
-        "/((?:app(?:/.*)?|today|quests(?:/.*)?|timer|gates|cleared|progress|profile|settings(?:/.*)?|sign-in|signin|sign-up|signup|login|register|welcome|verify-email|forgot-password|reset-password|sign-out|session-expired|unauthorized|contact)?)",
+        "/((?:app(?:/.*)?|today|quests(?:/.*)?|timer|gates|cleared|progress|profile(?:/.*)?|trash|settings(?:/.*)?|sign-in|signin|sign-up|signup|login|register|welcome|verify-email|forgot-password|reset-password|sign-out|session-expired|unauthorized|contact)?)",
     },
   ],
 }

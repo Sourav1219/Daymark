@@ -1,14 +1,25 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react"
+import type { StreakDetails } from "@/features/progression/queries/progression-query-service"
+import Link from "next/link"
+import { ChevronRight, Trash2 } from "lucide-react"
+import { use, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { homeQuestSnapshot } from "@/features/today/domain/home-snapshot"
 import { setAppBadge } from "@/lib/platform/platform-bridge"
+import {
+  DeliveryContext,
+  useNewTask,
+} from "@/components/shell/new-task-provider"
 import { toast } from "sonner"
 import { TodayHeader } from "./today-header"
 import { TodayPromo } from "./today-promo"
 import { TodayFilters } from "./today-filters"
 import { TodayTasks } from "./today-tasks"
-import { DailyStudyHistory } from "@/features/timer/components/daily-study-history"
+import { TodayCaughtUp } from "./today-caught-up"
+import { TodayFocusCard } from "./today-focus-card"
+import { TodaySummary } from "./today-summary"
+import { TodayListsSkeleton, TodaySummarySkeleton } from "./today-skeleton"
+import { TodayStatusTabs, todayBucketElementId } from "./today-status-tabs"
 import type { DailyStudySummaryView } from "@/features/timer/domain/types"
 import type { ReminderInboxData } from "@/features/reminders/domain/types"
 import {
@@ -29,6 +40,7 @@ import type {
   HomePage,
   TodayCard,
 } from "@/features/today/types"
+import type { LabelView } from "@/features/labels/domain/types"
 import { useOptionalOffline } from "@/features/offline/components/offline-provider"
 
 const homeBucketTitles: Record<HomeBucket, string> = {
@@ -43,6 +55,15 @@ const homeBucketOrder: Record<HomeBucket, number> = {
   missed: 1,
   completed: 2,
   deleted: 3,
+}
+
+function isDefaultFilter(filters: HomeFilters, activeLabelId: string) {
+  return (
+    filters.taskType === "any" &&
+    filters.priority === "any" &&
+    filters.labelId === activeLabelId &&
+    !filters.search?.trim()
+  )
 }
 
 function escapeRegExp(str: string): string {
@@ -128,20 +149,34 @@ export function HomeExperience(
     history: readonly DailyStudySummaryView[]
     inbox: ReminderInboxData
     initialPages: readonly HomePage[]
-    labels: readonly { id: string; name: string }[]
+    labels: readonly LabelView[]
     referenceNow: string
     selectedDate: string
     streak: number
+    streakDetails?: StreakDetails | undefined
     timezone: string
     todayDate: string
+    userName?: string
+    /** Dots for the week strip: days with tasks, and ones with a miss. */
+    weekMarks?: Readonly<Record<string, "missed" | "tasks">> | undefined
+    /** A picked day is loading: its parts show as skeletons in place. */
+    loadingDay?: boolean | undefined
+    /** Picks a day without a page load (see TodayHeader). */
+    onDateNavigate?: ((date: string) => boolean | void) | undefined
+    /** Tasks deleted today, still restorable: shows the Trash row. */
+    deletedToday?: number | undefined
   }>,
 ) {
+  const newTask = useNewTask()
   const [filters, setFilters] = useState<HomeFilters>({
     customType: null,
     taskType: "any",
     priority: "any",
     labelId: props.activeLabelId,
   })
+  const [loadedFilters, setLoadedFilters] = useState<HomeFilters | null>(
+    filters,
+  )
   const [pages, setPages] = useState(props.initialPages)
   const [facets, setFacets] = useState(props.facets)
   const [lastInitialPages, setLastInitialPages] = useState(props.initialPages)
@@ -149,48 +184,102 @@ export function HomeExperience(
     setLastInitialPages(props.initialPages)
     setPages(props.initialPages)
     setFacets(props.facets)
+    // A targeted lookup means the current list did not contain the save.
+    // Clear a conflicting local search only on that navigation.
+    const nextFilters =
+      props.focusedQuestId && use(DeliveryContext)?.id === props.focusedQuestId
+        ? {
+            customType: null,
+            taskType: "any" as const,
+            priority: "any" as const,
+            labelId: props.activeLabelId,
+          }
+        : filters.labelId === props.activeLabelId
+          ? filters
+          : { ...filters, labelId: props.activeLabelId }
+    if (nextFilters !== filters) setFilters(nextFilters)
+    setLoadedFilters(
+      isDefaultFilter(nextFilters, props.activeLabelId) ? nextFilters : null,
+    )
   }
   const [pending, startTransition] = useTransition()
   const [loadingBucket, setLoadingBucket] = useState<HomeBucket | null>(null)
   const requestId = useRef(0)
+  const [failedSearch, setFailedSearch] = useState<HomeFilters | null>(null)
   const offline = useOptionalOffline()
   const historical = props.selectedDate < props.todayDate
+  const resultsReady = loadedFilters === filters
+  const filtered =
+    !isDefaultFilter(filters, props.activeLabelId) ||
+    props.activeLabelId !== "any"
+  /** Today with nothing at all yet: the summary card already invites the
+   * first task, so the lists, filters and their empty card stay hidden. */
+  const freshDay =
+    !historical &&
+    filters.taskType === "any" &&
+    filters.priority === "any" &&
+    !filters.search?.trim() &&
+    pages
+      .filter((page) => page.bucket !== "deleted")
+      .every((page) => page.cards.length === 0)
+  /** A task already finished today: the streak is safe, so the daily streak
+   * card has nothing to ask (and, not shown, it keeps its once-a-day claim). */
+  const finishedToday = props.initialPages.some(
+    (page) =>
+      page.bucket === "completed" &&
+      page.cards.some((card) => card.status === "completed"),
+  )
+  const snapshotLabels = offline?.snapshotLabels
+  useEffect(() => {
+    if (!snapshotLabels || offline?.isOffline) return
+    void snapshotLabels(props.labels).catch(() =>
+      toast.error("Labels could not be saved offline."),
+    )
+  }, [props.labels, offline?.isOffline, snapshotLabels])
   const snapshotQuests = offline?.snapshotQuests
   useEffect(() => {
-    if (!snapshotQuests || offline?.isOffline) return
+    if (!snapshotQuests || offline?.isOffline || filtered || props.loadingDay)
+      return
     const cards = pages
       .filter((page) => page.bucket !== "deleted")
       .flatMap((page) => page.cards)
-    void snapshotQuests(cards.map(homeQuestSnapshot)).catch(() => {})
-  }, [snapshotQuests, offline?.isOffline, pages])
-  useEffect(() => {
-    void setAppBadge(
-      pages.find((page) => page.bucket === "active")?.cards.length ?? 0,
+      .filter((card) => !card.pinned)
+    void snapshotQuests(cards.map(homeQuestSnapshot), props.selectedDate).catch(
+      () => {},
     )
-  }, [pages])
+  }, [
+    snapshotQuests,
+    offline?.isOffline,
+    pages,
+    filtered,
+    props.loadingDay,
+    props.selectedDate,
+  ])
+  useEffect(() => {
+    if (props.selectedDate !== props.todayDate || filtered || props.loadingDay)
+      return
+    const active = props.initialPages.find((page) => page.bucket === "active")
+    void setAppBadge(active?.total ?? active?.cards.length ?? 0)
+  }, [
+    filtered,
+    props.initialPages,
+    props.loadingDay,
+    props.selectedDate,
+    props.todayDate,
+  ])
 
   function changeFilters(next: HomeFilters) {
     setFilters(next)
-    if (
-      next.taskType === "any" &&
-      next.priority === "any" &&
-      next.labelId === props.activeLabelId &&
-      !next.search?.trim()
-    ) {
+    if (isDefaultFilter(next, props.activeLabelId)) {
       setPages(props.initialPages)
       setFacets(props.facets)
+      setLoadedFilters(next)
     }
   }
 
   useEffect(() => {
     const request = ++requestId.current
-    if (
-      offline?.isOffline ||
-      (filters.taskType === "any" &&
-        filters.priority === "any" &&
-        filters.labelId === props.activeLabelId &&
-        !filters.search?.trim())
-    )
+    if (offline?.isOffline || isDefaultFilter(filters, props.activeLabelId))
       return
     let cancelled = false
     const isSearching = Boolean(filters.search?.trim())
@@ -218,34 +307,16 @@ export function HomeExperience(
         })
         if (!cancelled && request === requestId.current) {
           startTransition(() => {
-            if (isSearching) {
-              setPages((prev) =>
-                loaded.pages.map((serverPage) => {
-                  const existingPage = prev.find(
-                    (p) => p.bucket === serverPage.bucket,
-                  )
-                  if (!existingPage) return serverPage
-                  const existingIds = new Set(
-                    existingPage.cards.map((c) => c.id),
-                  )
-                  const newCards = serverPage.cards.filter(
-                    (c) => !existingIds.has(c.id),
-                  )
-                  return {
-                    ...serverPage,
-                    cards: [...existingPage.cards, ...newCards],
-                  }
-                }),
-              )
-            } else {
-              setPages(loaded.pages)
-            }
+            setPages(loaded.pages)
             setFacets(loaded.facets)
+            setLoadedFilters(filters)
+            setFailedSearch(null)
           })
         }
       } catch {
-        if (!cancelled && !isSearching)
-          toast.error("Could not load filtered tasks. Please retry.")
+        if (cancelled || request !== requestId.current) return
+        if (isSearching) setFailedSearch(filters)
+        else toast.error("Could not load filtered tasks. Please retry.")
       }
     }
 
@@ -263,7 +334,7 @@ export function HomeExperience(
 
   function more(bucket: HomeBucket) {
     const page = pages.find((item) => item.bucket === bucket)
-    if (!page || loadingBucket || pending) return
+    if (!page || !resultsReady || loadingBucket || pending) return
     const request = requestId.current
     setLoadingBucket(bucket)
     startTransition(async () => {
@@ -280,6 +351,7 @@ export function HomeExperience(
               item.bucket === bucket
                 ? {
                     ...next,
+                    total: next.total ?? item.total,
                     cards: [
                       ...item.cards,
                       ...next.cards.filter(
@@ -334,7 +406,8 @@ export function HomeExperience(
 
   const visiblePages = useMemo(() => {
     const seenTaskIds = new Set<string>()
-    const seenActiveOrMissedTitles = new Set<string>()
+    // Recurring series with an open or missed occurrence in view.
+    const seenOpenSeriesIds = new Set<string>()
 
     return pages
       .filter((page) => page.bucket !== "deleted")
@@ -356,12 +429,14 @@ export function HomeExperience(
           if (page.bucket === "active" && card.status === "completed")
             return false
 
-          // Ensure status mutual exclusivity across sections:
-          // A task cannot appear in Completed if an active or missed task with the identical title exists
-          const normalizedTitle = card.title.trim().toLowerCase()
+          // A finished occurrence of a repeating task gives way to the next
+          // occurrence of the same series. Unrelated tasks that merely share a
+          // title are always shown.
           if (
             page.bucket === "completed" &&
-            seenActiveOrMissedTitles.has(normalizedTitle)
+            card.id !== props.focusedQuestId &&
+            card.recurrenceSeriesId &&
+            seenOpenSeriesIds.has(card.recurrenceSeriesId)
           ) {
             return false
           }
@@ -380,8 +455,11 @@ export function HomeExperience(
           // Instant, 0ms in-memory filter: no delay on 1-2 letters
           if (!normalizedQuery) {
             seenTaskIds.add(card.id)
-            if (page.bucket === "active" || page.bucket === "missed") {
-              seenActiveOrMissedTitles.add(normalizedTitle)
+            if (
+              card.recurrenceSeriesId &&
+              (page.bucket === "active" || page.bucket === "missed")
+            ) {
+              seenOpenSeriesIds.add(card.recurrenceSeriesId)
             }
             return true
           }
@@ -390,8 +468,11 @@ export function HomeExperience(
             scoreCard(card, normalizedQuery, queryWords) >= 0
           if (matchesSearch) {
             seenTaskIds.add(card.id)
-            if (page.bucket === "active" || page.bucket === "missed") {
-              seenActiveOrMissedTitles.add(normalizedTitle)
+            if (
+              card.recurrenceSeriesId &&
+              (page.bucket === "active" || page.bucket === "missed")
+            ) {
+              seenOpenSeriesIds.add(card.recurrenceSeriesId)
             }
             return true
           }
@@ -421,107 +502,230 @@ export function HomeExperience(
     filters.customType,
     filters.priority,
     normalizedQuery,
+    props.focusedQuestId,
     queryWords,
   ])
+
+  function countFor(
+    bucket: HomeBucket,
+    list: readonly HomePage[],
+    useTotal: boolean,
+  ) {
+    const page = list.find((entry) => entry.bucket === bucket)
+    return (useTotal ? page?.total : undefined) ?? page?.cards.length ?? 0
+  }
+
+  const dayActive = props.initialPages.find((page) => page.bucket === "active")
 
   return (
     <>
       <TodayHeader
         activeLabelId={props.activeLabelId}
         inbox={props.inbox}
+        onDateNavigate={props.onDateNavigate}
         referenceNow={props.referenceNow}
         selectedDate={props.selectedDate}
         streak={props.streak}
+        streakDetails={props.streakDetails}
+        summary={
+          props.loadingDay ? (
+            <TodaySummarySkeleton />
+          ) : (
+            <TodaySummary
+              activeCards={
+                dayActive?.cards.filter((card) => !card.pinned) ?? []
+              }
+              activeCount={countFor("active", props.initialPages, true)}
+              completedCount={countFor("completed", props.initialPages, true)}
+              focusMs={
+                props.history.find(
+                  (day) => day.localDate === props.selectedDate,
+                )?.totalMs ?? 0
+              }
+              historical={historical}
+              missedCount={countFor("missed", props.initialPages, true)}
+              upcoming={props.selectedDate > props.todayDate}
+            />
+          )
+        }
         todayDate={props.todayDate}
         timezone={props.timezone}
+        userName={props.userName ?? ""}
+        weekMarks={props.weekMarks}
       />
-      {props.selectedDate === props.todayDate ? <TodayPromo /> : null}
-      <TodayFilters
-        activeLabelId={props.activeLabelId}
-        facets={facets}
-        filters={filters}
-        labels={props.labels}
-        onChange={changeFilters}
-        selectedDate={props.selectedDate}
-      />
-      <div aria-busy={pending && !normalizedQuery} className="home-task-lists">
-        {pending && !normalizedQuery ? (
-          <p className="home-list-status" role="status">
-            Updating tasks…
-          </p>
-        ) : null}
-        {visiblePages.every((page) => page.cards.length === 0) &&
-        (filters.taskType !== "any" ||
-          filters.priority !== "any" ||
-          Boolean(filters.search?.trim())) ? (
-          <div className="home-filter-empty">
-            <p>
-              {filters.search?.trim()
-                ? `No tasks matching \u201c${filters.search.trim()}\u201d.`
-                : "No tasks match this combination."}
-            </p>
-            <button
-              onClick={() =>
-                changeFilters({
-                  ...filters,
-                  customType: null,
-                  taskType: "any",
-                  priority: "any",
-                  search: undefined,
-                })
-              }
-              type="button"
-            >
-              Clear filters
-            </button>
+      {props.loadingDay ? (
+        // Rows only for a day the week strip marks as having tasks; an empty
+        // day shows just the summary, so the skeleton matches what arrives.
+        props.weekMarks?.[props.selectedDate] ? (
+          <TodayListsSkeleton />
+        ) : null
+      ) : (
+        <>
+          {props.selectedDate === props.todayDate && !finishedToday ? (
+            <TodayPromo streak={props.streak} todayDate={props.todayDate} />
+          ) : null}
+          {/* One row: the lists, then a single search-and-filter toggle whose
+          tray opens underneath. */}
+          <div className="today-controls" hidden={freshDay}>
+            <TodayStatusTabs
+              counts={{
+                active: countFor("active", visiblePages, resultsReady),
+                completed: countFor("completed", visiblePages, resultsReady),
+                missed: countFor("missed", visiblePages, resultsReady),
+              }}
+            />
+            <TodayFilters
+              activeLabelId={props.activeLabelId}
+              facets={facets}
+              filters={filters}
+              labels={props.labels}
+              onChange={changeFilters}
+              selectedDate={props.selectedDate}
+            />
           </div>
-        ) : null}
-        {visiblePages.map((page) => (
-          <div key={page.bucket}>
-            <TodayTasks
-              empty={
-                page.bucket === "active" &&
+          <div
+            aria-busy={pending && !normalizedQuery}
+            className="home-task-lists"
+          >
+            {pending && !normalizedQuery ? (
+              <p className="home-list-status" role="status">
+                Updating tasks…
+              </p>
+            ) : null}
+            {failedSearch === filters ? (
+              <div role="alert" className="home-filter-empty">
+                <p>Search could not finish. Results may be incomplete.</p>
+                <button
+                  type="button"
+                  onClick={() => changeFilters({ ...filters })}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : (resultsReady || !normalizedQuery || offline?.isOffline) &&
+              visiblePages.every((page) => page.cards.length === 0) &&
+              (filters.taskType !== "any" ||
+                filters.priority !== "any" ||
+                Boolean(filters.search?.trim())) ? (
+              <div className="home-filter-empty">
+                <p>
+                  {filters.search?.trim()
+                    ? `No tasks matching \u201c${filters.search.trim()}\u201d.`
+                    : "No tasks match this combination."}
+                </p>
+                <button
+                  onClick={() =>
+                    changeFilters({
+                      ...filters,
+                      customType: null,
+                      taskType: "any",
+                      priority: "any",
+                      search: undefined,
+                    })
+                  }
+                  type="button"
+                >
+                  Clear filters
+                </button>
+              </div>
+            ) : null}
+            {visiblePages.map((page) => (
+              <div
+                className="today-bucket"
+                data-bucket={page.bucket}
+                id={
+                  page.bucket === "deleted"
+                    ? undefined
+                    : todayBucketElementId(page.bucket)
+                }
+                key={page.bucket}
+              >
+                {page.bucket === "active" &&
+                !freshDay &&
                 page.cards.length === 0 &&
                 filters.taskType === "any" &&
                 filters.priority === "any" &&
-                !filters.search?.trim()
-              }
-              focusedQuestId={props.focusedQuestId}
-              historical={historical}
-              onClassified={classified}
-              referenceNow={props.referenceNow}
-              selectedDate={props.selectedDate}
-              sections={
-                page.cards.length
-                  ? [
-                      {
-                        title: homeBucketTitles[page.bucket],
-                        cards: page.cards,
-                      },
-                    ]
-                  : []
-              }
-              timezone={props.timezone}
-            />
-            {page.hasMore ? (
-              <button
-                className="home-show-more"
-                disabled={pending || Boolean(offline?.isOffline)}
-                onClick={() => more(page.bucket)}
-                type="button"
-              >
-                {loadingBucket === page.bucket
-                  ? "Loading…"
-                  : `Show more ${homeBucketTitles[page.bucket].toLowerCase()}`}
-              </button>
-            ) : null}
+                !filters.search?.trim() ? (
+                  <TodayCaughtUp
+                    doneCount={
+                      visiblePages.find((item) => item.bucket === "completed")
+                        ?.cards.length ?? 0
+                    }
+                    historical={historical}
+                    missedCount={
+                      visiblePages.find((item) => item.bucket === "missed")
+                        ?.cards.length ?? 0
+                    }
+                  />
+                ) : null}
+                <TodayTasks
+                  bucket={page.bucket}
+                  empty={false}
+                  focusedQuestId={props.focusedQuestId}
+                  historical={historical}
+                  onClassified={classified}
+                  onCreateTask={() => newTask?.open()}
+                  referenceNow={props.referenceNow}
+                  selectedDate={props.selectedDate}
+                  sections={
+                    page.cards.length
+                      ? [
+                          {
+                            title: homeBucketTitles[page.bucket],
+                            cards: page.cards,
+                          },
+                        ]
+                      : []
+                  }
+                  timezone={props.timezone}
+                />
+                {page.hasMore ? (
+                  <button
+                    className="home-show-more"
+                    disabled={
+                      !resultsReady || pending || Boolean(offline?.isOffline)
+                    }
+                    onClick={() => more(page.bucket)}
+                    type="button"
+                  >
+                    {loadingBucket === page.bucket
+                      ? "Loading…"
+                      : `Show more ${homeBucketTitles[page.bucket].toLowerCase()}`}
+                  </button>
+                ) : null}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <DailyStudyHistory
+          {props.selectedDate === props.todayDate && props.deletedToday ? (
+            <TrashRow count={props.deletedToday} />
+          ) : null}
+        </>
+      )}
+      <TodayFocusCard
         history={props.history}
         selectedDate={props.selectedDate}
+        todayDate={props.todayDate}
       />
     </>
+  )
+}
+
+/**
+ * Trash, only when there is something in it to restore: tasks deleted today
+ * can be restored until midnight, so the row shows under today's lists and
+ * goes once Trash has nothing left from today.
+ */
+function TrashRow({ count }: Readonly<{ count: number }>) {
+  return (
+    <Link className="today-trash-row" href="/trash">
+      <Trash2 aria-hidden="true" className="today-trash-row__icon" />
+      <span className="today-trash-row__text">
+        Deleted today <span className="today-trash-row__count">· {count}</span>
+      </span>
+      <span className="today-trash-row__action">
+        Restore
+        <ChevronRight aria-hidden="true" />
+      </span>
+    </Link>
   )
 }

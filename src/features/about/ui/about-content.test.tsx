@@ -14,56 +14,49 @@ vi.mock("next/navigation", () => ({
 }))
 
 describe("AboutContent", () => {
-  it("renders the hero banner, brand title, and status chip", () => {
+  it("shows one page title and the Traketo mascot", () => {
     backHrefState.href = "/sign-in"
     render(<AboutContent />)
 
     expect(
       screen.getByRole("heading", { name: "A calmer way to make progress." }),
     ).toBeInTheDocument()
-    expect(screen.getByText("About Traketo")).toBeInTheDocument()
-    expect(screen.getByText("Calm Focus")).toBeInTheDocument()
-    expect(screen.getByText("Our Story & Purpose")).toBeInTheDocument()
+    expect(
+      screen.getByRole("heading", { level: 1, name: "About Traketo" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("img", { name: "Traketo fox illustration" }),
+    ).toBeInTheDocument()
   })
 
-  it("renders all 6 core feature pills", () => {
-    backHrefState.href = "/sign-in"
+  it("shows each feature once", () => {
     render(<AboutContent />)
-
-    const featuresSection = screen.getByRole("region", {
-      name: "Core features",
-    })
-
-    const expectedTitles = [
-      "Plan clearly",
-      "Focus calmly",
-      "Grow together",
-      "Gentle cadence",
-      "Private by design",
-      "Offline ready",
-    ]
-
-    for (const title of expectedTitles) {
-      expect(within(featuresSection).getByText(title)).toBeInTheDocument()
+    const features = within(
+      screen.getByRole("region", { name: "Core features" }),
+    )
+    expect(features.getAllByRole("listitem")).toHaveLength(6)
+    for (const name of [
+      "Daily tasks",
+      "Focus timer",
+      "Reminders",
+      "Shared study",
+      "Offline access",
+      "Privacy",
+    ]) {
+      expect(features.getByRole("heading", { name })).toBeInTheDocument()
     }
   })
 
-  it("renders philosophy comparison points and privacy commitment", () => {
-    backHrefState.href = "/sign-in"
+  it("keeps the icon attribution and license", () => {
     render(<AboutContent />)
-
-    expect(
-      screen.getByRole("heading", { name: "Productivity without burnout" }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText("No endless notifications or guilt trips"),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText("Small, sustainable steps with visible clarity"),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: /privacy & data centre/i }),
-    ).toHaveAttribute("href", "/privacy")
+    expect(screen.getByRole("link", { name: "Solar" })).toHaveAttribute(
+      "href",
+      "https://www.figma.com/community/file/1166831539721848736",
+    )
+    expect(screen.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+      "href",
+      "https://creativecommons.org/licenses/by/4.0/",
+    )
   })
 
   it("renders the footer navigation links for public page crawling and navigation", () => {

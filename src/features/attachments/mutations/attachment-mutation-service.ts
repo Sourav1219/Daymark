@@ -14,6 +14,11 @@ import {
   type AttachmentView,
 } from "@/features/attachments/domain/types"
 import {
+  queueAttachmentErasures,
+  releaseAttachmentPromotionCleanup,
+  reserveAttachmentPromotionCleanup,
+} from "@/features/attachments/mutations/attachment-erasure-service"
+import {
   createPendingAttachmentRecord,
   findAttachmentRecord,
   listAbandonedAttachmentRecords,
@@ -162,9 +167,17 @@ async function rejectUploadedObject(
   try {
     await storage.deleteObject(record.storageKey)
   } finally {
-    await withWorkspaceMutation(database, access, (transaction) =>
-      markAttachmentFailed(transaction, access, record.id, failureCode, now),
-    )
+    await withWorkspaceMutation(database, access, async (transaction) => {
+      await markAttachmentFailed(
+        transaction,
+        access,
+        record.id,
+        failureCode,
+        now,
+      )
+      // A failed delete and a still-valid upload grant both need later cleanup.
+      await queueAttachmentErasures(transaction, [record], now)
+    })
   }
 }
 
@@ -244,6 +257,12 @@ export async function finalizeAttachmentUpload(
 
   const displayName = `attachment-${record.id.slice(0, 8)}.${attachmentExtension(detectedType)}`
   const permanentStorageKey = `workspaces/${access.workspaceId}/quests/${record.questId}/objects/${randomUUID()}`
+  // A crash or account erasure during promotion must leave a durable way to
+  // clean up the new object unless its metadata was committed successfully.
+  const promotionLease = await reserveAttachmentPromotionCleanup(
+    database,
+    permanentStorageKey,
+  )
   try {
     await storage.copyObject({
       contentType: detectedType,
@@ -267,32 +286,70 @@ export async function finalizeAttachmentUpload(
     )
     try {
       await storage.deleteObject(permanentStorageKey)
+      await releaseAttachmentPromotionCleanup(
+        database,
+        permanentStorageKey,
+        promotionLease,
+      )
     } catch (cleanupError) {
       logger.error(
         "Attachment promotion cleanup failed",
         cleanupError instanceof Error ? cleanupError : undefined,
         { attachment_id: record.id },
       )
-      // The final key is random and has no metadata reference. A bucket
-      // lifecycle rule is the last-resort cleanup if this removal fails.
+      // The scheduled erasure worker will retry this object.
     }
     throw new AttachmentServiceError(
       "STORAGE_UNAVAILABLE",
       "The uploaded object could not be secured. Retry shortly.",
     )
   }
-  const ready = await withWorkspaceMutation(database, access, (transaction) =>
-    markAttachmentReady(transaction, access, {
-      attachmentId: record.id,
-      byteSize: inspection.byteSize,
-      contentType: detectedType,
-      displayName,
-      readyAt: now,
-      storageKey: permanentStorageKey,
-    }),
+  const ready = await withWorkspaceMutation(
+    database,
+    access,
+    async (transaction) => {
+      const updated = await markAttachmentReady(transaction, access, {
+        attachmentId: record.id,
+        byteSize: inspection.byteSize,
+        contentType: detectedType,
+        displayName,
+        readyAt: now,
+        storageKey: permanentStorageKey,
+      })
+      if (updated) {
+        if (
+          !(await releaseAttachmentPromotionCleanup(
+            transaction,
+            permanentStorageKey,
+            promotionLease,
+          ))
+        ) {
+          throw new AttachmentServiceError(
+            "CONFLICT",
+            "The attachment promotion expired. Choose the file again.",
+          )
+        }
+        // Recheck the staging key after the signed upload URL has expired.
+        await queueAttachmentErasures(transaction, [record], now)
+      }
+      return updated
+    },
   )
   if (!ready) {
-    await storage.deleteObject(permanentStorageKey)
+    try {
+      await storage.deleteObject(permanentStorageKey)
+      await releaseAttachmentPromotionCleanup(
+        database,
+        permanentStorageKey,
+        promotionLease,
+      )
+    } catch (error) {
+      logger.error(
+        "Attachment promotion cleanup will retry",
+        error instanceof Error ? error : undefined,
+        { attachment_id: record.id },
+      )
+    }
     throw new AttachmentServiceError(
       "CONFLICT",
       "Attachment state changed before verification completed.",

@@ -7,18 +7,22 @@ import { userSettings, workspaceMembers, workspaces } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
 
 export type UserSettingsRecord = Readonly<{
+  emailRemindersConsentChangedAt: Date | null
   emailRemindersEnabled: boolean
   onboardingCompletedAt: Date | null
   timezone: string
   timezoneConfirmedAt: Date | null
+  timezoneSetManuallyAt: Date | null
   version: number
 }>
 
 const settingsSelection = {
+  emailRemindersConsentChangedAt: userSettings.emailRemindersConsentChangedAt,
   emailRemindersEnabled: userSettings.emailRemindersEnabled,
   onboardingCompletedAt: userSettings.onboardingCompletedAt,
   timezone: userSettings.timezone,
   timezoneConfirmedAt: userSettings.timezoneConfirmedAt,
+  timezoneSetManuallyAt: userSettings.timezoneSetManuallyAt,
   version: userSettings.version,
 }
 
@@ -66,11 +70,16 @@ export async function updateUserTimezoneRecord(
     timezone: string
   }>,
 ): Promise<UserSettingsRecord | null> {
+  const now = new Date()
   const [updated] = await database
     .update(userSettings)
     .set({
       timezone: input.timezone,
-      updatedAt: new Date(),
+      // A hand-picked timezone is also a confirmed one, and automatic
+      // detection must not overwrite it.
+      timezoneConfirmedAt: now,
+      timezoneSetManuallyAt: now,
+      updatedAt: now,
       version: sql`${userSettings.version} + 1`,
     })
     .where(
@@ -85,7 +94,7 @@ export async function updateUserTimezoneRecord(
   if (updated) {
     await database
       .update(workspaces)
-      .set({ timezone: input.timezone, updatedAt: new Date() })
+      .set({ timezone: input.timezone, updatedAt: now })
       .where(
         and(
           eq(workspaces.id, access.workspaceId),
@@ -95,6 +104,31 @@ export async function updateUserTimezoneRecord(
         ),
       )
   }
+
+  return updated ?? null
+}
+
+export async function updateEmailRemindersRecord(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  input: Readonly<{ enabled: boolean; expectedVersion: number; now: Date }>,
+): Promise<UserSettingsRecord | null> {
+  const [updated] = await database
+    .update(userSettings)
+    .set({
+      emailRemindersConsentChangedAt: input.now,
+      emailRemindersEnabled: input.enabled,
+      updatedAt: input.now,
+      version: sql`${userSettings.version} + 1`,
+    })
+    .where(
+      and(
+        eq(userSettings.userId, access.userId),
+        eq(userSettings.version, input.expectedVersion),
+        sql`exists (${activeSettingsAccess(database, access)})`,
+      ),
+    )
+    .returning(settingsSelection)
 
   return updated ?? null
 }
@@ -110,6 +144,8 @@ export async function confirmUserTimezoneRecord(
     .set({
       timezone: input.timezone,
       timezoneConfirmedAt: now,
+      // Following the device timezone again ends any manual override.
+      timezoneSetManuallyAt: null,
       updatedAt: now,
       version: sql`${userSettings.version} + 1`,
     })

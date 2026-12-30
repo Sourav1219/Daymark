@@ -1,58 +1,105 @@
 import "server-only"
 
 import type { Database } from "@/db/client"
-import { failOverdueQuests } from "@/features/quests/mutations/quest-mutation-service"
-import { listOverdueSweepCandidates } from "@/features/quests/repositories/quest-repository"
+import {
+  failOverdueQuests,
+  resumePendingSchedules,
+} from "@/features/quests/mutations/quest-mutation-service"
+import { QuestServiceError } from "@/features/quests/domain/errors"
+import {
+  pendingScheduleCandidates,
+  overdueBacklog,
+  listOverdueSweepCandidates,
+} from "@/features/quests/repositories/quest-repository"
 import { findWorkspaceAccess } from "@/features/workspaces/infrastructure/workspace-access-repository"
 
-export type OverdueProcessorSummary = Readonly<{
-  failed: number
-  owners: number
-  skipped: number
-  xpLost: number
-}>
-
-const defaultOwnerLimit = 50
-
-/**
- * Scheduled overdue-task processor. Walks the owners who currently hold
- * overdue tasks and settles each one under its own access context, so a
- * background job can never cross a workspace boundary. Read paths derive the
- * visible missed state without performing this mutation.
- *
- * @param options.now Instant treated as "now", injectable for tests.
- * @param options.ownerLimit Maximum owners handled in one run.
- */
+// Keep the per-owner transaction small even when one workspace has years
+// of work. Give each eligible pair a turn before revisiting a busy owner.
 export async function processOverdueQuests(
   database: Database,
-  options: Readonly<{ now?: Date; ownerLimit?: number }> = {},
-): Promise<OverdueProcessorSummary> {
+  options: Readonly<{
+    now?: Date
+    ownerLimit?: number
+    budgetMs?: number
+  }> = {},
+) {
   const now = options.now ?? new Date()
-  const ownerLimit = Math.min(
-    Math.max(1, options.ownerLimit ?? defaultOwnerLimit),
-    200,
+  const budget = Math.max(0, Math.min(options.budgetMs ?? 35000, 35000))
+  const deadline = performance.now() + budget
+  const previouslyPending = await resumePendingSchedules(
+    database,
+    Date.now() + Math.min(5000, budget),
+    { now: options.now },
   )
-  const candidates = await listOverdueSweepCandidates(database, now, ownerLimit)
-
-  let failed = 0
-  let owners = 0
-  let skipped = 0
-  let xpLost = 0
-
-  for (const candidate of candidates) {
-    const access = await findWorkspaceAccess(database, candidate)
-
-    // Membership revoked since the task was created; nothing to charge.
-    if (!access) {
-      skipped += 1
+  const limit =
+    options.ownerLimit === undefined
+      ? Infinity
+      : Math.max(1, Math.min(200, options.ownerLimit))
+  let failed = 0,
+    skipped = 0,
+    xpLost = 0,
+    attempts = 0,
+    batches = 0,
+    roundStart = 0
+  const owners = new Set<string>()
+  const visited: string[] = []
+  while (attempts < limit && performance.now() < deadline) {
+    const candidates = await listOverdueSweepCandidates(
+      database,
+      now,
+      Math.min(50, limit - attempts),
+      visited,
+    )
+    if (!candidates.length) {
+      if (!visited.length || failed === roundStart) break
+      roundStart = failed
+      visited.length = 0
       continue
     }
-
-    const summary = await failOverdueQuests(database, access, now)
-    if (summary.failed > 0) owners += 1
-    failed += summary.failed
-    xpLost += summary.xpLost
+    batches++
+    for (const candidate of candidates) {
+      if (performance.now() >= deadline) break
+      const key = `${candidate.workspaceId}/${candidate.userId}`
+      visited.push(key)
+      attempts++
+      const access = await findWorkspaceAccess(database, candidate)
+      if (!access) {
+        skipped++
+        continue
+      }
+      try {
+        const result = await failOverdueQuests(database, access, now, {
+          deadline,
+          limit: 10,
+        })
+        if (result.skipped) skipped++
+        if (result.failed) owners.add(key)
+        failed += result.failed
+        xpLost += result.xpLost
+      } catch (error) {
+        if (!(error instanceof QuestServiceError && error.code === "FORBIDDEN"))
+          throw error
+        skipped++
+      }
+    }
   }
-
-  return { failed, owners, skipped, xpLost }
+  const backlog = await overdueBacklog(database, now)
+  const remaining = backlog.remainingTasks > 0
+  return {
+    failed,
+    owners: owners.size,
+    skipped,
+    xpLost,
+    batches,
+    remaining,
+    ...backlog,
+    schedulingPending: failed
+      ? (await pendingScheduleCandidates(database, 1)).length > 0
+      : previouslyPending,
+    budgetExhausted: remaining && performance.now() >= deadline,
+  }
 }
+
+export type OverdueProcessorSummary = Awaited<
+  ReturnType<typeof processOverdueQuests>
+>

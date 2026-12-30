@@ -2,6 +2,19 @@ export const timerSessionStatuses = ["running", "paused", "completed"] as const
 
 export type TimerSessionStatus = (typeof timerSessionStatuses)[number]
 
+export const timerModes = [
+  "pomodoro",
+  "deep-work",
+  "short-break",
+  "stopwatch",
+] as const
+export type TimerMode = (typeof timerModes)[number]
+export type TimerSettings = Readonly<{
+  mode: TimerMode
+  durationMinutes: number
+}>
+export type TimerFocusInterval = Readonly<{ startAt: string; endAt: string }>
+
 export const groupStudySessionStatuses = ["active", "closed"] as const
 export type GroupStudySessionStatus = (typeof groupStudySessionStatuses)[number]
 
@@ -44,6 +57,8 @@ export type GroupStudyJoinRequestView = Readonly<{
   userId: string
   name: string
   createdAt: string
+  /** For your own pending request: the room you asked to join. */
+  roomName?: string | undefined
 }>
 
 export type GroupStudySessionView = Readonly<{
@@ -85,9 +100,11 @@ export type GroupStudyHistoryView = Readonly<{
 export type TimerSessionView = Readonly<{
   accumulatedMs: number
   createdAt: string
+  durationMinutes?: number | null
   endedAt: string | null
   id: string
   lastStartedAt: string | null
+  mode?: TimerMode | null
   startedAt: string
   status: TimerSessionStatus
   subject: string
@@ -110,6 +127,9 @@ export type TimerDashboardView = Readonly<{
   serverNow: string
   sharedSession: GroupStudySessionView | null
   pendingJoinRequest: GroupStudyJoinRequestView | null
+  recentSubjects?: readonly string[]
   timezone: string
   totalCompletedMs: number
+  /** The signed-in person's name, for friendly defaults. */
+  viewerName?: string | null | undefined
 }>

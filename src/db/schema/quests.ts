@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -19,6 +20,19 @@ import { gates } from "./gates"
 import { workspaces } from "./workspaces"
 import type { QuestPriority, QuestStatus } from "@/features/quests/domain/types"
 import type { TaskType } from "@/features/quests/domain/classification"
+
+export type PendingSchedule = {
+  retryAt: string
+  // Null when the occurrence exists and only its reminders are waiting.
+  advanceAt: string | null
+  reminders: Array<{
+    sourceId: string
+    userId: string
+    channel: "in_app" | "email"
+    timezone: string
+    leadMs: number
+  }>
+}
 
 export const tasks = pgTable(
   "tasks",
@@ -54,6 +68,8 @@ export const tasks = pgTable(
     startAt: timestamp("start_at", { mode: "date", withTimezone: true }),
     dueAt: timestamp("due_at", { mode: "date", withTimezone: true }),
     recurrenceRule: text("recurrence_rule"),
+    scheduleTimezone: varchar("schedule_timezone", { length: 64 }),
+    offlineCreatedAt: timestamp("offline_created_at", { withTimezone: true }),
     recurrenceTimezone: varchar("recurrence_timezone", { length: 64 }),
     recurrenceSeriesId: uuid("recurrence_series_id"),
     recurrenceOccurrenceAt: timestamp("recurrence_occurrence_at", {
@@ -62,6 +78,7 @@ export const tasks = pgTable(
     }),
     recurrenceSequence: integer("recurrence_sequence"),
     offlineMutationId: uuid("offline_mutation_id"),
+    createdOffline: boolean("created_offline"),
     xpReward: integer("xp_reward").default(0).notNull(),
     completedAt: timestamp("completed_at", {
       mode: "date",
@@ -76,6 +93,7 @@ export const tasks = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
     deletedAt: timestamp("deleted_at", { mode: "date", withTimezone: true }),
+    pendingSchedule: jsonb("pending_schedule").$type<PendingSchedule>(),
     purgedAt: timestamp("purged_at", { mode: "date", withTimezone: true }),
   },
   (table) => [
@@ -140,6 +158,9 @@ export const tasks = pgTable(
     // The single-column indexes above still serve foreign-key lookups, but
     // every workspace-scoped read also filters deletedAt, so without these the
     // planner either scans or filters after an index scan.
+    index("tasks_pending_schedule_idx")
+      .on(sql`(${table.pendingSchedule}->>'retryAt')`)
+      .where(sql`${table.pendingSchedule} is not null`),
     index("tasks_workspace_updated_at_idx")
       .on(table.workspaceId, table.updatedAt)
       .where(sql`${table.deletedAt} is null`),

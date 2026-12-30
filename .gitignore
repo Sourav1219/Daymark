@@ -5,6 +5,11 @@
 /.next
 /.next-e2e
 /.next-pwa-e2e
+/.shots
+# Local snapshot of third-party component registries (reference only).
+/.design-library
+/.playwright-mcp
+/.shot-auth.json
 /out
 
 # test output
@@ -56,3 +61,6 @@ next-env.d.ts
 # Local SQLite databases
 *.db
 *.sqlite
+
+*storybook.log
+storybook-static

@@ -38,6 +38,7 @@ export function summarizeDailyStudy(
 
     const duration = end.diff(start).as("milliseconds")
     if (duration <= 0) continue
+    const activeFraction = record.accumulatedMs / duration
 
     // The day the session ended — this is where sessionCount is counted.
     const endLocalDate = end.toISODate()
@@ -57,7 +58,7 @@ export function summarizeDailyStudy(
       }
 
       const entry = daily.get(localDate) ?? { sessionCount: 0, totalMs: 0 }
-      entry.totalMs += segmentMs
+      entry.totalMs += segmentMs * activeFraction
       // sessionCount is attributed to the day the session ended.
       if (localDate === endLocalDate) {
         entry.sessionCount += 1

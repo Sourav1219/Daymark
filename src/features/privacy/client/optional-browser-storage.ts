@@ -8,10 +8,13 @@ import {
 export const cookieConsentChangedEvent = "traketo:cookie-consent-changed"
 export const readDeadlineStorageKey = "questly:read-deadline-alerts"
 export const todayPromoStorageKey = "questly-today-promo-dismissed"
+/** Set once the first-launch intro on /sign-in has been seen on this device. */
+export const onboardingSeenStorageKey = "traketo-onboarding-seen"
 
 const optionalStorageKeys = [
   readDeadlineStorageKey,
   todayPromoStorageKey,
+  onboardingSeenStorageKey,
 ] as const
 
 function consentCookieValue(): string | null {

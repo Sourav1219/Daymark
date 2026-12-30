@@ -14,6 +14,7 @@ import {
   createGroupStudyActivityRecord,
   createGroupStudyBlockRecord,
   createGroupStudyJoinRequestRecord,
+  deletePendingJoinRequestForUser,
   createGroupStudyParticipantRecord,
   createGroupStudySessionRecord,
   consumeApprovedJoinRequest,
@@ -552,14 +553,20 @@ export async function respondToJoinRequest(
   return database.transaction(async (transaction) => {
     const room = await requireHostRoom(transaction, access, input.roomId)
     const request = await updateGroupStudyJoinRequestStatus(transaction, {
+      groupSessionId: room.id,
       now,
       requestId: input.requestId,
       status: input.action === "approve" ? "approved" : "rejected",
     })
-    if (!request || request.groupSessionId !== room.id) {
-      throw new TimerServiceError("NOT_FOUND", "Join request not found.")
+    if (!request) {
+      throw new TimerServiceError(
+        "NOT_FOUND",
+        "That join request was not found or was already answered.",
+      )
     }
-
+    // Approval only records the host's decision. The person joining starts
+    // their own timer in their own workspace, so they complete the join by
+    // submitting the code again, which consumes this approval.
     if (input.action === "approve") {
       if (
         (await countActiveGroupStudyParticipants(
@@ -573,18 +580,7 @@ export async function respondToJoinRequest(
           "This Group Study room has reached its participant limit.",
         )
       }
-
-      // We don't have access to the user's actual AccessContext here,
-      // but they might not even be active. Wait!
-      // `addParticipant` requires `access: AccessContext` for the joining user,
-      // but the caller of this function is the HOST!
-      // This means the user must join themselves once approved, or we need to start their timer on their behalf.
-      // Wait, if the host approves, the host can't start the participant's timer because the host doesn't have the participant's AccessContext.
-      // So approval just changes the status to 'approved'. The participant must poll to see if they are approved, and THEN they call `joinGroupStudySession` again?
-      // Or we can just bypass and let the participant poll, and if approved, the participant calls another action to finalize joining.
-      // Actually, if we just update the status to 'approved', the participant's client can poll the request status, and if approved, it can automatically call `joinGroupStudySession` (which will bypass the lock check if we check for approved requests).
     }
-
     return controlSummary(room)
   })
 }
@@ -683,4 +679,23 @@ export async function leaveGroupStudyForTimer(
       workspaceId: room.workspaceId,
     })
   }
+}
+
+/** The person waiting withdraws their own request before the host answers. */
+export async function cancelJoinRequest(
+  database: Database,
+  access: AccessContext,
+  input: Readonly<{ requestId: string }>,
+) {
+  const roomId = await deletePendingJoinRequestForUser(database, {
+    requestId: input.requestId,
+    userId: access.userId,
+  })
+  if (!roomId) {
+    throw new TimerServiceError(
+      "NOT_FOUND",
+      "That request was already answered or withdrawn.",
+    )
+  }
+  return { roomId }
 }

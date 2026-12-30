@@ -21,6 +21,7 @@ import {
   questLabels,
   tasks,
   users,
+  userSettings,
   workspaceMembers,
   workspaces,
 } from "@/db/schema"
@@ -29,6 +30,7 @@ import {
   completeQuest,
   createQuest,
   editQuest,
+  emptyTrash,
   failOverdueQuests,
   permanentlyDeleteQuest,
   reopenQuest,
@@ -37,6 +39,7 @@ import {
   restoreQuestWithSchedule,
   softDeleteQuest,
 } from "@/features/quests/mutations/quest-mutation-service"
+import { readTrashSnapshot } from "@/features/quests/repositories/quest-repository"
 import { getDailyXpSummary } from "@/features/progression/queries/progression-query-service"
 import {
   getQuestList,
@@ -298,7 +301,11 @@ integrationDescribe("Quest repository and application services", () => {
 
     await expect(
       database
-        .select({ purgedAt: tasks.purgedAt })
+        .select({
+          purgedAt: tasks.purgedAt,
+          title: tasks.title,
+          description: tasks.description,
+        })
         .from(tasks)
         .where(
           and(
@@ -306,7 +313,9 @@ integrationDescribe("Quest repository and application services", () => {
             eq(tasks.workspaceId, fixture.first.workspaceId),
           ),
         ),
-    ).resolves.toMatchObject([{ purgedAt: expect.any(Date) }])
+    ).resolves.toMatchObject([
+      { purgedAt: expect.any(Date), title: "Deleted task", description: "" },
+    ])
   })
 
   it("expires Trash recovery at the end of the local day", async () => {
@@ -452,6 +461,47 @@ integrationDescribe("Quest repository and application services", () => {
     await expect(
       getQuestList(fixture.first, "active", { database }),
     ).resolves.toHaveLength(0)
+  })
+
+  it("empties only the confirmed workspace Trash across pages, rejecting stale revisions", async () => {
+    const now = new Date()
+    const row = (access: AccessContext, position: number) => ({
+      title: "Example " + position,
+      workspaceId: access.workspaceId,
+      createdByUserId: access.userId,
+      position,
+      deletedAt: now,
+    })
+    await database
+      .insert(tasks)
+      .values([
+        ...Array.from({ length: 51 }, (_, i) => row(fixture.first, i)),
+        { ...row(fixture.first, 51), deletedAt: null },
+        row(fixture.second, 0),
+      ])
+    const initial = await readTrashSnapshot(database, fixture.first, now)
+    expect(initial.count).toBe(51)
+    await database
+      .update(tasks)
+      .set({ version: 2 })
+      .where(eq(tasks.position, 1))
+    await expect(
+      emptyTrash(database, fixture.first, initial.revision),
+    ).rejects.toMatchObject({ code: "CONFLICT" })
+    const changed = await readTrashSnapshot(database, fixture.first, now)
+    expect(changed.count).toBe(51)
+    await expect(
+      emptyTrash(database, fixture.first, changed.revision),
+    ).resolves.toEqual({ count: 51 })
+    expect((await readTrashSnapshot(database, fixture.first, now)).count).toBe(
+      0,
+    )
+    expect((await readTrashSnapshot(database, fixture.second, now)).count).toBe(
+      1,
+    )
+    expect(
+      await getQuestList(fixture.first, "active", { database }),
+    ).toHaveLength(1)
   })
 
   it("detects stale optimistic-concurrency versions without overwriting", async () => {
@@ -686,6 +736,12 @@ integrationDescribe("Quest repository and application services", () => {
       }),
     )
     const activityTime = new Date("2026-08-08T18:00:00.000Z")
+    // Tasks are stamped with the real clock; place them well before the
+    // simulated completion so the minimum-age XP rule does not zero the award.
+    await database
+      .update(tasks)
+      .set({ createdAt: new Date("2026-08-08T08:00:00.000Z") })
+      .where(eq(tasks.workspaceId, fixture.first.workspaceId))
 
     await completeQuest(
       database,
@@ -778,6 +834,178 @@ integrationDescribe("Quest repository and application services", () => {
     await expect(
       getDailyXpSummary(fixture.first, "2026-08-08", database),
     ).resolves.toEqual({ earned: 35, lost: 35, net: 0 })
+  })
+
+  it("rejects late completion and rescheduling by full edit before the sweep", async () => {
+    const q = await createQuest(database, fixture.first, questCommand())
+    const late = new Date("2026-08-08T15:00:00Z")
+    const previous = new Date()
+    vi.setSystemTime(late)
+    try {
+      const identity = { questId: q.id, expectedVersion: q.version }
+      await expect(
+        completeQuest(database, fixture.first, identity, late),
+      ).rejects.toMatchObject({ code: "CONFLICT" })
+      await expect(
+        editQuest(
+          database,
+          fixture.first,
+          editQuestSchema.parse({
+            ...questCommand({ dueAt: "2026-08-09T16:00" }),
+            ...identity,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "CONFLICT" })
+      expect(
+        await failOverdueQuests(database, fixture.first, late),
+      ).toMatchObject({ failed: 1 })
+    } finally {
+      vi.setSystemTime(previous)
+    }
+  })
+
+  it("processes 500 owners across bounded rounds and reports the interrupted backlog", async () => {
+    const { processOverdueQuests } =
+      await import("./processing/overdue-processor")
+    const owners = Array.from({ length: 500 }, () => ({
+      userId: randomUUID(),
+      workspaceId: randomUUID(),
+    }))
+    await database.insert(users).values(
+      owners.map(({ userId }) => ({
+        id: userId,
+        email: `${userId}@example.com`,
+        name: "Sweep",
+      })),
+    )
+    await database.insert(workspaces).values(
+      owners.map(({ userId, workspaceId }) => ({
+        id: workspaceId,
+        ownerUserId: userId,
+        name: "Sweep",
+        slug: workspaceId,
+      })),
+    )
+    await database
+      .insert(workspaceMembers)
+      .values(owners.map((o) => ({ ...o, role: "owner" as const })))
+    await database
+      .insert(userSettings)
+      .values(owners.map(({ userId }) => ({ userId })))
+    const dueAt = new Date("2026-08-01T23:00:00Z")
+    await database.insert(tasks).values(
+      owners.map(({ userId, workspaceId }) => ({
+        workspaceId,
+        createdByUserId: userId,
+        title: "Miss",
+        dueAt,
+      })),
+    )
+    const now = new Date("2026-08-04T10:00:00Z")
+    const paused = await processOverdueQuests(database, { now, budgetMs: 0 })
+    expect(paused).toMatchObject({
+      remainingOwners: 500,
+      remainingTasks: 500,
+      oldestDeadline: dueAt.toISOString(),
+      failed: 0,
+      budgetExhausted: true,
+    })
+    const started = performance.now()
+    const first = await processOverdueQuests(database, { now })
+    console.info("500-owner sweep", {
+      durationMs: Math.round(performance.now() - started),
+      ...first,
+    })
+    expect(first.batches).toBeGreaterThan(1)
+    expect(first.failed + first.remainingTasks).toBe(500)
+    let total = first.failed
+    while (total < 500) {
+      const next = await processOverdueQuests(database, { now })
+      expect(next.failed).toBeGreaterThan(0)
+      total += next.failed
+    }
+    expect(total).toBe(500)
+    expect(await processOverdueQuests(database, { now })).toMatchObject({
+      remaining: false,
+      failed: 0,
+      oldestDeadline: null,
+    })
+    expect(await database.select().from(activityEvents)).toHaveLength(500)
+  }, 120000)
+
+  it("rotates past a deep backlog and prevents duplicate overlapping sweeps", async () => {
+    const { processOverdueQuests } =
+      await import("./processing/overdue-processor")
+    const now = new Date("2026-08-04T10:00:00Z")
+    await database.insert(tasks).values(
+      Array.from({ length: 81 }, (_, i) => {
+        const owner = i < 80 ? fixture.first : fixture.second
+        return {
+          workspaceId: owner.workspaceId,
+          createdByUserId: owner.userId,
+          title: "Waiting",
+          dueAt: new Date(now.getTime() - 100000 + i),
+        }
+      }),
+    )
+    const first = await processOverdueQuests(database, { now, ownerLimit: 2 })
+    expect(first).toMatchObject({ owners: 2, failed: 11, remainingTasks: 70 })
+    const results = await Promise.all([
+      processOverdueQuests(database, { now }),
+      processOverdueQuests(database, { now }),
+    ])
+    expect(results.reduce((n, r) => n + r.failed, 0)).toBe(70)
+    expect(await database.select().from(activityEvents)).toHaveLength(81)
+  }, 30000)
+
+  it("skips a workspace locked by another transaction and recovers on the next run", async () => {
+    const { processOverdueQuests } =
+      await import("./processing/overdue-processor")
+    await createQuest(
+      database,
+      fixture.first,
+      questCommand({ title: "Locked" }),
+    )
+    await createQuest(database, fixture.second, questCommand({ title: "Free" }))
+    const now = new Date("2026-08-08T14:00Z")
+    await database.transaction(async (tx) => {
+      await tx
+        .select({ id: workspaces.id })
+        .from(workspaces)
+        .where(eq(workspaces.id, fixture.first.workspaceId))
+        .for("update")
+      expect(
+        await processOverdueQuests(database, { now, ownerLimit: 2 }),
+      ).toMatchObject({ failed: 1, skipped: 1, remainingTasks: 1 })
+    })
+    expect(await processOverdueQuests(database, { now })).toMatchObject({
+      failed: 1,
+      remaining: false,
+    })
+  })
+
+  it("settles the oldest deadlines first and reports work left after a bounded sweep", async () => {
+    const { processOverdueQuests } =
+      await import("./processing/overdue-processor")
+    await createQuest(database, fixture.first, questCommand({ title: "Later" }))
+    const earlier = await createQuest(
+      database,
+      fixture.second,
+      questCommand({ title: "Earlier", dueAt: "2026-08-08T10:00" }),
+    )
+    const options = { ownerLimit: 1, now: new Date("2026-08-08T14:00:00Z") }
+    expect(await processOverdueQuests(database, options)).toMatchObject({
+      failed: 1,
+      remaining: true,
+    })
+    expect(
+      (await database.select().from(tasks).where(eq(tasks.id, earlier.id)))[0]
+        ?.status,
+    ).toBe("failed")
+    expect(await processOverdueQuests(database, options)).toMatchObject({
+      failed: 1,
+      remaining: false,
+    })
   })
 
   it("derives elapsed tasks as missed in reads without mutating during render", async () => {

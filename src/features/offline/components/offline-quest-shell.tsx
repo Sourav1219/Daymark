@@ -1,11 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import {
   resolveClassification,
   formatTaskTypeLabel,
 } from "@/features/quests/domain/classification"
-import Link from "next/link"
 import {
   CheckSquare,
   CloudOff,
@@ -18,11 +17,11 @@ import {
   User,
 } from "lucide-react"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollableMain } from "@/components/shell/scrollable-main"
-import { SystemMark } from "@/components/system/system-mark"
 import { Input } from "@/components/ui/input"
 import {
   gateAccentBadgeStyles,
@@ -49,6 +48,7 @@ export function OfflineQuestShell() {
   const [locked, setLocked] = useState(false)
   const [passcode, setPasscode] = useState("")
   const [message, setMessage] = useState<string | null>(null)
+  const reconnectRequest = useRef<AbortController | null>(null)
   const [activeTab, setActiveTab] = useState<"tasks" | "gates" | "labels">(
     "tasks",
   )
@@ -61,6 +61,41 @@ export function OfflineQuestShell() {
       })
       .finally(() => setLoaded(true))
   }, [])
+
+  const reconnect = useCallback(async () => {
+    reconnectRequest.current?.abort()
+    const controller = new AbortController()
+    reconnectRequest.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 5_000)
+    try {
+      const response = await fetch("/api/health", {
+        cache: "no-store",
+        signal: controller.signal,
+      })
+      if (!response.ok) throw new Error("Traketo is unavailable")
+      // A worker fallback keeps the original URL. A direct visit to the
+      // offline page should instead open Home.
+      if (window.location.pathname === "/~offline")
+        window.location.replace("/today")
+      else window.location.reload()
+    } catch {
+      if (reconnectRequest.current === controller)
+        setMessage(
+          "Traketo is still unreachable. Try again when you’re online.",
+        )
+    } finally {
+      window.clearTimeout(timeout)
+    }
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener("online", reconnect)
+    return () => {
+      window.removeEventListener("online", reconnect)
+      reconnectRequest.current?.abort()
+      reconnectRequest.current = null
+    }
+  }, [reconnect])
 
   async function unlock() {
     if (!(await unlockPrivateOfflineData(passcode))) {
@@ -87,9 +122,7 @@ export function OfflineQuestShell() {
     <div className="app-stage">
       <div className="device-frame">
         <header className="device-header">
-          <span className="flex items-center gap-2 text-sm font-semibold">
-            <SystemMark className="size-7" /> Traketo
-          </span>
+          <BrandLockup size={28} />
           <Badge
             className="text-warning border-warning/30 bg-warning/10"
             variant="outline"
@@ -170,7 +203,7 @@ export function OfflineQuestShell() {
                       <p className="font-medium text-ink">
                         {state.profile?.userName ?? state.scope.userName}
                       </p>
-                      <p className="text-[11px] text-ink-muted">
+                      <p className="text-xs text-ink-muted">
                         {state.profile?.workspaceName ??
                           state.scope.workspaceName}
                       </p>
@@ -178,15 +211,12 @@ export function OfflineQuestShell() {
                   </div>
                   <div className="flex items-center gap-2">
                     {state.profile?.timezone ? (
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] gap-1 py-0.5"
-                      >
+                      <Badge variant="outline" className="text-xs gap-1 py-0.5">
                         <Globe className="size-2.5" />
                         {state.profile.timezone}
                       </Badge>
                     ) : null}
-                    <span className="text-[11px]">
+                    <span className="text-xs">
                       {state.updatedAt
                         ? `Saved ${new Date(state.updatedAt).toLocaleDateString()}`
                         : "Queued changes"}
@@ -288,7 +318,8 @@ export function OfflineQuestShell() {
                                 {quest.gateName}
                               </Badge>
                             ) : null}
-                            {quest.id.startsWith("offline-") ? (
+                            {state.queuedCreationIds.has(quest.id) ||
+                            quest.id.startsWith("offline-") ? (
                               <Badge className="text-warning" variant="outline">
                                 Queued creation
                               </Badge>
@@ -425,10 +456,8 @@ export function OfflineQuestShell() {
               </>
             )}
 
-            <Button asChild>
-              <Link href="/quests">
-                <RotateCw aria-hidden="true" /> Try reconnecting
-              </Link>
+            <Button onClick={reconnect} type="button">
+              <RotateCw aria-hidden="true" /> Try reconnecting
             </Button>
             <Button onClick={clear} type="button" variant="outline">
               <Trash2 aria-hidden="true" /> Clear offline data

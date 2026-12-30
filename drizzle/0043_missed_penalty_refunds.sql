@@ -1,0 +1,2 @@
+ALTER TABLE "xp_ledger" ADD COLUMN "penalty_refund" integer;--> statement-breakpoint
+ALTER TABLE "xp_ledger" ADD CONSTRAINT "xp_ledger_penalty_refund_check" CHECK ("xp_ledger"."penalty_refund" is null or ("xp_ledger"."reason" = 'quest_failure_penalty' and "xp_ledger"."penalty_refund" between 0 and -"xp_ledger"."xp_delta"));

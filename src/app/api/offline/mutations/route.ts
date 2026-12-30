@@ -154,9 +154,16 @@ export async function POST(request: Request) {
     userId: access.userId,
   })
   if (limit && !limit.success) {
+    const retryAfter = Math.max(
+      1,
+      Math.ceil((limit.reset - Date.now()) / 1_000),
+    )
     return NextResponse.json(
       { message: "Too many offline mutations. Retry shortly." },
-      { headers: responseHeaders, status: 429 },
+      {
+        headers: { ...responseHeaders, "Retry-After": String(retryAfter) },
+        status: 429,
+      },
     )
   }
   const database = getDatabase()
@@ -196,6 +203,7 @@ export async function POST(request: Request) {
         command.data,
         parsed.data.id,
         parsed.data.id,
+        parsed.data.recordedAt ? new Date(parsed.data.recordedAt) : undefined,
       )
       return json({ mutationId: parsed.data.id, quest, status: "applied" })
     }
@@ -230,6 +238,9 @@ export async function POST(request: Request) {
             parsed.data.payload,
             new Date(),
             parsed.data.id,
+            parsed.data.recordedAt
+              ? new Date(parsed.data.recordedAt)
+              : undefined,
           )
         : parsed.data.type === "delete"
           ? await softDeleteQuest(database, access, parsed.data.payload)
@@ -247,7 +258,6 @@ export async function POST(request: Request) {
       )
 
       const desiredStateAlreadyApplied =
-        (parsed.data.type === "complete" && current?.status === "completed") ||
         (parsed.data.type === "delete" && Boolean(current?.deletedAt)) ||
         (parsed.data.type === "reopen" && current?.status === "open")
 

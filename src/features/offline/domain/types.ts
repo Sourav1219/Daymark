@@ -25,6 +25,7 @@ export type OfflineFullState = Readonly<{
   gates: readonly GateView[]
   labels: readonly LabelView[]
   pendingCount: number
+  queuedCreationIds: ReadonlySet<string>
   profile: UserProfileSnapshot | null
   quests: readonly QuestView[]
   scope: OfflineScope
@@ -92,7 +93,9 @@ export type OfflineMutation =
       conflict: OfflineQuestConflict | null
       createdAt: string
       id: string
-      payload: OfflineTransitionPayload
+      payload: OfflineTransitionPayload & {
+        previousMutationId?: string | undefined
+      }
       scopeKey: string
       status: "conflict" | "pending"
       type: "complete"

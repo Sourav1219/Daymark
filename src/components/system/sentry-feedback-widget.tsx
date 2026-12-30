@@ -1,74 +1,64 @@
 "use client"
 
-import * as Sentry from "@sentry/nextjs"
 import {
+  Bug,
   CircleCheck,
+  Lightbulb,
   LoaderCircle,
-  MessageSquareWarning,
+  MessageCircle,
+  Palette,
   Send,
   ShieldCheck,
-  X,
+  Mail,
+  ArrowLeft,
+  Zap,
 } from "lucide-react"
-import { type ComponentProps, type FormEvent, useEffect, useState } from "react"
-
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog"
-
-export const OPEN_FEEDBACK_EVENT = "traketo:open-feedback"
-
-export function openFeedbackModal() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(OPEN_FEEDBACK_EVENT))
-  }
-}
+import { type FormEvent, useState } from "react"
+import Link from "next/link"
+import { loadSentryClient } from "@/lib/observability/sentry-client"
 
 type FeedbackStatus = "idle" | "sending" | "sent" | "error"
 
 const ISSUE_CATEGORIES = [
-  { emoji: "🐛", id: "bug", label: "Bug / Glitch" },
-  { emoji: "🎨", id: "ui", label: "Visual / UI" },
-  { emoji: "⚡", id: "speed", label: "Slow / Lag" },
-  { emoji: "💡", id: "idea", label: "Suggestion" },
-  { emoji: "💬", id: "other", label: "Other" },
+  {
+    icon: Bug,
+    id: "bug",
+    label: "Bug",
+    hint: "What did you do, and what happened instead?",
+  },
+  {
+    icon: Palette,
+    id: "ui",
+    label: "Design",
+    hint: "What looks wrong, and where did you see it?",
+  },
+  {
+    icon: Zap,
+    id: "speed",
+    label: "Speed",
+    hint: "What felt slow, and how long did it take?",
+  },
+  {
+    icon: Lightbulb,
+    id: "idea",
+    label: "Suggestion",
+    hint: "What would you like to improve?",
+  },
+  {
+    icon: MessageCircle,
+    id: "other",
+    label: "Other",
+    hint: "Tell us more about the issue.",
+  },
 ] as const
 
-export function SentryFeedbackWidget() {
-  const [open, setOpen] = useState(false)
-  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(
-    null,
-  )
+export function ReportProblemForm() {
   const [status, setStatus] = useState<FeedbackStatus>("idle")
   const [category, setCategory] = useState<string>("bug")
-  const [messageLength, setMessageLength] = useState(0)
-
-  useEffect(() => {
-    const handleOpen = () => {
-      setPortalContainer(document.getElementById("app-device-viewport"))
-      setStatus("idle")
-      setMessageLength(0)
-      setCategory("bug")
-      setOpen(true)
-    }
-
-    window.addEventListener(OPEN_FEEDBACK_EVENT, handleOpen)
-
-    return () => {
-      window.removeEventListener(OPEN_FEEDBACK_EVENT, handleOpen)
-    }
-  }, [])
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (status === "sending") return
-    setOpen(nextOpen)
-    if (!nextOpen) {
-      setStatus("idle")
-      setMessageLength(0)
-    }
-  }
+  const [description, setDescription] = useState("")
+  const sending = status === "sending"
+  const selected =
+    ISSUE_CATEGORIES.find((item) => item.id === category) ?? ISSUE_CATEGORIES[0]
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -77,11 +67,14 @@ export function SentryFeedbackWidget() {
     const email = String(formData.get("email") ?? "").trim()
     const message = String(formData.get("message") ?? "").trim()
 
-    if (!message) return
+    if (!message || sending) return
 
     setStatus("sending")
     try {
-      await Sentry.captureFeedback({
+      // Load (and initialise) the SDK on demand, so it stays off the critical
+      // path and a report sent before idle-time loading is never dropped.
+      const sentry = await loadSentryClient()
+      await sentry.captureFeedback({
         message,
         ...(email ? { email } : {}),
         source: "user-feedback-widget",
@@ -96,192 +89,108 @@ export function SentryFeedbackWidget() {
     }
   }
 
+  if (status === "sent")
+    return (
+      <div className="report-page report-page__sent" role="status">
+        <CircleCheck size={40} aria-hidden="true" />
+        <h1>Thanks for the heads-up</h1>
+        <p>Your report was sent to the Traketo team.</p>
+        <Link href="/profile" replace className="report-page__submit">
+          Done
+        </Link>
+      </div>
+    )
   return (
-    <Dialog onOpenChange={handleOpenChange} open={open}>
-      <DialogContent
-        aria-describedby="feedback-dialog-description"
-        className="feedback-dialog"
-        onEscapeKeyDown={(event) => {
-          if (status === "sending") event.preventDefault()
-        }}
-        onInteractOutside={(event) => {
-          if (status === "sending") event.preventDefault()
-        }}
-        overlayClassName="feedback-dialog__overlay"
-        portalContainer={portalContainer}
-      >
-        <span aria-hidden="true" className="feedback-dialog__orb" />
-        {status === "sent" ? (
-          <div className="feedback-dialog__success">
-            <span>
-              <CircleCheck aria-hidden="true" />
-            </span>
-            <small>Report received</small>
-            <DialogTitle>Thanks for the heads-up</DialogTitle>
-            <DialogDescription id="feedback-dialog-description">
-              Your report was sent to our team. We’ll investigate and use it to
-              keep Traketo running smoothly.
-            </DialogDescription>
-            <button onClick={() => handleOpenChange(false)} type="button">
-              Done
-            </button>
-          </div>
-        ) : (
-          <>
-            <header className="feedback-dialog__header">
-              <span className="feedback-dialog__icon">
-                <MessageSquareWarning aria-hidden="true" />
-              </span>
-              <div>
-                <small>
-                  <span className="feedback-dialog__pulse-dot" />
-                  Support &amp; Feedback
-                </small>
-                <DialogTitle>Report a problem</DialogTitle>
-                <DialogDescription id="feedback-dialog-description">
-                  Tell us what went wrong so we can investigate and resolve it.
-                </DialogDescription>
-              </div>
+    <div className="report-page">
+      <header>
+        <Link
+          href="/profile"
+          replace
+          aria-label="Back to Profile"
+          className="report-page__back"
+        >
+          <ArrowLeft size={19} aria-hidden="true" />
+        </Link>
+        <h1>Report a problem</h1>
+      </header>
+      <form onSubmit={handleSubmit}>
+        <fieldset disabled={sending}>
+          <legend>Issue type</legend>
+          <div className="report-page__topics">
+            {ISSUE_CATEGORIES.map(({ id, icon: Icon, label }) => (
               <button
-                aria-label="Close report form"
-                className="feedback-dialog__close"
-                disabled={status === "sending"}
-                onClick={() => handleOpenChange(false)}
                 type="button"
+                key={id}
+                aria-pressed={category === id}
+                onClick={() => setCategory(id)}
               >
-                <X aria-hidden="true" />
+                <Icon size={17} aria-hidden="true" />
+                {label}
               </button>
-            </header>
-
-            <form className="feedback-dialog__form" onSubmit={handleSubmit}>
-              {/* Category selector */}
-              <div className="feedback-dialog__field">
-                <span className="feedback-dialog__category-label">
-                  Issue type
-                </span>
-                <div
-                  aria-label="Issue category"
-                  className="feedback-dialog__categories"
-                  role="group"
-                >
-                  {ISSUE_CATEGORIES.map((cat) => {
-                    const isSelected = category === cat.id
-                    return (
-                      <button
-                        aria-pressed={isSelected}
-                        className={`feedback-category-chip ${
-                          isSelected ? "feedback-category-chip--active" : ""
-                        }`}
-                        key={cat.id}
-                        onClick={() => setCategory(cat.id)}
-                        type="button"
-                      >
-                        <span aria-hidden="true">{cat.emoji}</span>
-                        <span>{cat.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              <label className="feedback-dialog__field">
-                <span>
-                  Email <small>Optional</small>
-                </span>
-                <input
-                  autoComplete="email"
-                  inputMode="email"
-                  name="email"
-                  placeholder="you@example.com"
-                  type="email"
-                />
-              </label>
-
-              <label className="feedback-dialog__field">
-                <span>
-                  What happened? <b>Required</b>
-                </span>
-                <textarea
-                  autoFocus
-                  name="message"
-                  onChange={(e) => setMessageLength(e.target.value.length)}
-                  placeholder="Tell us what went wrong and what you expected to happen."
-                  required
-                  rows={4}
-                />
-              </label>
-
-              <div className="feedback-dialog__meta-row">
-                <span className="feedback-dialog__tip">
-                  💡 Steps to reproduce help us resolve bugs faster
-                </span>
-                {messageLength > 0 && (
-                  <span className="feedback-dialog__counter">
-                    {messageLength} chars
-                  </span>
-                )}
-              </div>
-
-              <div className="feedback-dialog__context-note">
-                <ShieldCheck aria-hidden="true" />
-                <span>
-                  Current page URL &amp; platform diagnostics are automatically
-                  attached
-                </span>
-              </div>
-
-              {status === "error" ? (
-                <p className="feedback-dialog__error" role="alert">
-                  We couldn’t send the report. Please try again.
-                </p>
-              ) : null}
-
-              <div className="feedback-dialog__actions">
-                <button
-                  className="feedback-dialog__cancel"
-                  disabled={status === "sending"}
-                  onClick={() => handleOpenChange(false)}
-                  type="button"
-                >
-                  Cancel
-                </button>
-                <button
-                  className="feedback-dialog__submit"
-                  disabled={status === "sending"}
-                  type="submit"
-                >
-                  {status === "sending" ? (
-                    <LoaderCircle aria-hidden="true" />
-                  ) : (
-                    <Send aria-hidden="true" />
-                  )}
-                  {status === "sending" ? "Sending…" : "Send report"}
-                </button>
-              </div>
-            </form>
-          </>
+            ))}
+          </div>
+        </fieldset>
+        <div className="report-page__field">
+          <div className="report-page__label">
+            <label htmlFor="report-description">
+              {category === "idea" ? "Your idea" : "What happened?"}
+            </label>
+            <small>{description.length}/2000</small>
+          </div>
+          <textarea
+            id="report-description"
+            name="message"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            maxLength={2000}
+            required
+            rows={4}
+            readOnly={sending}
+            placeholder={selected.hint}
+          />
+        </div>
+        <div className="report-page__field">
+          <label htmlFor="report-email">
+            Email <small>(optional)</small>
+          </label>
+          <div className="report-page__email">
+            <Mail size={17} aria-hidden="true" />
+            <input
+              id="report-email"
+              autoComplete="email"
+              inputMode="email"
+              name="email"
+              type="email"
+              readOnly={sending}
+              placeholder="Where should we reply?"
+            />
+          </div>
+        </div>
+        <p>
+          <ShieldCheck size={17} aria-hidden="true" />
+          Page URL and basic device details included. Don’t share passwords or
+          codes.
+        </p>
+        {status === "error" && (
+          <p role="alert">We couldn’t send the report. Please try again.</p>
         )}
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function ReportProblemButton({
-  children,
-  ...props
-}: ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      {...props}
-      onClick={(e) => {
-        props.onClick?.(e)
-        if (!e.defaultPrevented) {
-          openFeedbackModal()
-        }
-      }}
-    >
-      {children ?? "Report a problem"}
-    </button>
+        <button
+          className="report-page__submit"
+          type="submit"
+          disabled={sending || !description.trim()}
+        >
+          {sending ? (
+            <LoaderCircle
+              className="report-page__spinner"
+              size={17}
+              aria-hidden="true"
+            />
+          ) : (
+            <Send size={17} aria-hidden="true" />
+          )}
+          {sending ? "Sending…" : "Send report"}
+        </button>
+      </form>
+    </div>
   )
 }

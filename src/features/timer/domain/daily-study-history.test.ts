@@ -84,7 +84,7 @@ describe("daily timer study summaries", () => {
     const summaries = summarizeDailyStudy(
       [
         {
-          accumulatedMs: 3_600_000,
+          accumulatedMs: 1_800_000,
           endedAt: new Date("2026-08-21T10:00:00.000Z"),
           startedAt: new Date("2026-08-21T09:00:00.000Z"),
           status: "completed",
@@ -94,7 +94,7 @@ describe("daily timer study summaries", () => {
     )
 
     expect(summaries).toEqual([
-      { localDate: "2026-08-21", sessionCount: 1, totalMs: 3_600_000 },
+      { localDate: "2026-08-21", sessionCount: 1, totalMs: 1_800_000 },
     ])
   })
 })

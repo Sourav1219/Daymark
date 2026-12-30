@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { headers } from "next/headers"
 
 const {
   cookieStore,
@@ -139,13 +140,8 @@ describe("registerAction", () => {
         },
       }),
     )
-    expect(updateRegistrationAcceptance).toHaveBeenCalledWith(
-      expect.objectContaining({
-        ageRequirementVersion: "2026-09-10",
-        privacyNoticeVersion: "2026-08-28",
-        termsVersion: "2026-08-28",
-      }),
-    )
+    // Acceptance and credentials are updated only after mailbox verification.
+    expect(updateRegistrationAcceptance).not.toHaveBeenCalled()
     expect(cookieStore.set).not.toHaveBeenCalled()
   })
 
@@ -295,11 +291,22 @@ describe("logoutAction", () => {
   })
 
   it("shows the dedicated signed-out screen after ending the session", async () => {
+    vi.mocked(headers).mockResolvedValueOnce(
+      new Headers({ cookie: "questly.session_token=active-session" }),
+    )
+    enforceRateLimit.mockResolvedValue({ success: false })
     signOut.mockResolvedValue(undefined)
 
     await logoutAction()
 
     expect(signOut).toHaveBeenCalledOnce()
+    expect(enforceRateLimit).not.toHaveBeenCalled()
+    expect(redirect).toHaveBeenLastCalledWith("/sign-out?next=%2Ftoday")
+  })
+
+  it("handles repeating sign-out without calling the session store again", async () => {
+    await logoutAction()
+    expect(signOut).not.toHaveBeenCalled()
     expect(redirect).toHaveBeenLastCalledWith("/sign-out?next=%2Ftoday")
   })
 })
@@ -402,10 +409,26 @@ describe("verifyEmailCodeAction", () => {
     )
   })
 
+  it.each([null, "short", "password1234"])(
+    "rejects a missing or weak standalone password before consuming the code",
+    async (password) => {
+      const form = emailForm()
+      form.set("code", "123456")
+      if (password) form.set("newPassword", password)
+      await expect(verifyEmailCodeAction(null, form)).resolves.toMatchObject({
+        ok: false,
+        error: { code: "VALIDATION_ERROR" },
+      })
+      expect(verifyEmailOTP).not.toHaveBeenCalled()
+      expect(redirect).not.toHaveBeenCalled()
+    },
+  )
+
   it("verifies a valid code and enters the requested app page", async () => {
     verifyEmailOTP.mockResolvedValue({ status: true })
     const form = emailForm()
     form.set("code", "123456")
+    form.set("newPassword", "owner-chosen-password")
     form.set("next", "/quests")
 
     await verifyEmailCodeAction(null, form)
@@ -423,6 +446,7 @@ describe("verifyEmailCodeAction", () => {
     verifyEmailOTP.mockRejectedValue({ body: { code: "INVALID_OTP" } })
     const form = emailForm()
     form.set("code", "123456")
+    form.set("newPassword", "owner-chosen-password")
 
     await expect(verifyEmailCodeAction(null, form)).resolves.toMatchObject({
       error: {

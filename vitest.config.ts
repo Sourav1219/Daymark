@@ -1,6 +1,10 @@
 import { resolve } from "node:path"
 
 import { defineConfig } from "vitest/config"
+import { assertDisposableDatabase } from "./scripts/disposable-database.ts"
+
+if (process.env.TEST_DATABASE_URL)
+  assertDisposableDatabase(process.env.TEST_DATABASE_URL)
 
 export default defineConfig({
   resolve: {

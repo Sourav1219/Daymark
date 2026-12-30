@@ -55,7 +55,10 @@ describe("account data reset action", () => {
     mocks.enforceRateLimit.mockResolvedValue(null)
     mocks.getDatabase.mockReturnValue(database)
     mocks.requireWorkspaceAccess.mockResolvedValue(access)
-    mocks.resetUserContentData.mockResolvedValue({ attachmentKeys: [] })
+    mocks.resetUserContentData.mockResolvedValue({
+      attachmentKeys: [],
+      changedGroupRoomIds: [],
+    })
   })
 
   it("rejects a reset without the explicit confirmation phrase", async () => {

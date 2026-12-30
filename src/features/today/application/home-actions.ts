@@ -2,10 +2,17 @@
 
 import { z } from "zod"
 import { headers } from "next/headers"
-import { requireWorkspaceAccess } from "@/features/authentication/server/authorization"
+import { requirePersonalWorkspaceReadAccess } from "@/features/authentication/server/authorization"
+import { getDailyStudyHistory } from "@/features/timer/queries/timer-query-service"
+import { getGateList } from "@/features/gates/queries/gate-query-service"
 import { taskTypes } from "@/features/quests/domain/classification"
 import { questPriorities } from "@/features/quests/domain/types"
-import { getHomePage, getHomeFacets } from "@/features/today/queries/home-query"
+import {
+  getHomeFacets,
+  getHomePage,
+  getHomePages,
+  getWeekMarks,
+} from "@/features/today/queries/home-query"
 import { getUserSettings } from "@/features/reminders/queries/user-settings-query-service"
 import { enforceRateLimit } from "@/lib/rate-limit/rate-limiter"
 
@@ -40,7 +47,7 @@ async function checkHomeRateLimit(userId: string) {
 }
 
 export async function loadHomePage(input: z.infer<typeof requestSchema>) {
-  const access = await requireWorkspaceAccess()
+  const access = await requirePersonalWorkspaceReadAccess()
   await checkHomeRateLimit(access.userId)
   const request = requestSchema.parse(input)
   const settings = await getUserSettings(access)
@@ -57,31 +64,63 @@ export async function loadHomePage(input: z.infer<typeof requestSchema>) {
 export async function loadHomePages(
   input: Omit<z.infer<typeof requestSchema>, "bucket" | "offset">,
 ) {
-  const access = await requireWorkspaceAccess()
+  const access = await requirePersonalWorkspaceReadAccess()
   await checkHomeRateLimit(access.userId)
   const request = requestSchema
     .omit({ bucket: true, offset: true })
     .parse(input)
   const settings = await getUserSettings(access)
-  const [pages, facets] = await Promise.all([
-    Promise.all(
-      (["active", "missed", "completed"] as const).map((bucket) =>
-        getHomePage(
-          access,
-          bucket,
-          request.date,
-          settings.timezone,
-          request.filters,
-        ),
-      ),
-    ),
-    getHomeFacets(access),
-  ])
-  return { facets, pages }
+  return getHomePages(access, request.date, settings.timezone, request.filters)
 }
 
 export async function loadHomeFacets() {
-  const access = await requireWorkspaceAccess()
+  const access = await requirePersonalWorkspaceReadAccess()
   await checkHomeRateLimit(access.userId)
   return getHomeFacets(access)
+}
+
+export async function loadNewTaskOptions() {
+  const access = await requirePersonalWorkspaceReadAccess()
+  await checkHomeRateLimit(access.userId)
+  const [facets, gates] = await Promise.all([
+    getHomeFacets(access),
+    getGateList(access, "active"),
+  ])
+  return {
+    customTypes: facets.types.flatMap((facet) =>
+      facet.taskType === "custom" && facet.customType ? [facet.customType] : [],
+    ),
+    gates: gates.map(({ id, name }) => ({ id, name })),
+  }
+}
+
+const daySchema = z
+  .object({
+    date: z.iso.date(),
+    labelId: z.union([z.literal("any"), z.uuid()]),
+  })
+  .strict()
+
+/**
+ * One day for Home, when a day is picked in the week strip: its three lists,
+ * the type facets and that week's dots, in one call. Home swaps them in
+ * place, so changing day never reloads the page.
+ */
+export async function loadHomeDay(input: z.infer<typeof daySchema>) {
+  const access = await requirePersonalWorkspaceReadAccess()
+  await checkHomeRateLimit(access.userId)
+  const request = daySchema.parse(input)
+  const settings = await getUserSettings(access)
+  const filters = {
+    customType: null,
+    labelId: request.labelId,
+    priority: "any",
+    taskType: "any",
+  } as const
+  const [{ facets, pages }, weekMarks, history] = await Promise.all([
+    getHomePages(access, request.date, settings.timezone, filters),
+    getWeekMarks(access, request.date, settings.timezone),
+    getDailyStudyHistory(access, settings.timezone, undefined, request.date),
+  ])
+  return { facets, pages, weekMarks, history }
 }

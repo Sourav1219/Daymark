@@ -37,14 +37,19 @@ export const offlineMutationRequestSchema = z.discriminatedUnion("type", [
       id: z.uuid(),
       workspaceId: z.uuid(),
       type: z.literal("classify"),
+      // Mirrors classifyQuestSchema: the queue stores exactly what the online
+      // action would have sent, which may be a priority-only change.
       payload: completePayloadSchema
         .extend({
-          customType: z.string().max(64).optional(),
+          customType: z.string().max(64).nullable().optional(),
+          priority: z.enum(questPriorities).optional(),
           taskType: z.enum(taskTypes).optional(),
         })
         .refine(
           (value) =>
-            value.taskType !== undefined || value.customType !== undefined,
+            value.taskType !== undefined ||
+            value.customType !== undefined ||
+            value.priority !== undefined,
         ),
     })
     .strict(),
@@ -52,6 +57,7 @@ export const offlineMutationRequestSchema = z.discriminatedUnion("type", [
     .object({
       id: z.uuid(),
       payload: createPayloadSchema,
+      recordedAt: z.iso.datetime().optional(),
       type: z.literal("create"),
       workspaceId: z.uuid(),
     })
@@ -59,7 +65,10 @@ export const offlineMutationRequestSchema = z.discriminatedUnion("type", [
   z
     .object({
       id: z.uuid(),
-      payload: completePayloadSchema,
+      payload: completePayloadSchema.extend({
+        previousMutationId: z.uuid().optional(),
+      }),
+      recordedAt: z.iso.datetime().optional(),
       type: z.literal("complete"),
       workspaceId: z.uuid(),
     })
@@ -81,7 +90,3 @@ export const offlineMutationRequestSchema = z.discriminatedUnion("type", [
     })
     .strict(),
 ])
-
-export type OfflineMutationRequest = z.infer<
-  typeof offlineMutationRequestSchema
->

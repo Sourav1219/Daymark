@@ -1,0 +1,102 @@
+/* One phone-sized screen for the whole product.
+   Traketo is a phone app: on a desktop browser every screen (welcome, sign-in
+   and registration forms, session and 404 screens, legal pages and the signed-in
+   app) is the same centred phone, 26rem wide and at most 920px tall, so layouts
+   are tested at one size. On a real phone these rules do not apply and the
+   screen fills the display. The :root prefix lets these win over each screen's
+   own stylesheet regardless of load order. */
+:root {
+  --phone-width: 26rem;
+  --phone-height: min(920px, calc(100svh - 3.5rem));
+  --phone-radius: 2.25rem;
+  --phone-shadow:
+    0 2.5rem 5rem -1.5rem rgba(30, 64, 140, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+@media (min-width: 640px) {
+  /* Welcome (sign-in landing) */
+  :root .welcome.welcome--immersive {
+    align-items: center;
+    justify-content: center;
+    height: 100dvh;
+    padding: 1.75rem 1rem;
+  }
+
+  :root .welcome--immersive .welcome__hero-stage {
+    flex: none;
+    width: auto;
+    height: var(--phone-height);
+  }
+
+  :root .welcome--immersive .welcome__inner {
+    width: var(--phone-width);
+    max-width: var(--phone-width);
+    height: var(--phone-height);
+    border-radius: var(--phone-radius);
+    box-shadow: var(--phone-shadow);
+  }
+
+  /* Sign in, register, recover, verify */
+  :root .auth {
+    align-items: center;
+    padding: 1.75rem 1rem;
+  }
+
+  :root .auth__inner,
+  :root .auth__inner--compact {
+    justify-content: safe center;
+    width: var(--phone-width);
+    max-width: var(--phone-width);
+    height: var(--phone-height);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--phone-radius);
+    box-shadow: var(--phone-shadow);
+  }
+
+  :root .auth__inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Session ended and 404 */
+  :root .session-expired__stage,
+  :root .unauth__stage {
+    width: var(--phone-width);
+    max-width: var(--phone-width);
+    height: var(--phone-height);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border-radius: var(--phone-radius);
+    box-shadow: var(--phone-shadow);
+  }
+
+  /* Privacy & Data Centre had its own size */
+  :root .privacy-centre-frame {
+    width: 100%;
+    max-width: var(--phone-width);
+    height: var(--phone-height);
+    border-radius: var(--phone-radius);
+  }
+
+  /* The longest form (register) uses the same compact spacing it gets on a
+     real phone, so its action stays visible inside the fixed screen. */
+  :root .auth[data-mode="register"] .auth__inner {
+    padding-block: 0.75rem;
+  }
+
+  :root .auth[data-mode="register"] .auth__head {
+    margin-bottom: 0.75rem;
+  }
+
+  :root .auth[data-mode="register"] .auth__divider {
+    margin-block: 0.65rem;
+  }
+
+  :root .auth[data-mode="register"] .auth__form {
+    gap: 0.65rem;
+  }
+}

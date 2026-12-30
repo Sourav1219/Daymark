@@ -13,6 +13,7 @@ import {
   type PrivacyRequestView,
 } from "@/features/privacy/domain/privacy-request"
 import { createPrivacyRequest } from "@/features/privacy/repositories/privacy-request-repository"
+import { createGuestPrivacyReceipt } from "@/features/privacy/queries/guest-privacy-receipt"
 import { validationFailure } from "@/lib/actions/action-helpers"
 import type { ActionResult } from "@/lib/actions/action-result"
 import { logSecurityEvent } from "@/lib/observability/logger"
@@ -75,17 +76,20 @@ export async function submitPrivacyRequestAction(
   }
 
   try {
+    const guestReceipt = user ? null : await createGuestPrivacyReceipt()
     const ticketNumber = `PR-${new Date().getUTCFullYear()}-${randomUUID()
       .replaceAll("-", "")
       .slice(0, 8)
       .toUpperCase()}`
     const request = await createPrivacyRequest(getDatabase(), {
+      ...(guestReceipt ? { browserReceiptHash: guestReceipt.hash } : {}),
       details: parsed.data.details,
       requesterEmail,
       ticketNumber,
       type: parsed.data.type,
       userId: user?.id ?? null,
     })
+    guestReceipt?.save()
 
     logSecurityEvent("privacy.request_submitted", {
       requestType: parsed.data.type,
@@ -93,6 +97,7 @@ export async function submitPrivacyRequestAction(
       userId: user?.id ?? null,
     })
     revalidatePath("/privacy")
+    revalidatePath("/privacy/rights")
     return { data: { request }, ok: true }
   } catch {
     return {

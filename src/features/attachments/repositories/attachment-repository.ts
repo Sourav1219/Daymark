@@ -4,6 +4,7 @@ import {
   and,
   asc,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
@@ -13,7 +14,7 @@ import {
 } from "drizzle-orm"
 
 import type { DatabaseExecutor } from "@/db/client"
-import { attachments } from "@/db/schema"
+import { attachments, tasks } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
 import type {
   AllowedAttachmentMimeType,
@@ -94,6 +95,21 @@ export async function createPendingAttachmentRecord(
   return created
 }
 
+function parentNotPurged(database: DatabaseExecutor) {
+  return exists(
+    database
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.id, attachments.questId),
+          eq(tasks.workspaceId, attachments.workspaceId),
+          isNull(tasks.purgedAt),
+        ),
+      ),
+  )
+}
+
 export async function findAttachmentRecord(
   database: DatabaseExecutor,
   access: AccessContext,
@@ -104,6 +120,7 @@ export async function findAttachmentRecord(
     .from(attachments)
     .where(
       and(
+        parentNotPurged(database),
         eq(attachments.id, attachmentId),
         eq(attachments.workspaceId, access.workspaceId),
         isNull(attachments.deletedAt),
@@ -127,6 +144,7 @@ export function listAttachmentRecords(
     .where(
       and(
         eq(attachments.workspaceId, access.workspaceId),
+        parentNotPurged(database),
         questIds ? inArray(attachments.questId, [...questIds]) : undefined,
         inArray(attachments.status, ["pending", "ready"]),
         isNull(attachments.deletedAt),

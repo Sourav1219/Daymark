@@ -2,13 +2,16 @@ import "server-only"
 
 import {
   and,
+  asc,
   desc,
   eq,
   gt,
   gte,
+  inArray,
   isNotNull,
   isNull,
   lte,
+  ne,
   notExists,
   or,
   sql,
@@ -16,6 +19,8 @@ import {
 import { alias } from "drizzle-orm/pg-core"
 
 import type { DatabaseExecutor } from "@/db/client"
+import { isLoopbackE2ETestEnvironment } from "@/lib/env/schema"
+import { readServerEnv } from "@/lib/env/server"
 import {
   activityEvents,
   tasks,
@@ -26,9 +31,13 @@ import {
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
 import type { QuestActivityEventType } from "@/features/activity-events/domain/types"
 import {
+  calculateFailurePenalty,
+  failurePenaltyEscalation,
+  maximumFailurePenalty,
   calculateQuestXp,
   calculateCompletionStreak,
   getHunterRankProgress,
+  limitAwardableXp,
   localDateForInstant,
   maximumExperiencePoints,
   type HunterRank,
@@ -36,9 +45,11 @@ import {
 import type { QuestPriority } from "@/features/quests/domain/types"
 
 export type ProgressionMutationFeedback = Readonly<{
+  caughtUpCount?: number
   currentStreak: number
   rank: HunterRank
   rankAdvanced: boolean
+  personalBest?: boolean
   streakIncreased: boolean
   timezone: string
   totalXp: number
@@ -55,9 +66,12 @@ type ProgressionQuest = Readonly<{
 }>
 
 type RecordProgressionInput = Readonly<{
+  caughtUpCount?: number | undefined
   eventType: QuestActivityEventType
   idempotencyKey: string
   occurredAt: Date
+  syncedAt?: Date
+  previousUpdatedAt?: Date | undefined
   /** Positive XP to deduct; required for "penalty" and ignored otherwise. */
   penalty?: number
   quest: ProgressionQuest
@@ -67,6 +81,14 @@ type RecordProgressionInput = Readonly<{
 }>
 
 const reversedLedger = alias(xpLedger, "reversed_ledger")
+
+// Refunds reduce the original loss. They are never new awards or cap usage.
+const netDelta = sql<number>`(${xpLedger.xpDelta} + coalesce(${xpLedger.penaltyRefund}, 0))`
+
+const effectiveAward = or(
+  gt(xpLedger.xpDelta, 0),
+  eq(xpLedger.reason, "quest_restore"),
+)
 
 async function currentProjection(
   database: DatabaseExecutor,
@@ -104,11 +126,12 @@ async function currentLedgerTotal(
 ): Promise<number> {
   const [record] = await database
     .select({
-      total: sql<number>`coalesce(sum(${xpLedger.xpDelta}), 0)::integer`,
+      total: sql<number>`coalesce(sum(${netDelta}), 0)::integer`,
     })
     .from(xpLedger)
     .where(
       and(
+        isNull(xpLedger.penaltyReversedAt),
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
       ),
@@ -135,7 +158,7 @@ async function findActiveQuestAward(
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
         eq(xpLedger.questId, questId),
-        gt(xpLedger.xpDelta, 0),
+        effectiveAward,
         notExists(
           database
             .select({ id: reversal.id })
@@ -155,6 +178,102 @@ async function findActiveQuestAward(
   return entry ?? null
 }
 
+async function findQuestDeleteReversal(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  questId: string,
+) {
+  const [entry] = await database
+    .select({
+      earnedForLocalDate: xpLedger.earnedForLocalDate,
+      xpDelta: xpLedger.xpDelta,
+    })
+    .from(xpLedger)
+    .where(
+      and(
+        eq(xpLedger.workspaceId, access.workspaceId),
+        eq(xpLedger.userId, access.userId),
+        eq(xpLedger.questId, questId),
+        eq(xpLedger.reason, "quest_delete_reversal"),
+      ),
+    )
+    .orderBy(desc(xpLedger.createdAt))
+    .limit(1)
+  return entry ?? null
+}
+
+/**
+ * The scripted browser suite creates and completes a task within seconds. The
+ * flag only exists for a loopback host with E2E_TEST_MODE, never in production.
+ */
+function skipMinimumAge(): boolean {
+  return isLoopbackE2ETestEnvironment(readServerEnv())
+}
+
+/**
+ * XP a completion may award once the anti-farming rules are applied. Reads the
+ * task's age and the XP already earned on the completion's local day, so the
+ * result depends only on server state.
+ */
+export async function findAwardableQuestXp(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  input: Readonly<{
+    completedAt: Date
+    priority: QuestPriority
+    questId: string
+    timezone: string
+  }>,
+): Promise<number> {
+  const [task] = await database
+    .select({
+      createdAt: tasks.createdAt,
+      offlineMutationId: tasks.offlineMutationId,
+      createdOffline: tasks.createdOffline,
+    })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.id, input.questId),
+        eq(tasks.workspaceId, access.workspaceId),
+      ),
+    )
+    .limit(1)
+
+  const [earned] = await database
+    .select({
+      total: sql<number>`coalesce(sum(${xpLedger.xpDelta}), 0)::integer`,
+    })
+    .from(xpLedger)
+    .where(
+      and(
+        eq(xpLedger.workspaceId, access.workspaceId),
+        eq(xpLedger.userId, access.userId),
+        eq(
+          xpLedger.earnedForLocalDate,
+          localDateForInstant(input.completedAt, input.timezone),
+        ),
+        inArray(xpLedger.reason, [
+          "quest_completion",
+          "quest_restore",
+          "quest_reopen_reversal",
+          "quest_delete_reversal",
+        ]),
+      ),
+    )
+
+  return limitAwardableXp({
+    baseXp: calculateQuestXp(input.priority),
+    earnedToday: earned?.total ?? 0,
+    taskAgeMs:
+      !task ||
+      (task.createdOffline ?? task.offlineMutationId === input.questId) ||
+      skipMinimumAge()
+        ? null
+        : input.completedAt.getTime() - task.createdAt.getTime(),
+  })
+}
+
 /**
  * Counts miss penalties already charged on a local date. Drives the escalating
  * cost of repeat misses within the same day.
@@ -169,6 +288,7 @@ export async function countFailurePenalties(
     .from(xpLedger)
     .where(
       and(
+        isNull(xpLedger.penaltyReversedAt),
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
         eq(xpLedger.reason, "quest_failure_penalty"),
@@ -188,17 +308,18 @@ async function rebuildProgressionProjection(
   const [totalRecord, activeDates] = await Promise.all([
     database
       .select({
-        total: sql<number>`coalesce(sum(${xpLedger.xpDelta}), 0)::integer`,
+        total: sql<number>`coalesce(sum(${netDelta}), 0)::integer`,
       })
       .from(xpLedger)
       .where(
         and(
+          isNull(xpLedger.penaltyReversedAt),
           eq(xpLedger.workspaceId, access.workspaceId),
           eq(xpLedger.userId, access.userId),
         ),
       )
       .then((rows) => rows[0]),
-    listEffectiveAwards(database, access),
+    listCompletionDates(database, access),
   ])
   const total = totalRecord?.total ?? 0
   if (total < 0 || total > maximumExperiencePoints) {
@@ -206,7 +327,7 @@ async function rebuildProgressionProjection(
   }
 
   const streak = calculateCompletionStreak(
-    activeDates.map(({ earnedForLocalDate }) => earnedForLocalDate),
+    activeDates,
     localDateForInstant(now, timezone),
   )
   const rank = getHunterRankProgress(total)
@@ -256,23 +377,27 @@ export async function recordQuestProgression(
     input.type === "reverse"
       ? await findActiveQuestAward(database, access, input.quest.id)
       : null
-  // A penalty never drives the running total below zero: the deduction is
-  // clamped to whatever XP is banked, and clamping to nothing records the
-  // event without a ledger row.
-  const clampedPenalty = Math.min(
-    Math.max(0, Math.trunc(input.penalty ?? 0)),
+  const reversedDeletion =
+    input.reason === "quest_restore"
+      ? await findQuestDeleteReversal(database, access, input.quest.id)
+      : null
+  // Debits can't spend XP already consumed by an earlier penalty. A reversal
+  // still invalidates its award when a zero balance leaves nothing to debit.
+  const debit = Math.min(
+    Math.max(0, activeAward?.xpDelta ?? input.penalty ?? 0),
     beforeXp,
   )
   const xpDelta =
     input.type === "award"
-      ? input.quest.xpReward
-      : input.type === "penalty"
-        ? -clampedPenalty
-        : input.type === "reverse" && activeAward
-          ? -activeAward.xpDelta
-          : 0
+      ? input.reason === "quest_restore"
+        ? Math.abs(reversedDeletion?.xpDelta ?? 0)
+        : input.quest.xpReward
+      : debit === 0
+        ? 0
+        : -debit
   const earnedForLocalDate =
     activeAward?.earnedForLocalDate ??
+    reversedDeletion?.earnedForLocalDate ??
     localDateForInstant(
       input.quest.completedAt ?? input.occurredAt,
       input.timezone,
@@ -284,28 +409,46 @@ export async function recordQuestProgression(
   const beforeRank = getHunterRankProgress(beforeXp)
   const predictedRank = getHunterRankProgress(predictedXp)
   const rankAdvanced = predictedRank.level > beforeRank.level
-  const effectiveAwards = await listEffectiveAwards(database, access)
-  const predictedDates = effectiveAwards.map(
-    (award) => award.earnedForLocalDate,
+  // The task row has already changed, but its completion event is still
+  // pending. Count that date exactly once, including on a same-instant redo.
+  const predictedDates = await listCompletionDates(
+    database,
+    access,
+    input.eventType === "quest_completed" ? input.quest.id : undefined,
   )
-  const currentLocalDate = localDateForInstant(input.occurredAt, input.timezone)
+  const currentLocalDate = localDateForInstant(
+    input.syncedAt ?? input.occurredAt,
+    input.timezone,
+  )
   const beforeStreak = calculateCompletionStreak(
     predictedDates,
     currentLocalDate,
-  ).current
+  )
   if (input.type === "reverse" && activeAward) {
     const reversedDateIndex = predictedDates.indexOf(
       activeAward.earnedForLocalDate,
     )
     if (reversedDateIndex >= 0) predictedDates.splice(reversedDateIndex, 1)
   }
-  if (input.type === "award") predictedDates.push(earnedForLocalDate)
+  if (input.eventType === "quest_completed" || reversedDeletion) {
+    predictedDates.push(earnedForLocalDate)
+  }
   const predictedStreak = calculateCompletionStreak(
     predictedDates,
     currentLocalDate,
   ).current
   const streakIncreased =
-    input.type === "award" && predictedStreak > beforeStreak
+    input.type === "award" && predictedStreak > beforeStreak.current
+  const personalBest =
+    streakIncreased &&
+    beforeStreak.best > 0 &&
+    predictedStreak > beforeStreak.best
+
+  // A streak has its own celebration. Only record a daily fox when it wins.
+  const celebration =
+    input.caughtUpCount && !streakIncreased
+      ? { caughtUpCount: input.caughtUpCount }
+      : {}
 
   const [event] = await database
     .insert(activityEvents)
@@ -315,12 +458,18 @@ export async function recordQuestProgression(
       idempotencyKey: input.idempotencyKey,
       occurredAt: input.occurredAt,
       payload: {
+        ...(input.syncedAt ? { syncedAt: input.syncedAt.toISOString() } : {}),
+        ...(input.previousUpdatedAt
+          ? { previousUpdatedAt: input.previousUpdatedAt.toISOString() }
+          : {}),
+        ...celebration,
         currentStreak: predictedStreak,
         priority: input.quest.priority,
         questTitle: input.quest.title,
         questVersion: input.quest.version,
         rank: predictedRank.rank,
         rankAdvanced,
+        personalBest,
         streakIncreased,
         timezone: input.timezone,
         totalXp: predictedXp,
@@ -346,9 +495,13 @@ export async function recordQuestProgression(
     }
   }
 
-  if (xpDelta !== 0 && input.reason) {
+  if (input.reason && (xpDelta !== 0 || activeAward || reversedDeletion)) {
     await database.insert(xpLedger).values({
       activityEventId: event.id,
+      // now() is the transaction start, shared by all misses in a sweep.
+      ...(input.type === "penalty"
+        ? { createdAt: sql`clock_timestamp()` }
+        : {}),
       earnedForLocalDate,
       questId: input.quest.id,
       reason: input.reason,
@@ -363,16 +516,111 @@ export async function recordQuestProgression(
     database,
     access,
     input.timezone,
-    input.occurredAt,
+    input.syncedAt ?? input.occurredAt,
   )
   return {
+    ...celebration,
     currentStreak: projection.currentStreak,
     rank: projection.hunterRank,
     rankAdvanced,
+    personalBest,
     streakIncreased,
     timezone: input.timezone,
     totalXp: projection.experiencePoints,
     xpDelta,
+  }
+}
+
+export async function findMissedEvent(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  quest: { id: string; version: number },
+) {
+  const [event] = await database
+    .select({ id: activityEvents.id, payload: activityEvents.payload })
+    .from(activityEvents)
+    .where(
+      and(
+        eq(activityEvents.workspaceId, access.workspaceId),
+        eq(activityEvents.actorUserId, access.userId),
+        eq(activityEvents.subjectId, quest.id),
+        eq(activityEvents.eventType, "quest_failed"),
+        eq(
+          activityEvents.idempotencyKey,
+          `quest:${quest.id}:failed:v${quest.version}`,
+        ),
+      ),
+    )
+    .limit(1)
+  return event
+}
+
+export async function reverseMissedPenalty(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  eventId: string,
+  syncedAt: Date,
+) {
+  const [reversed] = await database
+    .update(xpLedger)
+    .set({ penaltyReversedAt: syncedAt })
+    .where(
+      and(
+        eq(xpLedger.workspaceId, access.workspaceId),
+        eq(xpLedger.userId, access.userId),
+        eq(xpLedger.activityEventId, eventId),
+        eq(xpLedger.reason, "quest_failure_penalty"),
+        isNull(xpLedger.penaltyReversedAt),
+      ),
+    )
+    .returning({ day: xpLedger.earnedForLocalDate })
+  if (!reversed) return
+
+  // The workspace lock covers both the reversal and the original day's
+  // remaining debits. Beyond this prefix even the smallest penalty is capped.
+  const penalties = await database
+    .select({
+      id: xpLedger.id,
+      original: xpLedger.xpDelta,
+      refunded: xpLedger.penaltyRefund,
+      priority: sql<QuestPriority>`${activityEvents.payload}->>'priority'`,
+    })
+    .from(xpLedger)
+    .innerJoin(activityEvents, eq(activityEvents.id, xpLedger.activityEventId))
+    .where(
+      and(
+        eq(xpLedger.workspaceId, access.workspaceId),
+        eq(xpLedger.userId, access.userId),
+        eq(xpLedger.reason, "quest_failure_penalty"),
+        eq(xpLedger.earnedForLocalDate, reversed.day),
+        isNull(xpLedger.penaltyReversedAt),
+      ),
+    )
+    .orderBy(
+      asc(xpLedger.createdAt),
+      asc(activityEvents.occurredAt),
+      asc(xpLedger.id),
+    )
+    .limit(Math.ceil(maximumFailurePenalty / failurePenaltyEscalation))
+
+  const corrections = penalties.flatMap((entry, index) => {
+    // A low balance may have limited the original debit. Never collect
+    // additional XP or refund more than the excess actually paid.
+    const refund =
+      -entry.original - calculateFailurePenalty(entry.priority, index)
+    return refund > (entry.refunded ?? 0)
+      ? [sql`(${entry.id}::uuid, ${refund}::integer)`]
+      : []
+  })
+  if (corrections.length) {
+    await database.execute(sql`
+      update ${xpLedger} as ledger
+      set penalty_refund = correction.refund
+      from (values ${sql.join(corrections, sql`, `)}) as correction(id, refund)
+      where ledger.id = correction.id
+        and ledger.workspace_id = ${access.workspaceId}
+        and ledger.user_id = ${access.userId}
+    `)
   }
 }
 
@@ -398,6 +646,7 @@ export async function findProgressionEventFeedback(
         currentStreak: event.payload.currentStreak ?? 0,
         rank: event.payload.rank,
         rankAdvanced: event.payload.rankAdvanced,
+        personalBest: event.payload.personalBest ?? false,
         streakIncreased: event.payload.streakIncreased ?? false,
         timezone: event.payload.timezone,
         totalXp: event.payload.totalXp,
@@ -406,21 +655,21 @@ export async function findProgressionEventFeedback(
     : null
 }
 
-export function listEffectiveAwards(
+/** XP limits affect points only. Keep one date per completion so undoing
+ * one award cannot erase another completion on the same day. */
+export async function listCompletionDates(
   database: DatabaseExecutor,
   access: AccessContext,
+  pendingCompletionId?: string,
 ) {
-  return database
-    .select({
-      earnedForLocalDate: xpLedger.earnedForLocalDate,
-      xpDelta: xpLedger.xpDelta,
-    })
+  const awards = database
+    .select({ date: xpLedger.earnedForLocalDate })
     .from(xpLedger)
     .where(
       and(
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
-        gt(xpLedger.xpDelta, 0),
+        effectiveAward,
         notExists(
           database
             .select({ id: reversedLedger.id })
@@ -434,6 +683,37 @@ export function listEffectiveAwards(
         ),
       ),
     )
+
+  // A quick or capped completion has no ledger row. Match the current
+  // completion timestamp to its original actor and local time zone. Undo,
+  // Trash and rescheduling then drop the date without rewriting history.
+  const withoutXp = database
+    .select({
+      date: sql<string>`(${activityEvents.occurredAt} at time zone (${activityEvents.payload}->>'timezone'))::date`,
+    })
+    .from(tasks)
+    .innerJoin(
+      activityEvents,
+      and(
+        eq(activityEvents.workspaceId, tasks.workspaceId),
+        eq(activityEvents.subjectId, tasks.id),
+        eq(activityEvents.occurredAt, tasks.completedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        eq(activityEvents.actorUserId, access.userId),
+        eq(activityEvents.eventType, "quest_completed"),
+        eq(tasks.status, "completed"),
+        isNull(tasks.deletedAt),
+        eq(tasks.xpReward, 0),
+        pendingCompletionId ? ne(tasks.id, pendingCompletionId) : undefined,
+      ),
+    )
+
+  const rows = await awards.unionAll(withoutXp)
+  return rows.map(({ date }) => date)
 }
 
 export function listXpDeltasForLocalDateRange(
@@ -445,11 +725,12 @@ export function listXpDeltasForLocalDateRange(
   return database
     .select({
       earnedForLocalDate: xpLedger.earnedForLocalDate,
-      xpDelta: xpLedger.xpDelta,
+      xpDelta: netDelta,
     })
     .from(xpLedger)
     .where(
       and(
+        isNull(xpLedger.penaltyReversedAt),
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
         gte(xpLedger.earnedForLocalDate, start),
@@ -538,10 +819,12 @@ export function listProgressionHistoryRecords(
       earnedForLocalDate: xpLedger.earnedForLocalDate,
       eventType: activityEvents.eventType,
       occurredAt: activityEvents.occurredAt,
-      questId: tasks.id,
-      questTitle: tasks.title,
+      questId: sql<
+        string | null
+      >`case when ${tasks.purgedAt} is null then ${tasks.id} end`,
+      questTitle: sql<string>`case when ${tasks.purgedAt} is null then ${tasks.title} else 'Deleted task' end`,
       reason: xpLedger.reason,
-      xpDelta: xpLedger.xpDelta,
+      xpDelta: netDelta,
     })
     .from(xpLedger)
     .innerJoin(
@@ -560,6 +843,7 @@ export function listProgressionHistoryRecords(
     )
     .where(
       and(
+        isNull(xpLedger.penaltyReversedAt),
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
         isNotNull(xpLedger.earnedForLocalDate),
@@ -578,12 +862,13 @@ export async function getDailyXpSummaryRecord(
   const [record] = await database
     .select({
       earned: sql<number>`coalesce(sum(case when ${xpLedger.xpDelta} > 0 then ${xpLedger.xpDelta} else 0 end), 0)::integer`,
-      lost: sql<number>`coalesce(sum(case when ${xpLedger.xpDelta} < 0 then abs(${xpLedger.xpDelta}) else 0 end), 0)::integer`,
-      net: sql<number>`coalesce(sum(${xpLedger.xpDelta}), 0)::integer`,
+      lost: sql<number>`coalesce(sum(case when ${xpLedger.xpDelta} < 0 then abs(${netDelta}) else 0 end), 0)::integer`,
+      net: sql<number>`coalesce(sum(${netDelta}), 0)::integer`,
     })
     .from(xpLedger)
     .where(
       and(
+        isNull(xpLedger.penaltyReversedAt),
         eq(xpLedger.workspaceId, access.workspaceId),
         eq(xpLedger.userId, access.userId),
         eq(xpLedger.earnedForLocalDate, localDate),

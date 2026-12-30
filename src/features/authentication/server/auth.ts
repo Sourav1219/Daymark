@@ -1,5 +1,8 @@
 import "server-only"
 
+import { APIError } from "better-auth/api"
+import { hashPassword } from "better-auth/crypto"
+import { and, eq } from "drizzle-orm"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { nextCookies } from "better-auth/next-js"
@@ -9,7 +12,12 @@ import type { Database } from "@/db/client"
 import { getDatabase, withHealthyDatabase } from "@/db/client"
 import * as schema from "@/db/schema"
 import { AUTH_COOKIE_PREFIX } from "@/features/authentication/config"
-import { registrationAcceptanceCookieName } from "@/features/authentication/domain/registration-acceptance"
+import {
+  registrationAgeRequirementVersion,
+  registrationPrivacyNoticeVersion,
+  registrationTermsVersion,
+  registrationAcceptanceCookieName,
+} from "@/features/authentication/domain/registration-acceptance"
 import {
   createAuthenticationEmailDelivery,
   deliverAuthenticationEmail,
@@ -19,6 +27,10 @@ import {
   readRegistrationAcceptance,
   registrationAcceptanceUserFields,
 } from "@/features/authentication/server/registration-acceptance"
+import {
+  hashPasswordResetIdentifier,
+  passwordResetIdentifierPrefix,
+} from "@/features/authentication/server/password-reset-identifier"
 import { provisionPersonalWorkspace } from "@/features/workspaces/application/provision-personal-workspace"
 import { readServerEnv } from "@/lib/env/server"
 import {
@@ -37,12 +49,19 @@ function passwordResetUrl(env: ServerEnv, token: string): string {
   return url.toString()
 }
 
+type VerifiedRegistration = Readonly<{
+  email: string
+  name?: string
+  password: string
+}>
+
 export function createAuth(
   database: Database,
   env: ServerEnv,
   emailDelivery: AuthenticationEmailDelivery = createAuthenticationEmailDelivery(
     env,
   ),
+  registration?: VerifiedRegistration,
 ) {
   const secureCookies = env.NODE_ENV === "production"
   const minPasswordLength = env.NODE_ENV === "development" ? 8 : 12
@@ -183,8 +202,77 @@ export function createAuth(
       // OTP verification is the final proof of account ownership. Create the
       // session here so a newly verified user can enter the app immediately.
       autoSignInAfterVerification: true,
+      // Better Auth consumes the code before this hook. Never replace a verified credential.
+      beforeEmailVerification: async (user) => {
+        if (user.emailVerified) return
+        // A bare verification request must never activate the password
+        // supplied before the mailbox owner proved control of this address.
+        if (!registration || registration.email !== user.email) {
+          throw new APIError("BAD_REQUEST", {
+            message: "Choose a password to finish email verification.",
+          })
+        }
+        const password = await hashPassword(registration.password)
+        await database.transaction(async (tx) => {
+          const now = new Date()
+          // Only the full registration form collected a new name and consent.
+          const registrationFields = registration.name
+            ? {
+                name: registration.name,
+                ...registrationAcceptanceUserFields({
+                  acceptedAt: now,
+                  source: "email",
+                  ageRequirementVersion: registrationAgeRequirementVersion,
+                  privacyNoticeVersion: registrationPrivacyNoticeVersion,
+                  termsVersion: registrationTermsVersion,
+                }),
+              }
+            : {}
+          const [claimed] = await tx
+            .update(schema.users)
+            .set({
+              ...registrationFields,
+              emailVerified: true,
+              updatedAt: now,
+            })
+            .where(
+              and(
+                eq(schema.users.id, user.id),
+                eq(schema.users.email, registration.email),
+                eq(schema.users.emailVerified, false),
+              ),
+            )
+            .returning({ id: schema.users.id })
+          if (!claimed) throw new Error("Registration already resolved")
+          const [credential] = await tx
+            .update(schema.accounts)
+            .set({ password, updatedAt: now })
+            .where(
+              and(
+                eq(schema.accounts.userId, user.id),
+                eq(schema.accounts.providerId, "credential"),
+              ),
+            )
+            .returning({ id: schema.accounts.id })
+          if (!credential)
+            throw new Error("Registration credential unavailable")
+          await tx
+            .delete(schema.sessions)
+            .where(eq(schema.sessions.userId, user.id))
+        })
+      },
       sendOnSignIn: true,
       sendOnSignUp: true,
+    },
+    verification: {
+      storeIdentifier: {
+        default: "plain",
+        overrides: {
+          [passwordResetIdentifierPrefix]: {
+            hash: async (identifier) => hashPasswordResetIdentifier(identifier),
+          },
+        },
+      },
     },
     account: {
       // Provider credentials grant access outside Traketo. Better Auth can
@@ -214,10 +302,8 @@ export function createAuth(
     // additional rate_limits query on every request through Supavisor.
     rateLimit: { enabled: false },
     session: {
-      // Signed short-lived session data avoids repeating the same database
-      // lookup across closely spaced RSC renders. Better Auth bypasses this
-      // cache for its sensitive account operations; Traketo's explicit session
-      // ping also performs an authoritative read for revocation detection.
+      // Better Auth may cache its browser session response. Server-side
+      // authorization and the session ping bypass it for revocation checks.
       cookieCache: { enabled: true, maxAge: 60 },
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
@@ -296,9 +382,10 @@ export function getAuth(): Auth {
 
 export function withHealthyAuth<T>(
   scope: (auth: Auth, database: Database) => Promise<T>,
+  registration?: VerifiedRegistration,
 ) {
   const env = readServerEnv()
   return withHealthyDatabase((database) =>
-    scope(createAuth(database, env), database),
+    scope(createAuth(database, env, undefined, registration), database),
   )
 }

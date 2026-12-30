@@ -1,11 +1,21 @@
 "use client"
 
+import {
+  replayableOfflineMutations,
+  withExpectedVersion,
+} from "@/features/offline/domain/replay-queue"
 import { applyOfflineClassifications } from "@/features/offline/domain/classification-overlay"
-import { deleteDB, openDB, type DBSchema, type IDBPDatabase } from "idb"
+import {
+  openDB,
+  type DBSchema,
+  type IDBPDatabase,
+  type IDBPTransaction,
+} from "idb"
 
 import type { GateView } from "@/features/gates/domain/types"
 import type { LabelView } from "@/features/labels/domain/types"
 import type { QuestView } from "@/features/quests/domain/types"
+import { clearLegacyTimerSubjects } from "@/features/timer/domain/timer-modes"
 import type {
   OfflineFullState,
   OfflineMutation,
@@ -22,6 +32,8 @@ const legacyLockVerifier = "daymark-offline-lock-v1"
 const keyDerivationIterations = 150_000
 export const offlineSnapshotLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1_000
 export const offlineDatabaseVersion = 4
+export const offlineStorageChangedEvent = "traketo:offline-storage-changed"
+const maxQuestSnapshots = 14
 
 type SealedValue = Readonly<{ ciphertext: string; iv: string }>
 type LockRecord = Readonly<{
@@ -44,6 +56,14 @@ type EncryptedMutation = Readonly<{
   status: "conflict" | "pending"
 }>
 
+// Only encrypted mutations and their passcode verifier survive sign-out.
+// Each account has its own entry, separate from the active device snapshots.
+type SavedQueue = Readonly<{
+  kind: "saved-queue"
+  lock: LockRecord
+  changes: Omit<EncryptedMutation, "scopeKey">[]
+}>
+
 interface OfflineDatabaseSchema extends DBSchema {
   gatesSnapshot: {
     key: string
@@ -55,7 +75,7 @@ interface OfflineDatabaseSchema extends DBSchema {
   }
   meta: {
     key: string
-    value: LockRecord | ScopeRecord
+    value: LockRecord | ScopeRecord | SavedQueue
   }
   mutations: {
     indexes: { "by-scope": string; "by-status": string }
@@ -81,6 +101,7 @@ export class OfflineStorageLockedError extends Error {
 
 let databasePromise: Promise<IDBPDatabase<OfflineDatabaseSchema>> | null = null
 let unlockedKey: CryptoKey | null = null
+let unlockedSalt: string | null = null
 
 function database() {
   databasePromise ??= openDB<OfflineDatabaseSchema>(
@@ -198,18 +219,50 @@ async function lockRecord() {
 async function encryptionKey(required = true) {
   const lock = await lockRecord()
   if (!lock) return null
+  if (unlockedSalt !== lock.salt) lockPrivateOfflineData()
   if (!unlockedKey && required) throw new OfflineStorageLockedError()
   return unlockedKey
 }
 
 export async function getOfflineStorageStatus() {
-  const enabled = Boolean(await lockRecord())
-  return { enabled, locked: enabled && !unlockedKey } as const
+  const lock = await lockRecord()
+  return {
+    enabled: Boolean(lock),
+    locked: Boolean(lock && (!unlockedKey || unlockedSalt !== lock.salt)),
+  } as const
 }
 
 export const offlinePasscodeMinLength = 8
+const privateStores = [
+  "meta",
+  "mutations",
+  "snapshots",
+  "gatesSnapshot",
+  "labelsSnapshot",
+  "userProfile",
+] as const
 
-export async function enablePrivateOfflineData(passcode: string) {
+function clearActiveStores(
+  transaction: IDBPTransaction<
+    OfflineDatabaseSchema,
+    typeof privateStores,
+    "readwrite"
+  >,
+) {
+  const meta = transaction.objectStore("meta")
+  return Promise.all([
+    meta.delete("active-scope"),
+    meta.delete("offline-lock"),
+    ...privateStores
+      .filter((store) => store !== "meta")
+      .map((store) => transaction.objectStore(store).clear()),
+  ])
+}
+
+export async function enablePrivateOfflineData(
+  passcode: string,
+  scopeKey?: string,
+) {
   if (passcode.length < offlinePasscodeMinLength || passcode.length > 128) {
     throw new Error(
       `Use an offline passcode between ${offlinePasscodeMinLength} and 128 characters.`,
@@ -218,30 +271,19 @@ export async function enablePrivateOfflineData(passcode: string) {
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const key = await deriveKey(passcode, salt)
   const verifier = await seal(lockVerifier, key)
+  const fingerprint = scopeKey ? await scopeFingerprint(scopeKey) : null
   const current = await database()
-  const transaction = current.transaction(
-    [
-      "meta",
-      "mutations",
-      "snapshots",
-      "gatesSnapshot",
-      "labelsSnapshot",
-      "userProfile",
-    ],
-    "readwrite",
-  )
+  const transaction = current.transaction(privateStores, "readwrite")
+  const encodedSalt = bytesToBase64(salt)
+  if (await transaction.objectStore("mutations").count())
+    throw new OfflineStorageLockedError()
   await Promise.all([
-    transaction.objectStore("meta").clear(),
-    transaction.objectStore("mutations").clear(),
-    transaction.objectStore("snapshots").clear(),
-    transaction.objectStore("gatesSnapshot").clear(),
-    transaction.objectStore("labelsSnapshot").clear(),
-    transaction.objectStore("userProfile").clear(),
+    clearActiveStores(transaction),
     transaction.objectStore("meta").put(
       {
         kind: "lock",
-        salt: bytesToBase64(salt),
-        scopeFingerprint: null,
+        salt: encodedSalt,
+        scopeFingerprint: fingerprint,
         verifier,
       },
       "offline-lock",
@@ -249,11 +291,21 @@ export async function enablePrivateOfflineData(passcode: string) {
   ])
   await transaction.done
   unlockedKey = key
+  unlockedSalt = encodedSalt
 }
 
-export async function unlockPrivateOfflineData(passcode: string) {
+export async function unlockPrivateOfflineData(
+  passcode: string,
+  scopeKey?: string,
+) {
   const lock = await lockRecord()
   if (!lock) return false
+  if (
+    scopeKey &&
+    lock.scopeFingerprint &&
+    lock.scopeFingerprint !== (await scopeFingerprint(scopeKey))
+  )
+    return false
   try {
     const key = await deriveKey(passcode, base64ToBytes(lock.salt))
     const storedVerifier = await unseal<string>(lock.verifier, key)
@@ -268,7 +320,10 @@ export async function unlockPrivateOfflineData(passcode: string) {
         "offline-lock",
       )
     }
+    if ((await lockRecord())?.salt !== lock.salt) return false
     unlockedKey = key
+    unlockedSalt = lock.salt
+    window.dispatchEvent(new Event(offlineStorageChangedEvent))
     return true
   } catch {
     return false
@@ -277,16 +332,68 @@ export async function unlockPrivateOfflineData(passcode: string) {
 
 export function lockPrivateOfflineData() {
   unlockedKey = null
+  unlockedSalt = null
+}
+
+// Move the queue and remove cached private data in a single transaction.
+// A failed transaction leaves the original encrypted queue recoverable.
+export async function parkOfflineChanges() {
+  lockPrivateOfflineData()
+  clearLegacyTimerSubjects()
+  const tx = (await database()).transaction(privateStores, "readwrite")
+  const meta = tx.objectStore("meta")
+  const lock = await meta.get("offline-lock")
+  const changes = await tx.objectStore("mutations").getAll()
+  if (changes.length) {
+    if (lock?.kind !== "lock" || !lock.scopeFingerprint)
+      throw new OfflineStorageLockedError()
+    await meta.add(
+      {
+        kind: "saved-queue",
+        lock,
+        changes: changes.map(({ id, createdAt, status, sealed }) => ({
+          id,
+          createdAt,
+          status,
+          sealed,
+        })),
+      },
+      "queue/" + lock.scopeFingerprint,
+    )
+  }
+  await clearActiveStores(tx)
+  await tx.done
+  await clearPrivateCaches()
 }
 
 export async function setActiveOfflineScope(scope: OfflineScope) {
   const current = await database()
-  const lock = await lockRecord()
-  if (!lock) return
   const fingerprint = await scopeFingerprint(scope.key)
-
-  if (lock.scopeFingerprint && lock.scopeFingerprint !== fingerprint) {
-    await clearPrivateOfflineData()
+  let lock = await lockRecord()
+  if (lock?.scopeFingerprint && lock.scopeFingerprint !== fingerprint) {
+    await parkOfflineChanges()
+    lock = null
+    window.dispatchEvent(new Event(offlineStorageChangedEvent))
+  }
+  if (!lock) {
+    const tx = current.transaction(["meta", "mutations"], "readwrite")
+    const meta = tx.objectStore("meta")
+    const id = "queue/" + fingerprint
+    const saved = await meta.get(id)
+    if (
+      saved?.kind === "saved-queue" &&
+      saved.lock.scopeFingerprint === fingerprint &&
+      !(await meta.get("offline-lock"))
+    ) {
+      await meta.put(saved.lock, "offline-lock")
+      for (const record of saved.changes)
+        await tx
+          .objectStore("mutations")
+          .add({ ...record, scopeKey: scope.key })
+      await meta.delete(id)
+      await tx.done
+      window.dispatchEvent(new Event(offlineStorageChangedEvent))
+    }
     return
   }
 
@@ -294,7 +401,12 @@ export async function setActiveOfflineScope(scope: OfflineScope) {
   if (!key) return
 
   const sealedScope = await seal(scope, key)
-  const transaction = current.transaction(["meta"], "readwrite")
+  const transaction = current.transaction("meta", "readwrite")
+  const savedLock = await transaction.store.get("offline-lock")
+  if (savedLock?.kind !== "lock" || savedLock.salt !== lock.salt) {
+    await transaction.done
+    return
+  }
   await Promise.all([
     transaction
       .objectStore("meta")
@@ -310,15 +422,77 @@ export async function cacheOfflineQuests(
   scope: OfflineScope,
   quests: readonly QuestView[],
   now = new Date(),
+  day?: string,
 ) {
   const key = await encryptionKey(false)
   if (!key) return
   const current = await database()
-  await current.put("snapshots", {
-    scopeKey: scope.key,
+  const snapshot = {
+    scopeKey: day ? `${scope.key}/day/${day}` : scope.key,
     sealed: await seal(quests.slice(0, 200), key),
     updatedAt: now.toISOString(),
-  })
+  }
+  const transaction = current.transaction("snapshots", "readwrite")
+  await transaction.store.put(snapshot)
+  const saved = await transaction.store.getAll(dailyQuestSnapshots(scope.key))
+  saved.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const expired = saved.filter(
+    (entry, index) => index >= maxQuestSnapshots || snapshotExpired(entry, now),
+  )
+  await Promise.all(
+    expired.map((entry) => transaction.store.delete(entry.scopeKey)),
+  )
+  await transaction.done
+}
+
+function dailyQuestSnapshots(scopeKey: string) {
+  const prefix = `${scopeKey}/day/`
+  return IDBKeyRange.bound(prefix, `${prefix}\uffff`)
+}
+
+function snapshotExpired(snapshot: EncryptedSnapshot, now: Date) {
+  return (
+    now.getTime() - Date.parse(snapshot.updatedAt) >
+    offlineSnapshotLifetimeMilliseconds
+  )
+}
+
+async function readQuestSnapshots(
+  current: IDBPDatabase<OfflineDatabaseSchema>,
+  scope: OfflineScope,
+  key: CryptoKey,
+  now: Date,
+) {
+  const transaction = current.transaction("snapshots", "readwrite")
+  const [workspace, days] = await Promise.all([
+    transaction.store.get(scope.key),
+    transaction.store.getAll(dailyQuestSnapshots(scope.key)),
+  ])
+  const saved = workspace ? [workspace, ...days] : days
+  const entries = saved
+    .filter((entry) => !snapshotExpired(entry, now))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  await Promise.all(
+    saved
+      .filter((entry) => snapshotExpired(entry, now))
+      .map((entry) => transaction.store.delete(entry.scopeKey)),
+  )
+  await transaction.done
+  const byId = new Map<string, QuestView>()
+  const snapshots = await Promise.all(
+    entries.map(({ sealed }) => unseal<readonly QuestView[]>(sealed, key)),
+  )
+  for (const quests of snapshots) {
+    for (const quest of quests) {
+      const existing = byId.get(quest.id)
+      if (!existing || existing.version < quest.version)
+        byId.set(quest.id, quest)
+    }
+  }
+  return {
+    quests: [...byId.values()].slice(0, 200),
+    updatedAt: entries[0]?.updatedAt ?? null,
+  }
 }
 
 export async function cacheOfflineGates(
@@ -379,9 +553,18 @@ function encryptedMutation(mutation: OfflineMutation, sealed: SealedValue) {
 export async function queueOfflineMutation(mutation: OfflineMutation) {
   const key = await encryptionKey()
   if (!key) throw new OfflineStorageLockedError()
-  await (
-    await database()
-  ).put("mutations", encryptedMutation(mutation, await seal(mutation, key)))
+  const record = encryptedMutation(mutation, await seal(mutation, key))
+  const fingerprint = await scopeFingerprint(mutation.scopeKey)
+  const tx = (await database()).transaction(["meta", "mutations"], "readwrite")
+  const lock = await tx.objectStore("meta").get("offline-lock")
+  if (
+    lock?.kind !== "lock" ||
+    lock.salt !== unlockedSalt ||
+    lock.scopeFingerprint !== fingerprint
+  )
+    throw new OfflineStorageLockedError()
+  await tx.objectStore("mutations").put(record)
+  await tx.done
 }
 
 export async function listOfflineMutations(scopeKey: string) {
@@ -408,11 +591,15 @@ async function updateMutation(
   const current = await database()
   const record = await current.get("mutations", id)
   if (!record) return
-  const mutation = update(await unseal<OfflineMutation>(record.sealed, key))
-  await current.put(
-    "mutations",
-    encryptedMutation(mutation, await seal(mutation, key)),
-  )
+  const original = await unseal<OfflineMutation>(record.sealed, key)
+  const mutation = update(original)
+  if (mutation === original) return
+  const updated = encryptedMutation(mutation, await seal(mutation, key))
+  const transaction = current.transaction("mutations", "readwrite")
+  const latest = await transaction.store.get(id)
+  if (latest?.sealed.iv === record.sealed.iv)
+    await transaction.store.put(updated)
+  await transaction.done
 }
 
 export function markOfflineMutationConflict(
@@ -435,10 +622,23 @@ export function retryOfflineMutationWithVersion(
     return {
       ...mutation,
       conflict: null,
-      payload: { ...mutation.payload, expectedVersion },
+      payload: {
+        ...mutation.payload,
+        expectedVersion,
+        ...(mutation.type === "complete"
+          ? { previousMutationId: undefined }
+          : {}),
+      },
       status: "pending",
     } as OfflineMutation
   })
+}
+
+export function advancePendingOfflineMutationVersion(
+  id: string,
+  prior: { id: string; version: number },
+) {
+  return updateMutation(id, (mutation) => withExpectedVersion(mutation, prior))
 }
 
 export async function readOfflineQuestState(now = new Date()) {
@@ -448,62 +648,31 @@ export async function readOfflineQuestState(now = new Date()) {
   const scopeRecord = await current.get("meta", "active-scope")
   if (!scopeRecord || scopeRecord.kind !== "scope") return null
   const scope = await unseal<OfflineScope>(scopeRecord.sealed, key)
-  let snapshot = await current.get("snapshots", scope.key)
-  if (
-    snapshot &&
-    now.getTime() - new Date(snapshot.updatedAt).getTime() >
-      offlineSnapshotLifetimeMilliseconds
-  ) {
-    await current.delete("snapshots", scope.key)
-    snapshot = undefined
-  }
-  const [quests, mutations] = await Promise.all([
-    snapshot
-      ? unseal<readonly QuestView[]>(snapshot.sealed, key)
-      : Promise.resolve([]),
+  const [{ quests, updatedAt }, mutations] = await Promise.all([
+    readQuestSnapshots(current, scope, key, now),
     listOfflineMutations(scope.key),
   ])
-  const completedIds = new Set(
-    mutations.flatMap((mutation) =>
-      mutation.type === "complete" || mutation.type === "delete"
-        ? [mutation.payload.questId]
-        : [],
+  return { ...applyQueuedChanges(quests, mutations), scope, updatedAt } as const
+}
+
+function applyQueuedChanges(
+  quests: readonly QuestView[],
+  mutations: readonly OfflineMutation[],
+) {
+  const ordered = replayableOfflineMutations(mutations)
+  const queuedCreationIds = new Set(
+    ordered.flatMap((mutation) =>
+      mutation.type === "create" ? [mutation.optimisticQuest.id] : [],
     ),
   )
-  const edits = new Map(
-    mutations
-      .filter((mutation) => mutation.type === "edit")
-      .map((mutation) => [mutation.payload.questId, mutation.payload]),
-  )
-  const queued = mutations
-    .filter((mutation) => mutation.type === "create")
-    .map((mutation) => mutation.optimisticQuest)
-
   return {
     conflicts: mutations.filter(({ status }) => status === "conflict"),
     pendingCount: mutations.filter(({ status }) => status === "pending").length,
-    quests: applyOfflineClassifications(
-      [
-        ...quests
-          .filter(({ id }) => !completedIds.has(id))
-          .map((quest) => {
-            const edit = edits.get(quest.id)
-            return edit
-              ? {
-                  ...quest,
-                  description: edit.description,
-                  priority: edit.priority as QuestView["priority"],
-                  title: edit.title,
-                }
-              : quest
-          }),
-        ...queued,
-      ],
-      mutations,
+    queuedCreationIds,
+    quests: applyOfflineClassifications(quests, ordered).filter(
+      (task) => task.status !== "completed",
     ),
-    scope,
-    updatedAt: snapshot?.updatedAt ?? null,
-  } as const
+  }
 }
 
 export async function readOfflineGates(
@@ -579,16 +748,6 @@ export async function readOfflineFullState(
   if (!scopeRecord || scopeRecord.kind !== "scope") return null
   const scope = await unseal<OfflineScope>(scopeRecord.sealed, key)
 
-  let questSnapshot = await current.get("snapshots", scope.key)
-  if (
-    questSnapshot &&
-    now.getTime() - new Date(questSnapshot.updatedAt).getTime() >
-      offlineSnapshotLifetimeMilliseconds
-  ) {
-    await current.delete("snapshots", scope.key)
-    questSnapshot = undefined
-  }
-
   let gatesSnapshot = await current.get("gatesSnapshot", scope.key)
   if (
     gatesSnapshot &&
@@ -619,79 +778,59 @@ export async function readOfflineFullState(
     profileSnapshot = undefined
   }
 
-  const [quests, gates, labels, profile, mutations] = await Promise.all([
-    questSnapshot
-      ? unseal<readonly QuestView[]>(questSnapshot.sealed, key)
-      : Promise.resolve([]),
-    gatesSnapshot
-      ? unseal<readonly GateView[]>(gatesSnapshot.sealed, key)
-      : Promise.resolve([]),
-    labelsSnapshot
-      ? unseal<readonly LabelView[]>(labelsSnapshot.sealed, key)
-      : Promise.resolve([]),
-    profileSnapshot
-      ? unseal<UserProfileSnapshot>(profileSnapshot.sealed, key)
-      : Promise.resolve(null),
-    listOfflineMutations(scope.key),
-  ])
-
-  const completedIds = new Set(
-    mutations.flatMap((mutation) =>
-      mutation.type === "complete" || mutation.type === "delete"
-        ? [mutation.payload.questId]
-        : [],
-    ),
-  )
-  const edits = new Map(
-    mutations
-      .filter((mutation) => mutation.type === "edit")
-      .map((mutation) => [mutation.payload.questId, mutation.payload]),
-  )
-  const queued = mutations
-    .filter((mutation) => mutation.type === "create")
-    .map((mutation) => mutation.optimisticQuest)
+  const [{ quests, updatedAt }, gates, labels, profile, mutations] =
+    await Promise.all([
+      readQuestSnapshots(current, scope, key, now),
+      gatesSnapshot
+        ? unseal<readonly GateView[]>(gatesSnapshot.sealed, key)
+        : Promise.resolve([]),
+      labelsSnapshot
+        ? unseal<readonly LabelView[]>(labelsSnapshot.sealed, key)
+        : Promise.resolve([]),
+      profileSnapshot
+        ? unseal<UserProfileSnapshot>(profileSnapshot.sealed, key)
+        : Promise.resolve(null),
+      listOfflineMutations(scope.key),
+    ])
 
   return {
-    conflicts: mutations.filter(({ status }) => status === "conflict"),
+    ...applyQueuedChanges(quests, mutations),
     gates,
     labels,
-    pendingCount: mutations.filter(({ status }) => status === "pending").length,
     profile,
-    quests: applyOfflineClassifications(
-      [
-        ...quests
-          .filter(({ id }) => !completedIds.has(id))
-          .map((quest) => {
-            const edit = edits.get(quest.id)
-            return edit
-              ? {
-                  ...quest,
-                  description: edit.description,
-                  priority: edit.priority as QuestView["priority"],
-                  title: edit.title,
-                }
-              : quest
-          }),
-        ...queued,
-      ],
-      mutations,
-    ),
     scope,
     updatedAt:
-      questSnapshot?.updatedAt ??
+      updatedAt ??
       gatesSnapshot?.updatedAt ??
       labelsSnapshot?.updatedAt ??
       null,
   }
 }
 
-export async function clearPrivateOfflineData() {
-  const current = databasePromise ? await databasePromise : null
-  current?.close()
-  databasePromise = null
-  unlockedKey = null
-  await deleteDB(offlineDatabaseName)
+/** Keep queued edits locked until this account signs back in. */
+export async function protectOfflineChanges() {
+  return clearPrivateOfflineData(true)
+}
 
+export async function clearPrivateOfflineData(preserveQueue = false) {
+  lockPrivateOfflineData()
+  clearLegacyTimerSubjects()
+  const transaction = (await database()).transaction(privateStores, "readwrite")
+  if (preserveQueue && (await transaction.objectStore("mutations").count())) {
+    await transaction.done
+    window.dispatchEvent(new Event(offlineStorageChangedEvent))
+    return
+  }
+  // Clearing stores uses a normal transaction. Deleting the database itself
+  // waits for every connection across all tabs to close.
+  await clearActiveStores(transaction)
+  await transaction.done
+  window.dispatchEvent(new Event(offlineStorageChangedEvent))
+
+  await clearPrivateCaches()
+}
+
+async function clearPrivateCaches() {
   if ("caches" in globalThis) {
     const names = await caches.keys()
     await Promise.all(
@@ -702,9 +841,4 @@ export async function clearPrivateOfflineData() {
   }
 
   navigator.serviceWorker?.controller?.postMessage("QUESTLY_CLEAR_PRIVATE_DATA")
-}
-
-export function resetOfflineDatabaseConnectionForTests() {
-  databasePromise = null
-  unlockedKey = null
 }

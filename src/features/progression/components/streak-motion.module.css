@@ -1,0 +1,186 @@
+.art {
+  position: relative;
+  width: min(14cqh, 24cqw, 104px);
+  aspect-ratio: 1;
+  flex: none;
+  isolation: isolate;
+  --start: 0ms;
+}
+.art[data-motion="earned"] {
+  --start: 510ms;
+  width: clamp(56px, 10cqh, 80px);
+  margin: 0 auto 10px;
+}
+.art svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 7px 10px #ff823424);
+}
+.art[data-motion="unlit"] svg {
+  filter: none;
+}
+.art:not([data-motion="unlit"])::before {
+  content: "";
+  position: absolute;
+  inset: -38%;
+  background: radial-gradient(#ffb94660, transparent 67%);
+  z-index: -1;
+}
+.art span {
+  position: absolute;
+  width: 18%;
+  height: 18%;
+  background: #ffab23;
+  clip-path: polygon(
+    50% 0,
+    62% 34%,
+    100% 50%,
+    62% 65%,
+    50% 100%,
+    37% 65%,
+    0 50%,
+    37% 35%
+  );
+  top: 12%;
+  left: -18%;
+  --delay: 1100ms;
+}
+.art span:nth-of-type(2) {
+  width: 13%;
+  height: 13%;
+  left: 112%;
+  top: 62%;
+  --delay: 1230ms;
+}
+.art span:nth-of-type(3) {
+  width: 7%;
+  height: 7%;
+  left: 101%;
+  top: 13%;
+  border-radius: 50%;
+  clip-path: none;
+  --delay: 1360ms;
+}
+.pulse,
+.tick {
+  opacity: 0;
+  transform-origin: 12px 12px;
+}
+.flame,
+.core {
+  transform-origin: 12px 23.5px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    animation: rise 1360ms 90ms ease-in-out backwards;
+  }
+  .art[data-motion="rising"] .flame {
+    animation: flicker 1350ms 1030ms ease-in-out;
+  }
+  .art[data-motion="earned"] .flame {
+    animation: ignite 1140ms calc(var(--start) + 640ms) ease-in-out backwards;
+  }
+  .core {
+    animation: flicker 1250ms calc(var(--start) + 1080ms) ease-in-out;
+  }
+  .art:not([data-motion="unlit"])::before {
+    animation: glow 1900ms var(--start) ease-in-out backwards;
+  }
+  .tick {
+    animation: check 775ms var(--start) ease-in-out backwards;
+  }
+  .pulse {
+    animation: ripple 670ms calc(var(--start) + 775ms) ease-out backwards;
+  }
+  .art span {
+    animation: spark 510ms calc(var(--start) + var(--delay)) backwards;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translate(-24px, 31px);
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+@keyframes flicker {
+  23% {
+    transform: scale(0.97, 1.075) skewX(-3deg);
+  }
+  53% {
+    transform: scale(1, 0.98) skewX(3deg);
+  }
+  77% {
+    transform: scale(1, 1.02) skewX(-1deg);
+  }
+}
+@keyframes check {
+  0% {
+    stroke: #306afa;
+    opacity: 1;
+    stroke-dashoffset: 1;
+  }
+  56% {
+    stroke: #306afa;
+    opacity: 1;
+    stroke-dashoffset: 0;
+    transform: none;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    stroke: #ff9018;
+    opacity: 0;
+    transform: translateY(10px) scale(0.08);
+  }
+}
+@keyframes ripple {
+  0% {
+    opacity: 0;
+    transform: scale(0.15);
+  }
+  52% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes ignite {
+  0% {
+    opacity: 0;
+    transform: scale(0.12);
+  }
+  14% {
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.06, 1.14) skewX(-3deg);
+  }
+  78% {
+    transform: scale(1, 0.96) skewX(2deg);
+  }
+}
+@keyframes glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.36);
+  }
+}
+@keyframes spark {
+  from {
+    opacity: 0;
+    transform: translateY(9px) rotate(-35deg) scale(0.2);
+  }
+  70% {
+    transform: scale(1.23);
+  }
+}

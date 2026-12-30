@@ -1,253 +1,342 @@
 "use client"
 
-import { useCallback, useEffect, useState, useTransition } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { useRouter } from "next/navigation"
-import {
-  ArrowRight,
-  Check,
-  Flame,
-  RotateCcw,
-  Sparkles,
-  Zap,
-} from "lucide-react"
-import { toast } from "sonner"
+import { Crown, Trophy, Sparkles, Check, RotateCcw, X } from "lucide-react"
+import { Dialog } from "radix-ui"
 
-import { reopenQuestAction } from "@/features/quests/application/actions"
-import {
-  taskCompletionUndoEvent,
-  type TaskCompletionUndoEventDetail,
-} from "@/features/quests/domain/quest-links"
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
 import type { CompletedTaskNotice } from "@/features/quests/components/task-completed-popup"
-import { triggerHaptic } from "@/lib/platform/platform-bridge"
+import { useCompletionPopup } from "@/features/quests/components/use-completion-popup"
+
+import type { StreakDetails } from "../queries/progression-query-service"
+import { StreakMotion } from "./streak-motion"
+import styles from "./streak-celebration.module.css"
 
 export type StreakCelebrationNotice = Readonly<{
+  details?: StreakDetails | undefined
   count: number
   task?: CompletedTaskNotice | undefined
 }>
 
-type StreakPhase = "celebrating" | "error" | "undone"
-
 export const streakCelebrationDurationMs = 8_000
 
-function streakCopy(count: number, earned: boolean) {
-  if (count <= 0) {
-    return {
-      eyebrow: "Your next spark",
-      heading: "Start the flame",
-      message: "Complete one task today and begin building your streak.",
-    }
-  }
+function Countdown({
+  onClose,
+  onKeepOpen,
+}: {
+  onClose: () => void
+  onKeepOpen: () => void
+}) {
+  const [seconds, setSeconds] = useState(streakCelebrationDurationMs / 1000)
+  useEffect(() => {
+    const end = Date.now() + streakCelebrationDurationMs
+    const timer = window.setInterval(() => {
+      const remaining = end - Date.now()
+      if (remaining <= 0) {
+        window.clearInterval(timer)
+        onClose()
+      } else setSeconds(Math.ceil(remaining / 1000))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [onClose])
 
-  if (count === 1) {
-    return {
-      eyebrow: earned ? "Streak ignited" : "Your current streak",
-      heading: "1 day strong",
-      message: earned
-        ? "The first spark is lit. Come back tomorrow and keep it alive."
-        : "Your flame is burning. Complete a task today to protect it.",
-    }
-  }
+  return (
+    <div className={styles.countdown}>
+      <span role="timer">
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          strokeWidth="2"
+        >
+          <circle cx="8" cy="8" r="6" stroke="#d0dcf5" />
+          <circle
+            cx="8"
+            cy="8"
+            r="6"
+            stroke="#2f6bf6"
+            pathLength="1"
+            strokeDasharray="1"
+            strokeDashoffset={
+              1 - (seconds * 1000) / streakCelebrationDurationMs
+            }
+            transform="rotate(-90 8 8)"
+          />
+        </svg>
+        Closes in {seconds}s
+      </span>
+      <button type="button" onClick={onKeepOpen}>
+        Keep open
+      </button>
+    </div>
+  )
+}
 
-  return {
-    eyebrow: earned ? "New streak reached" : "Your current streak",
-    heading: `${count} days strong`,
-    message: earned
-      ? "You showed up again. That consistency is becoming momentum."
-      : "Your momentum is alive. Keep showing up one day at a time.",
-  }
+function days(n: number) {
+  return n + " " + (n === 1 ? "day" : "days")
+}
+function goalText(count: number) {
+  if (!count) return "Start your streak"
+  if (count === 30) return "30 days strong!"
+  if (count % 7 === 0)
+    return count === 7 ? "One full week!" : count / 7 + " weeks in a row!"
+  const remaining = 7 - (count % 7)
+  return (
+    days(remaining) +
+    (count < 7 ? " to a full week" : " to " + (count + remaining) + " days")
+  )
+}
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+})
+
+function Dashboard({ count, details }: StreakCelebrationNotice) {
+  const safe = details?.weekDays.some(
+    (day) => day.date === details.today && day.keptStreak,
+  )
+  return (
+    <>
+      <div className={styles.hero}>
+        <StreakMotion mode={count ? "rising" : "unlit"} />
+        <Dialog.Title>
+          {count ? count + "-day streak" : "Start your streak"}
+        </Dialog.Title>
+        <Dialog.Description>
+          {!count
+            ? "Complete one task today to start your streak."
+            : safe
+              ? "You’re all set for today."
+              : "Complete a task today to keep your streak going."}
+        </Dialog.Description>
+      </div>
+      {details && (
+        <section className={styles.card}>
+          <div className={styles.row}>
+            This week
+            <small>
+              {shortDate.format(new Date(details.weekDays[0]!.date))} –{" "}
+              {shortDate.format(new Date(details.weekDays[6]!.date))}
+            </small>
+          </div>
+          <div className={styles.week}>
+            {details.weekDays.map(({ date, keptStreak }, i) => (
+              <div
+                key={date}
+                role="img"
+                aria-label={date + (keptStreak ? ", completed" : "")}
+                aria-current={date === details.today ? "date" : undefined}
+              >
+                {weekdays[i]}
+                <span
+                  data-complete={keptStreak}
+                  style={
+                    keptStreak
+                      ? { animationDelay: 320 + 70 * i + "ms" }
+                      : undefined
+                  }
+                >
+                  {keptStreak ? (
+                    <Check size={17} strokeWidth={3.2} />
+                  ) : (
+                    Number(date.slice(-2))
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className={styles.best}>
+            <span>
+              <Trophy size={19} aria-hidden="true" />
+              Personal best
+            </span>{" "}
+            <b>{days(details.best)}</b>
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+function Celebration({
+  task,
+  count,
+}: {
+  task: CompletedTaskNotice
+  count: number
+}) {
+  const badge =
+    count === 30
+      ? "30-day milestone"
+      : count % 7 === 0
+        ? "Week complete"
+        : count === 1
+          ? "Streak started"
+          : task.personalBest
+            ? "New personal best"
+            : "Streak extended"
+  const Icon =
+    count === 30
+      ? Crown
+      : count % 7 === 0
+        ? Sparkles
+        : task.personalBest
+          ? Trophy
+          : null
+  return (
+    <>
+      <div className={styles.peek} aria-hidden="true">
+        <div className={styles.fox} data-first={count === 1}>
+          <CompanionFigure reacting waving />
+          {Icon && (
+            <Icon
+              className={styles.prize}
+              size={39}
+              fill="#ffda63"
+              stroke="#d98a10"
+            />
+          )}
+        </div>
+      </div>
+      <StreakMotion mode="earned" />
+      <div className={styles.tag}>{badge}</div>
+      <Dialog.Title aria-label={count + "-day streak"}>
+        {count === 1 ? (
+          "1-day streak"
+        ) : (
+          <>
+            <span className={styles.roll} aria-hidden="true">
+              <span>{count - 1}</span>
+              <span>{count}</span>
+            </span>{" "}
+            days in a row!
+          </>
+        )}
+      </Dialog.Title>
+      <Dialog.Description>
+        {count === 1
+          ? "Complete a task tomorrow to keep it going."
+          : count === 30 || count % 7 === 0
+            ? "You did it! Keep the streak going tomorrow."
+            : goalText(count) + "."}
+      </Dialog.Description>
+    </>
+  )
 }
 
 export function StreakCelebrationPopup({
-  notice,
+  notice: { task, count, details },
   onDismiss,
 }: Readonly<{
   notice: StreakCelebrationNotice
   onDismiss: () => void
 }>) {
-  const router = useRouter()
-  const [phase, setPhase] = useState<StreakPhase>("celebrating")
-  const [pending, startTransition] = useTransition()
-  const earned = Boolean(notice.task)
-  const copy = streakCopy(notice.count, earned)
+  const { closePopup, pending, phase, undoCompletion } = useCompletionPopup(
+    task,
+    onDismiss,
+    "celebrating",
+  )
+  const previousFocus = useRef<HTMLElement | null>(null)
+  const earned = Boolean(task) && phase === "celebrating"
+  const undone = phase === "undone"
 
-  const closePopup = useCallback(() => {
-    onDismiss()
-    if (phase === "undone") router.replace("/today")
-  }, [onDismiss, phase, router])
-
-  useEffect(() => {
-    router.prefetch("/today")
-  }, [router])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(closePopup, streakCelebrationDurationMs)
-    return () => window.clearTimeout(timeout)
-  }, [closePopup, phase])
-
-  useEffect(() => {
-    function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && (!pending || phase === "undone"))
-        closePopup()
-    }
-
-    window.addEventListener("keydown", dismissOnEscape)
-    return () => window.removeEventListener("keydown", dismissOnEscape)
-  }, [closePopup, pending, phase])
-
-  const undoCompletion = useCallback(() => {
-    const task = notice.task
-    if (!task || pending || phase === "undone") return
-
-    function announceUndo(detail: TaskCompletionUndoEventDetail) {
-      window.dispatchEvent(
-        new CustomEvent<TaskCompletionUndoEventDetail>(
-          taskCompletionUndoEvent,
-          { detail },
-        ),
-      )
-    }
-
-    triggerHaptic("selection")
-    setPhase("undone")
-    announceUndo({ phase: "started", questId: task.id })
-
-    startTransition(async () => {
-      try {
-        const result = await reopenQuestAction({
-          expectedVersion: task.version,
-          questId: task.id,
-        })
-
-        if (result.ok) {
-          announceUndo({
-            phase: "confirmed",
-            questId: task.id,
-            version: result.data.version,
-          })
-          router.refresh()
-          return
-        }
-
-        announceUndo({ phase: "failed", questId: task.id })
-        setPhase("error")
-        toast.error(result.error.message)
-      } catch {
-        announceUndo({ phase: "failed", questId: task.id })
-        setPhase("error")
-        toast.error("The completion could not be undone. Please try again.")
-      }
-    })
-  }, [notice.task, pending, phase, router])
-
-  const heading = phase === "undone" ? "Streak updated" : copy.heading
-  const message =
-    phase === "undone"
-      ? "The completion was undone and your streak has been recalculated."
-      : phase === "error"
-        ? "Undo did not work. Please try once more."
-        : copy.message
+  const [keepOpen, setKeepOpen] = useState(false)
 
   return createPortal(
-    <div className="task-created-popup__stage task-created-popup__stage--streak">
+    <Dialog.Root open>
       <div
-        aria-hidden="true"
-        className="task-created-popup__ambient streak-celebration__embers"
+        className={styles.stage}
+        data-sheet={Boolean(task)}
+        data-undone={undone}
       >
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-      <section
-        aria-labelledby="streak-celebration-title"
-        aria-live="polite"
-        aria-modal="true"
-        className="task-created-popup streak-celebration"
-        data-phase={phase}
-        role="dialog"
-      >
-        <div
-          aria-hidden="true"
-          className="task-created-popup__visual"
-          key={`visual-${phase}`}
+        <Dialog.Content
+          className={styles.panel}
+          data-sheet={Boolean(task)}
+          onOpenAutoFocus={() => {
+            if (document.activeElement instanceof HTMLElement)
+              previousFocus.current = document.activeElement
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            previousFocus.current?.focus({ preventScroll: true })
+          }}
         >
-          <span className="task-created-popup__ring task-created-popup__ring--outer" />
-          <span className="task-created-popup__ring task-created-popup__ring--inner" />
-          <span className="task-created-popup__icon streak-celebration__icon">
-            {phase === "undone" ? (
-              <RotateCcw />
-            ) : (
-              <>
-                <Flame />
-                <strong>{notice.count}</strong>
-              </>
-            )}
-            <Sparkles className="task-created-popup__sparkle" />
-          </span>
-        </div>
-
-        <div className="task-created-popup__copy" key={`copy-${phase}`}>
-          <span>
-            {phase === "undone" ? "Flame recalculated" : copy.eyebrow}
-          </span>
-          <h2 id="streak-celebration-title">{heading}</h2>
-          <p>{message}</p>
-          {notice.task && phase !== "undone" ? (
-            <div className="task-created-popup__summary">
-              <strong className="task-created-popup__task">
-                {notice.task.title}
-              </strong>
-              <strong className="task-created-popup__reward">
-                <Zap aria-hidden="true" />+{notice.task.xpEarned} XP
-              </strong>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="task-created-popup__actions">
-          {notice.task && phase !== "undone" ? (
+          <header className={styles.header}>
+            {!task && "Your streak"}
             <button
-              autoFocus
-              className="task-created-popup__undo"
-              disabled={pending}
-              onClick={undoCompletion}
+              aria-label="Close streak"
+              onClick={closePopup}
               type="button"
             >
-              <RotateCcw aria-hidden="true" />
-              {pending ? "Undoing…" : "Undo completion"}
+              <X size={19} />
             </button>
-          ) : null}
-          <button
-            autoFocus={phase === "undone" || !notice.task}
-            className="task-created-popup__continue"
-            disabled={pending && phase !== "undone"}
-            onClick={closePopup}
-            type="button"
-          >
-            {phase === "undone" ? "Continue" : "Keep going"}
-            {phase === "undone" ? (
-              <Check aria-hidden="true" />
-            ) : (
-              <ArrowRight aria-hidden="true" />
+          </header>
+          {!task ? (
+            <Dashboard count={count} details={details} />
+          ) : earned ? (
+            <Celebration count={count} task={task} />
+          ) : (
+            <div role="status">
+              <Dialog.Title>
+                {undone ? "Streak updated" : "Couldn’t undo"}
+              </Dialog.Title>
+              <Dialog.Description>
+                {undone
+                  ? pending
+                    ? "Undoing your task completion…"
+                    : "The completion was undone and your streak has been recalculated."
+                  : "Undo did not work. Please try once more."}
+              </Dialog.Description>
+            </div>
+          )}
+          {task && !undone && (
+            <div className={styles.summary}>
+              <Check size={24} strokeWidth={3} />
+              <strong>{task.title}</strong>
+              {task.xpEarned > 0 && <b>+{task.xpEarned} XP</b>}
+            </div>
+          )}
+          <footer className={styles.actions}>
+            <div className={styles.buttons}>
+              {task && !undone && (
+                <button
+                  type="button"
+                  aria-label="Undo completion"
+                  disabled={pending}
+                  onClick={undoCompletion}
+                >
+                  <RotateCcw size={16} aria-hidden="true" /> Undo
+                </button>
+              )}
+              <button
+                className={styles.primary}
+                type="button"
+                onClick={closePopup}
+              >
+                {undone ? "Continue" : task ? "Done" : "Back to tasks"}
+              </button>
+            </div>
+            {earned && (
+              <div className={styles.secondary}>
+                {keepOpen ? (
+                  <span role="status">Auto-close off</span>
+                ) : (
+                  <Countdown
+                    onClose={closePopup}
+                    onKeepOpen={() => setKeepOpen(true)}
+                  />
+                )}
+              </div>
             )}
-          </button>
-        </div>
-
-        <p className="task-created-popup__hint">
-          {phase === "undone"
-            ? "Returning to your tasks…"
-            : "This screen closes automatically"}
-        </p>
-        <span
-          aria-hidden="true"
-          className="task-created-popup__timer"
-          key={`timer-${phase}`}
-        />
-      </section>
-    </div>,
+          </footer>
+        </Dialog.Content>
+      </div>
+    </Dialog.Root>,
     document.getElementById("app-device-viewport") ?? document.body,
   )
 }

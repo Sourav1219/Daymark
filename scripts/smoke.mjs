@@ -53,9 +53,7 @@ await check("web app manifest", async () => {
 await check("sign-in page renders", async () => {
   const response = await expectOk("/sign-in")
   const html = await response.text()
-  // The auth experience renders its segmented form on first paint; both the
-  // wordmark and the primary CTA must be present.
-  for (const marker of ["Traketo", "Sign in", "Get started"]) {
+  for (const marker of ["Traketo", "Your day, made doable.", "Continue"]) {
     if (!html.includes(marker)) {
       throw new Error(`sign-in page is missing "${marker}"`)
     }

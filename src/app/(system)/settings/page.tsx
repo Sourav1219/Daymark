@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import "@/app/styles/notifications.css"
 import Link from "next/link"
-import { BellRing, Download, FileText, ShieldCheck } from "lucide-react"
+import { BellRing, Download, FileText, Globe, ShieldCheck } from "lucide-react"
 
 import { PageHeading } from "@/components/system/page-heading"
 import {
@@ -12,30 +12,34 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { requireWorkspaceAccess } from "@/features/authentication/server/authorization"
+import { QuestPagination } from "@/features/quests/components/quest-pagination"
+import { parseQuestPage } from "@/features/quests/domain/types"
 import { getQuestList } from "@/features/quests/queries/quest-query-service"
 import { emailDeliveryEnabled } from "@/features/reminders/delivery/resend-reminder-provider"
 import { ReminderManager } from "@/features/reminders/components/reminder-manager"
 import { ReminderInboxPanel } from "@/features/reminders/components/notification-menu"
-import { PushNotificationControl } from "@/features/reminders/components/push-notification-control"
+import { TimezoneLink } from "./timezone-link"
 import {
   getReminderInbox,
   getReminderList,
 } from "@/features/reminders/queries/reminder-query-service"
 import { getUserSettings } from "@/features/reminders/queries/user-settings-query-service"
-import { PwaInstallCard } from "@/features/offline/components/pwa-install-card"
 import { OfflineStorageControl } from "@/features/offline/components/offline-storage-control"
 import { CookieSettingsButton } from "@/features/privacy/ui/cookie-consent-provider"
-import { readServerEnv } from "@/lib/env/server"
 
 export const metadata: Metadata = { title: "Settings" }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reminderPage?: string | string[] }>
+}) {
+  const page = parseQuestPage((await searchParams).reminderPage)
   const access = await requireWorkspaceAccess()
-  const env = readServerEnv()
   const now = new Date()
   const [settings, reminders, quests, reminderInbox] = await Promise.all([
     getUserSettings(access),
-    getReminderList(access),
+    getReminderList(access, undefined, page),
     getQuestList(access, "active"),
     getReminderInbox(access, { now }),
   ])
@@ -57,6 +61,24 @@ export default async function SettingsPage() {
           </p>
         </div>
         <div className="grid gap-5 xl:grid-cols-2">
+          <Card className="border-border-soft bg-card/75 shadow-panel xl:col-span-2">
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <Globe aria-hidden="true" className="size-5 text-system-blue" />
+                <div>
+                  <CardTitle>Date and time</CardTitle>
+                  <CardDescription>
+                    Your timezone decides when a day starts and ends for tasks,
+                    reminders and streaks.
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <TimezoneLink />
+            </CardContent>
+          </Card>
+
           <Card className="border-border-soft bg-card/75 shadow-panel xl:col-span-2">
             <CardHeader>
               <div className="flex items-center gap-3">
@@ -89,7 +111,7 @@ export default async function SettingsPage() {
                   className="size-5 text-mana-violet"
                 />
                 <div>
-                  <CardTitle>Task reminders</CardTitle>
+                  <CardTitle id="task-reminders">Task reminders</CardTitle>
                   <CardDescription>
                     Create, edit, or cancel one-shot delivery schedules.
                   </CardDescription>
@@ -98,25 +120,36 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-6">
-                <PushNotificationControl
-                  publicKey={env.VAPID_PUBLIC_KEY ?? null}
-                />
+                <Link
+                  className="font-bold text-system-blue"
+                  href="/profile/notifications"
+                >
+                  Browser notifications
+                </Link>
                 <ReminderManager
                   emailDeliveryEnabled={emailDeliveryEnabled()}
                   quests={quests.map(({ id, title }) => ({ id, title }))}
-                  reminders={reminders}
+                  reminders={reminders.slice(0, 100)}
                   timezone={settings.timezone}
+                />
+                <QuestPagination
+                  page={page}
+                  hasNextPage={reminders.length > 100}
+                  paramName="reminderPage"
                 />
               </div>
             </CardContent>
           </Card>
 
-          <Card className="border-border-soft bg-card/75 shadow-panel">
+          <Card
+            className="scroll-mt-6 border-border-soft bg-card/75 shadow-panel"
+            id="offline-access"
+          >
             <CardHeader>
               <div className="flex items-center gap-3">
                 <Download aria-hidden="true" className="size-5 text-warning" />
                 <div>
-                  <CardTitle>Install and offline access</CardTitle>
+                  <CardTitle>Offline access</CardTitle>
                   <CardDescription>
                     Keep recent tasks and queued changes available offline.
                   </CardDescription>
@@ -125,7 +158,6 @@ export default async function SettingsPage() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-4">
-                <PwaInstallCard />
                 <OfflineStorageControl />
               </div>
             </CardContent>
@@ -142,7 +174,7 @@ export default async function SettingsPage() {
                   <CardTitle>Privacy &amp; Data Centre</CardTitle>
                   <CardDescription>
                     Manage your data inventory, consent preferences, data
-                    archives, statutory rights requests, and digital nominees.
+                    archives, and statutory rights requests.
                   </CardDescription>
                 </div>
               </div>

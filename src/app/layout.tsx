@@ -1,3 +1,4 @@
+import { LogoutBoundary } from "@/features/offline/components/logout-boundary"
 import { SerwistProvider } from "@serwist/turbopack/react"
 import type { Metadata, Viewport } from "next"
 import { cookies, headers } from "next/headers"
@@ -7,6 +8,7 @@ import type { ReactNode } from "react"
 import "./globals.css"
 import { Baloo_2, Nunito } from "next/font/google"
 import { DevServiceWorkerCleanup } from "@/components/system/dev-service-worker-cleanup"
+import { LayoutInspectorGate } from "@/components/system/layout-inspector-gate"
 import { WebVitalsReporter } from "@/components/system/web-vitals-reporter"
 import {
   cookieConsentName,
@@ -45,14 +47,14 @@ export const metadata: Metadata = {
   description:
     "A calm, private space to turn your intentions into finished tasks.",
   formatDetection: { email: false, telephone: false },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  icons: { apple: "/icons/apple-touch-icon.png", icon: "/favicon.ico" },
   openGraph: {
     description:
       "A calm, private space to turn your intentions into finished tasks.",
     images: [
       {
         alt: "Traketo — a calm space to turn intentions into finished tasks",
-        height: 630,
+        height: 512,
         url: "/icons/traketo-icon-512.png",
         width: 512,
       },
@@ -109,12 +111,14 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           {process.env.NODE_ENV !== "production" ? (
             <DevServiceWorkerCleanup />
           ) : null}
+          {/* Press D in development to measure elements. */}
+          <LayoutInspectorGate />
           <SerwistProvider
             disable={process.env.NODE_ENV !== "production"}
             options={{ scope: "/", updateViaCache: "none" }}
             swUrl="/serwist/sw.js"
           >
-            {children}
+            <LogoutBoundary>{children}</LogoutBoundary>
           </SerwistProvider>
         </CookieConsentProvider>
       </body>

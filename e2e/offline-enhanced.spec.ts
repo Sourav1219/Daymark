@@ -37,13 +37,11 @@ test("queues encrypted offline edits and a dependent deletion", async ({
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
     page.getByRole("button", { name: "Enable encrypted offline data" }).click(),
   ])
-  await page.goto("/quests")
-  await expect(page).toHaveURL(/\/quests$/u)
+  await page.goto("/quests?view=all")
+  await expect(page).toHaveURL(/\/quests\?view=all$/u)
   await page.getByLabel("Offline data passcode").fill("offline-test-passcode")
   await page.getByRole("button", { name: "Unlock offline data" }).click()
   await expect(page.getByText("Offline data unlocked")).toBeVisible()
-  await page.getByRole("tab", { name: /Search/u }).click()
-  await page.getByRole("button", { name: "Arrange all tasks" }).click()
   const quest = page.getByRole("article", { name: "Offline draft" })
   await expect(quest).toBeVisible()
   await quest.getByText("Edit Task", { exact: true }).click()

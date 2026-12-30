@@ -91,9 +91,11 @@ export function normalizeRecurrenceRule(input: string): string {
     if (
       options.count !== null &&
       options.count !== undefined &&
-      options.count > 10_000
+      (options.count < 1 || options.count > 10_000)
     ) {
-      throw new RecurrenceRuleError("A recurrence COUNT cannot exceed 10,000.")
+      throw new RecurrenceRuleError(
+        "A recurrence COUNT must be between 1 and 10,000.",
+      )
     }
 
     return new RRule(options).toString()
@@ -109,6 +111,19 @@ export function calculateNextOccurrence(
   anchor: Date,
   after: Date = anchor,
 ): Date | null {
+  return (
+    calculateNextSeriesOccurrence(recurrenceRule, timezone, anchor, after)
+      ?.at ?? null
+  )
+}
+
+export function calculateNextSeriesOccurrence(
+  recurrenceRule: string,
+  timezone: string,
+  anchor: Date,
+  after: Date,
+  sequence = 0,
+): Readonly<{ at: Date; sequence: number }> | null {
   if (!isValidTimezone(timezone)) {
     throw new RecurrenceRuleError("Choose a valid IANA timezone.")
   }
@@ -117,23 +132,52 @@ export function calculateNextOccurrence(
   if (!normalized) return null
 
   const parsed = RRule.parseString(normalized.replace(/^RRULE:/u, ""))
+  const floatingAnchor = asZonedFloating(anchor, timezone)
+  const floatingAfter = asZonedFloating(after, timezone)
   const rule = new RRule({
     ...parsed,
-    dtstart: asZonedFloating(anchor, timezone),
+    count: null,
+    dtstart: floatingAnchor,
     tzid: null,
     until: parsed.until ? asZonedFloating(parsed.until, timezone) : null,
   })
-  let next = rule.after(asZonedFloating(after, timezone), false)
-  while (next) {
+
+  function occurrenceInstant(candidate: Date) {
     try {
-      return floatingToInstant(next, timezone)
+      return floatingToInstant(candidate, timezone)
     } catch (error) {
       if (!(error instanceof RecurrenceRuleError)) throw error
-      // A spring-forward gap has no corresponding instant. Consume only that
-      // occurrence and ask the floating rule for the next wall-clock value;
-      // this preserves the configured hour instead of shifting the series.
-      next = rule.after(next, false)
+      // Keep the requested wall-clock time after a spring-forward gap.
+      return null
     }
+  }
+
+  const count = parsed.count
+  if (count != null) {
+    if (sequence + 1 >= count) return null
+    let index = sequence
+    let result: { at: Date; sequence: number } | null = null
+    rule.all((candidate) => {
+      if (candidate <= floatingAnchor) return true
+      const at = occurrenceInstant(candidate)
+      if (!at) return true
+      index += 1
+      if (index >= count) return false
+      if (at <= after) return true
+      result = { at, sequence: index }
+      return false
+    })
+    return result
+  }
+
+  let next = rule.after(
+    floatingAfter > floatingAnchor ? floatingAfter : floatingAnchor,
+    false,
+  )
+  while (next) {
+    const at = occurrenceInstant(next)
+    if (at && at > after) return { at, sequence: sequence + 1 }
+    next = rule.after(next, false)
   }
 
   return null

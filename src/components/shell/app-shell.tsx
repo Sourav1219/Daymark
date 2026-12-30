@@ -1,3 +1,4 @@
+import { InstallProvider } from "@/features/offline/components/pwa-install-card"
 import type { ReactNode } from "react"
 
 import { AppFrame } from "@/components/shell/app-frame"
@@ -12,6 +13,7 @@ import { SessionWatcher } from "@/features/authentication/ui/session-watcher"
 type AutomaticSetupStatus = Readonly<{
   timezone: string
   timezoneConfirmed: boolean
+  timezoneManual?: boolean
   version: number
 }>
 
@@ -37,6 +39,7 @@ export function AppShell({
   return (
     <div className="app-stage">
       <OfflineProvider
+        key={offlineScopeKey(userId, workspaceId)}
         scope={{
           key: offlineScopeKey(userId, workspaceId),
           userId,
@@ -53,7 +56,9 @@ export function AppShell({
         }}
       >
         <TaskCompletionCelebrationProvider>
-          <AppFrame>{children}</AppFrame>
+          <AppFrame timezone={onboarding.timezone} userName={userName}>
+            <InstallProvider>{children}</InstallProvider>
+          </AppFrame>
         </TaskCompletionCelebrationProvider>
       </OfflineProvider>
 
@@ -61,6 +66,7 @@ export function AppShell({
 
       <AutomaticTimezone
         confirmed={onboarding.timezoneConfirmed}
+        manual={onboarding.timezoneManual ?? false}
         timezone={onboarding.timezone}
         version={onboarding.version}
       />

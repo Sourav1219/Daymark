@@ -1,7 +1,8 @@
 import type { OfflineMutation } from "./types"
-import type { QuestView } from "@/features/quests/domain/types"
+import { questPriorities, type QuestView } from "@/features/quests/domain/types"
 import {
   classificationAfterEdit,
+  taskTypes,
   resolveClassification,
 } from "@/features/quests/domain/classification"
 
@@ -9,31 +10,58 @@ export function applyOfflineClassifications(
   quests: readonly QuestView[],
   mutations: readonly OfflineMutation[],
 ): QuestView[] {
-  return quests.map((quest) => {
-    let classification = resolveClassification(quest)
-    for (const mutation of [...mutations].sort(
-      (a, b) =>
-        a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
-    )) {
-      if (mutation.type === "create" || mutation.payload.questId !== quest.id)
-        continue
-      if (mutation.type === "edit")
-        classification = classificationAfterEdit(
-          classification,
-          mutation.payload.title,
-          mutation.payload.description,
-        )
-      if (mutation.type === "classify")
-        classification = {
-          ...classification,
-          ...(mutation.payload.taskType !== undefined
-            ? { taskType: mutation.payload.taskType, typeManual: true }
-            : {}),
-          ...(mutation.payload.customType !== undefined
-            ? { customType: mutation.payload.customType, typeManual: true }
-            : {}),
-        }
+  const byId = new Map(quests.map((quest) => [quest.id, quest]))
+  for (const mutation of mutations) {
+    if (mutation.type === "create") {
+      byId.set(mutation.optimisticQuest.id, mutation.optimisticQuest)
+      continue
     }
-    return { ...quest, ...classification }
-  })
+    const id = mutation.payload.questId
+    const task = byId.get(id)
+    if (!task) continue
+    if (mutation.type === "delete") {
+      byId.delete(id)
+    } else if (mutation.type === "complete" || mutation.type === "reopen") {
+      byId.set(id, {
+        ...task,
+        status: mutation.type === "complete" ? "completed" : "open",
+        completedAt: mutation.type === "complete" ? mutation.createdAt : null,
+      })
+    } else if (mutation.type === "edit" || mutation.type === "classify") {
+      const payload = mutation.payload
+      const taskType = taskTypes.find((value) => value === payload.taskType)
+      const priority =
+        questPriorities.find((value) => value === payload.priority) ??
+        task.priority
+      const classification =
+        mutation.type === "edit"
+          ? classificationAfterEdit(
+              task,
+              payload.title,
+              mutation.payload.description,
+            )
+          : resolveClassification(task)
+      byId.set(id, {
+        ...task,
+        ...classification,
+        priority,
+        ...(mutation.type === "edit"
+          ? {
+              title: payload.title,
+              description: mutation.payload.description,
+              projectId: mutation.payload.projectId || null,
+              gateName:
+                mutation.payload.projectId === task.projectId
+                  ? task.gateName
+                  : null,
+            }
+          : {}),
+        ...(taskType !== undefined ? { taskType, typeManual: true } : {}),
+        ...(payload.customType !== undefined
+          ? { customType: payload.customType, typeManual: true }
+          : {}),
+      })
+    }
+  }
+  return [...byId.values()]
 }

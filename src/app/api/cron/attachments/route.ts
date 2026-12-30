@@ -1,5 +1,6 @@
 import { authorizeCronRequest } from "@/app/api/cron/cron-auth"
 import { getDatabase } from "@/db/client"
+import { processAttachmentErasures } from "@/features/attachments/mutations/attachment-erasure-service"
 import { cleanupAbandonedAttachments } from "@/features/attachments/mutations/attachment-mutation-service"
 import { sumRetainedAttachmentBytes } from "@/features/attachments/repositories/attachment-repository"
 import { createR2AttachmentStorage } from "@/features/attachments/storage/r2-attachment-storage"
@@ -36,19 +37,33 @@ async function handleAttachmentCleanup(request: Request) {
   }
 
   try {
-    const summary = await cleanupAbandonedAttachments(
-      getDatabase(),
-      createR2AttachmentStorage(r2),
-    )
-    observeCronOutcome("attachments", "success")
+    const database = getDatabase()
+    const storage = createR2AttachmentStorage(r2)
+    // Leave time for abandoned uploads and usage monitoring.
+    const deadline = Date.now() + 20_000
+    const erasure = { failed: 0, processed: 0, removed: 0 }
+    for (let batch = 0; batch < 64 && Date.now() < deadline; batch++) {
+      const result = await processAttachmentErasures(database, storage)
+      erasure.failed += result.failed
+      erasure.processed += result.processed
+      erasure.removed += result.removed
+      if (result.processed < 16) break
+    }
+    const abandoned = await cleanupAbandonedAttachments(database, storage)
+    const summary = {
+      failed: erasure.failed + abandoned.failed,
+      processed: erasure.processed + abandoned.processed,
+      removed: erasure.removed + abandoned.removed,
+    }
+    observeCronOutcome("attachments", summary.failed ? "partial" : "success")
 
     try {
-      const totalBytes = await sumRetainedAttachmentBytes(getDatabase())
+      const totalBytes = await sumRetainedAttachmentBytes(database)
       observeStorageUsage(totalBytes, storageAlertThresholdBytes)
     } catch (usageError) {
       logger.warn("Attachment storage usage observation failed", {
         error:
-          usageError instanceof Error ? usageError.message : String(usageError),
+          usageError instanceof Error ? usageError.name : typeof usageError,
       })
     }
 

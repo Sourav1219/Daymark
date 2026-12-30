@@ -6,6 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Check, RotateCcw, Sparkles } from "lucide-react"
 
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
 import { softDeleteQuestAction } from "@/features/quests/application/actions"
 import { questHomeHref } from "@/features/quests/domain/quest-links"
 
@@ -102,10 +103,16 @@ export function TaskCreatedPopup({
         <div aria-hidden="true" className="task-created-popup__visual">
           <span className="task-created-popup__ring task-created-popup__ring--outer" />
           <span className="task-created-popup__ring task-created-popup__ring--inner" />
-          <span className="task-created-popup__icon">
-            {phase === "undone" ? <RotateCcw /> : <Check />}
-            <Sparkles className="task-created-popup__sparkle" />
-          </span>
+          {!isUpdated && phase === "created" ? (
+            <span className="task-created-popup__fox" data-task-fox="">
+              <CompanionFigure reacting waving />
+            </span>
+          ) : (
+            <span className="task-created-popup__icon">
+              {phase === "undone" ? <RotateCcw /> : <Check />}
+              <Sparkles className="task-created-popup__sparkle" />
+            </span>
+          )}
         </div>
 
         <div className="task-created-popup__copy">

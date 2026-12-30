@@ -6,6 +6,7 @@ import { ReminderServiceError } from "@/features/reminders/domain/errors"
 import {
   cancelReminderRecord,
   createReminderRecord,
+  findActiveReminderTask,
   findReminderRecord,
   markNotificationReadRecord,
   updateReminderRecord,
@@ -44,6 +45,26 @@ function validateFuture(remindAt: Date, now: Date) {
     throw new ReminderServiceError(
       "VALIDATION_ERROR",
       "Reminders can be scheduled up to five years ahead.",
+    )
+  }
+}
+
+// Both task edits and reminder writes hold the same workspace lock.
+async function validateReminderTask(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  command: CreateReminderCommand,
+) {
+  const task = await findActiveReminderTask(database, access, command.questId)
+  if (!task)
+    throw new ReminderServiceError(
+      "NOT_FOUND",
+      "Choose an active task from this workspace.",
+    )
+  if (task.dueAt && command.remindAt > task.dueAt) {
+    throw new ReminderServiceError(
+      "VALIDATION_ERROR",
+      "Choose a reminder time at or before the task deadline.",
     )
   }
 }
@@ -97,6 +118,7 @@ export function createReminder(
       )
     }
     await validateChannel(transaction, access, command.channel)
+    await validateReminderTask(transaction, access, command)
     const created = await createReminderRecord(transaction, access, command)
 
     if (!created) {
@@ -120,14 +142,24 @@ export function updateReminder(
 
   return workspaceMutation(database, access, async (transaction) => {
     await validateChannel(transaction, access, command.channel)
-    const updated = await updateReminderRecord(transaction, access, command)
-    if (updated) return summary(updated)
-
+    await validateReminderTask(transaction, access, command)
     const current = await findReminderRecord(
       transaction,
       access,
       command.reminderId,
     )
+    if (
+      current?.heldAt &&
+      !(await reminderQuotaAvailable(transaction, access.workspaceId))
+    ) {
+      throw new ReminderServiceError(
+        "VALIDATION_ERROR",
+        "This workspace has reached its active reminder quota.",
+      )
+    }
+    const updated = await updateReminderRecord(transaction, access, command)
+    if (updated) return summary(updated)
+
     if (!current) {
       throw new ReminderServiceError("NOT_FOUND", "Reminder not found.")
     }
@@ -174,7 +206,7 @@ export function cancelReminder(
 export async function markNotificationRead(
   database: Database,
   access: AccessContext,
-  notificationId: string,
+  notificationId: string | readonly string[],
 ): Promise<{ id: string }> {
   const updated = await markNotificationReadRecord(
     database,
@@ -189,5 +221,8 @@ export async function markNotificationRead(
     )
   }
 
-  return { id: notificationId }
+  return {
+    id:
+      typeof notificationId === "string" ? notificationId : notificationId[0]!,
+  }
 }

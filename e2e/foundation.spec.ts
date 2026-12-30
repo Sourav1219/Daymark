@@ -8,10 +8,13 @@ test("redirects the root to sign-in and exposes the health endpoint", async ({
     if (message.type() === "error") consoleErrors.push(message.text())
   })
 
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
 
   await expect(page).toHaveURL(/\/sign-in$/)
-  await expect(page.getByText("Turn plans into progress.")).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Your day, made doable." }),
+  ).toBeVisible()
   await expect(page.locator("[data-nextjs-dialog]")).toHaveCount(0)
 
   const response = await page.request.get("/api/health")
@@ -37,7 +40,9 @@ test("redirects the root to sign-in and exposes the health endpoint", async ({
   })
   await expect(terms).toBeVisible()
   await expect(privacy).toBeVisible()
-  await expect(page.getByRole("button", { name: "Create" })).toBeDisabled()
+  await expect(
+    page.getByRole("button", { name: "Create account", exact: true }),
+  ).toBeDisabled()
 
   await terms.check()
   await privacy.check()

@@ -204,6 +204,7 @@ describe("editQuestSchedule", () => {
         recurrenceRule: recurring.recurrenceRule,
         recurrenceSeriesId: recurring.recurrenceSeriesId,
         recurrenceSequence: recurring.recurrenceSequence,
+        scheduleTimezone: "America/New_York",
         recurrenceTimezone: "America/New_York",
       },
       "active",

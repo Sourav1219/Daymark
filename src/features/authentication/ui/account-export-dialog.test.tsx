@@ -18,7 +18,7 @@ vi.mock(
 const successfulExport = {
   data: {
     json: {
-      base64: btoa('{"account":{"name":"Ada"}}'),
+      scope: "session-marker",
       filename: "traketo-export-2026-09-10.json",
       mimeType: "application/json" as const,
     },
@@ -28,6 +28,7 @@ const successfulExport = {
       mimeType: "application/pdf" as const,
     },
     summary: {
+      partial: false,
       consentRecords: 4,
       sessions: 2,
       sharedGroups: 1,

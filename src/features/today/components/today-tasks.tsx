@@ -2,16 +2,19 @@
 
 import {
   createContext,
+  type ReactNode,
+  use,
   useContext,
   Fragment,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
 } from "react"
+import { DeliveryContext } from "@/components/shell/new-task-provider"
 import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -22,7 +25,6 @@ import {
   Check,
   ChevronDown,
   Circle,
-  CircleCheckBig,
   CircleX,
   Clock3,
   Flame,
@@ -43,10 +45,6 @@ import {
   softDeleteQuestAction,
 } from "@/features/quests/application/actions"
 import {
-  TaskDeletedPopup,
-  type DeletedTaskNotice,
-} from "@/features/quests/components/task-deleted-popup"
-import {
   TaskRescheduledPopup,
   type RestoredTaskNotice,
 } from "@/features/quests/components/task-restored-popup"
@@ -59,15 +57,12 @@ import {
   type TaskCompletionUndoEventDetail,
   todayTaskElementId,
 } from "@/features/quests/domain/quest-links"
-import type { TodayCard, TodaySection } from "@/features/today/types"
+import type {
+  HomeBucket,
+  TodayCard,
+  TodaySection,
+} from "@/features/today/types"
 import { triggerHaptic } from "@/lib/platform/platform-bridge"
-
-import {
-  captureFold,
-  TaskTrashNotice,
-  unfoldRestoredTask,
-  type TodayDeletion,
-} from "./task-trash-notice"
 
 const priorityIcon: Record<QuestPriority, LucideIcon> = {
   critical: Flame,
@@ -76,9 +71,47 @@ const priorityIcon: Record<QuestPriority, LucideIcon> = {
   medium: Star,
 }
 import { TaskClassificationControl } from "./task-classification-control"
+import {
+  finishCompletionMotion,
+  returnCompletedTask,
+} from "./completion-motion"
+import {
+  captureFold,
+  TaskTrashNotice,
+  unfoldRestoredTask,
+  type TodayDeletion,
+} from "./task-trash-notice"
 import { HomeDeletedRows } from "./home-deleted-rows"
 import { RestoreQuestScheduleDialog } from "@/features/quests/components/restore-quest-schedule-dialog"
-import type { TaskClassification } from "@/features/quests/domain/classification"
+import {
+  formatTaskTypeLabel,
+  type TaskClassification,
+} from "@/features/quests/domain/classification"
+
+/**
+ * The start of a task's slot for the timeline's time column, split so it
+ * fits a narrow column: "6:30 PM – 8:30 PM" → "6:30" / "PM".
+ */
+export function timelineTime(label: string): {
+  end?: string
+  main: string
+  sub?: string
+} {
+  if (label === "Anytime") return { main: "Any", sub: "time" }
+  const [rawStart, rawEnd] = label
+    .replace(/^(Due|Starts)\s+/u, "")
+    .split("–")
+    .map((part) => part.trim())
+  if (!rawStart) return { main: label }
+  const match = rawStart.match(/^(\d{1,2}:\d{2})\s*([AaPp][Mm])?$/u)
+  const end = rawEnd ? rawEnd.replace(/\s*([AaPp][Mm])$/u, "") : undefined
+  if (!match?.[1]) return { main: rawStart, ...(end ? { end } : {}) }
+  return {
+    main: match[1],
+    ...(match[2] ? { sub: match[2].toUpperCase() } : {}),
+    ...(end ? { end } : {}),
+  }
+}
 
 type ClassificationHandler = (
   id: string,
@@ -94,8 +127,11 @@ const TodayTaskContext = createContext<{
 }>({ timezone: "UTC" })
 
 type TodayTasksProps = Readonly<{
+  bucket?: HomeBucket
   timezone?: string
   onClassified?: ClassificationHandler | undefined
+  /** Opens task creation in place; without it the empty state links to Tasks. */
+  onCreateTask?: (() => void) | undefined
   empty: boolean
   focusedQuestId?: string | undefined
   historical?: boolean
@@ -105,8 +141,10 @@ type TodayTasksProps = Readonly<{
 }>
 
 export function TodayTasks({
+  bucket,
   timezone = "UTC",
   onClassified,
+  onCreateTask,
   empty,
   focusedQuestId,
   historical = false,
@@ -115,6 +153,13 @@ export function TodayTasks({
   sections,
 }: TodayTasksProps) {
   const showCompletion = useTaskCompletionCelebration()
+  // Only a collapsed Missed section needs delivery state for its layout.
+  const addedId = sections.some(
+    (section) =>
+      section.title === "Missed" && section.cards.length > missedPreviewCount,
+  )
+    ? use(DeliveryContext)?.id
+    : undefined
   const router = useRouter()
   const lastFocusedQuestId = useRef<string | null>(null)
   const glowTimer = useRef<number | null>(null)
@@ -123,6 +168,10 @@ export function TodayTasks({
     setDeletedTask((current) => (current === task ? null : current))
   }, [])
   const restoreId = useRef<string | null>(null)
+  const pendingReturn = useRef<{
+    detail: TaskCompletionUndoEventDetail
+    confirmedAt: number
+  } | null>(null)
   const [rescheduledTask, setRescheduledTask] =
     useState<RestoredTaskNotice | null>(null)
   const [optimisticallyDeletedIds, setOptimisticallyDeletedIds] = useState<
@@ -132,22 +181,36 @@ export function TodayTasks({
     ReadonlyMap<string, number | null>
   >(() => new Map())
   const [glowingQuestId, setGlowingQuestId] = useState<string | null>(null)
+  const [missedExpanded, setMissedExpanded] = useState(false)
   const [now, setNow] = useState(() =>
     referenceNow ? new Date(referenceNow).getTime() : Date.now(),
   )
   const visibleSections = useMemo(() => {
+    // An Undo only overrides snapshots older than the reopen mutation.
+    // A later completion of the same task must stay in Done.
+    function needsReopen(card: TodayCard) {
+      const version = optimisticallyReopened.get(card.id)
+      return (
+        version === null || (version !== undefined && version > card.version)
+      )
+    }
+    function reopen(card: TodayCard): TodayCard {
+      return {
+        ...card,
+        completedAt: null,
+        status: "open",
+        version: optimisticallyReopened.get(card.id) ?? card.version + 1,
+      }
+    }
     const reopenedCards = sections.flatMap((section) =>
       section.cards
         .filter(
           (card) =>
-            card.status === "completed" && optimisticallyReopened.has(card.id),
+            card.status === "completed" &&
+            needsReopen(card) &&
+            !optimisticallyDeletedIds.has(card.id),
         )
-        .map((card) => ({
-          ...card,
-          completedAt: null,
-          status: "open" as const,
-          version: optimisticallyReopened.get(card.id) ?? card.version + 1,
-        })),
+        .map(reopen),
     )
     const hasActiveSection = sections.some(
       (section) => section.title === "My tasks",
@@ -159,19 +222,9 @@ export function TodayTasks({
         .filter(
           (card) =>
             !optimisticallyDeletedIds.has(card.id) &&
-            !(completedSection && optimisticallyReopened.has(card.id)),
+            !(completedSection && needsReopen(card)),
         )
-        .map((card) =>
-          optimisticallyReopened.has(card.id)
-            ? {
-                ...card,
-                completedAt: null,
-                status: "open" as const,
-                version:
-                  optimisticallyReopened.get(card.id) ?? card.version + 1,
-              }
-            : card,
-        )
+        .map((card) => (needsReopen(card) ? reopen(card) : card))
 
       return {
         ...section,
@@ -182,12 +235,14 @@ export function TodayTasks({
       }
     })
 
-    if (!hasActiveSection && reopenedCards.length > 0) {
+    // Home renders separate lists. Never mount a second Upcoming list
+    // under Done while waiting for the restored task's actual position.
+    if (!bucket && !hasActiveSection && reopenedCards.length > 0) {
       preparedSections.unshift({ cards: reopenedCards, title: "My tasks" })
     }
 
     return preparedSections.filter((section) => section.cards.length > 0)
-  }, [optimisticallyDeletedIds, optimisticallyReopened, sections])
+  }, [bucket, optimisticallyDeletedIds, optimisticallyReopened, sections])
 
   const isEffectivelyEmpty = useMemo(() => {
     if (empty) return true
@@ -239,13 +294,41 @@ export function TodayTasks({
         return next
       })
 
-      if (detail.phase === "started") beginTaskGlow(detail.questId)
+      if (bucket === "active" || bucket === "missed") {
+        pendingReturn.current =
+          detail.phase === "confirmed"
+            ? { detail, confirmedAt: performance.now() }
+            : null
+      } else if (!bucket && detail.phase === "started") {
+        beginTaskGlow(detail.questId)
+      }
     }
 
     window.addEventListener(taskCompletionUndoEvent, handleCompletionUndo)
-    return () =>
+    return () => {
+      pendingReturn.current = null
       window.removeEventListener(taskCompletionUndoEvent, handleCompletionUndo)
-  }, [beginTaskGlow])
+    }
+  }, [beginTaskGlow, bucket, selectedDate])
+
+  useLayoutEffect(() => {
+    if (!pendingReturn.current) return
+    const { detail: undo, confirmedAt } = pendingReturn.current
+    // Don't replay the return when filters change or the task becomes missed later.
+    if (performance.now() - confirmedAt > 2300) {
+      pendingReturn.current = null
+      return
+    }
+    const restored = sections.some((section) =>
+      section.cards.some(
+        (card) => card.id === undo.questId && card.version === undo.version,
+      ),
+    )
+    if (!restored) return
+    pendingReturn.current = null
+    const card = document.getElementById(todayTaskElementId(undo.questId))
+    if (card) returnCompletedTask(card)
+  }, [sections, optimisticallyReopened])
 
   useEffect(() => {
     function handleFocusRequest(event: Event) {
@@ -283,6 +366,12 @@ export function TodayTasks({
     }
     const task = document.getElementById(todayTaskElementId(focusedQuestId))
     if (!task) return
+    // The delivery already positions the new task. Don't also scroll to
+    // it as a deep link, even once the delivery animation ends.
+    if (task.closest("[data-delivering], [data-created]")) {
+      lastFocusedQuestId.current = focusedQuestId
+      return
+    }
 
     const frame = window.requestAnimationFrame(() => {
       const activeElement = document.activeElement
@@ -338,6 +427,28 @@ export function TodayTasks({
       setDeletedTask((current) => (current?.id === questId ? null : current))
   }, [])
 
+  /** A long Missed list shows its most recent few first. A task someone
+   * was sent to (by link or focus) always shows, so the list opens up. */
+  function showAllMissed(section: TodaySection) {
+    return (
+      missedExpanded ||
+      section.cards
+        .slice(missedPreviewCount)
+        .some(
+          (card) =>
+            card.id === focusedQuestId ||
+            card.id === glowingQuestId ||
+            card.id === addedId,
+        )
+    )
+  }
+
+  function visibleCards(section: TodaySection) {
+    return section.title === "Missed" && !showAllMissed(section)
+      ? section.cards.slice(0, missedPreviewCount)
+      : section.cards
+  }
+
   return (
     <TodayTaskContext.Provider
       value={{
@@ -353,16 +464,11 @@ export function TodayTasks({
           task={rescheduledTask}
         />
       ) : null}
-      {deletedTask?.kind === "cancelled" ? (
+      {deletedTask ? (
         <TaskTrashNotice
           key={deletedTask.id}
           task={deletedTask}
           onDismiss={dismissDeletion}
-        />
-      ) : deletedTask ? (
-        <TaskDeletedPopup
-          onDismiss={() => dismissDeletion(deletedTask)}
-          task={deletedTask}
         />
       ) : null}
       {isEffectivelyEmpty ? (
@@ -389,10 +495,21 @@ export function TodayTasks({
             </p>
           </div>
           {!historical ? (
-            <Link className="today-empty__create" href="/quests">
-              <Plus aria-hidden="true" />
-              Create task
-            </Link>
+            onCreateTask ? (
+              <button
+                className="today-empty__create"
+                onClick={onCreateTask}
+                type="button"
+              >
+                <Plus aria-hidden="true" />
+                Create task
+              </button>
+            ) : (
+              <Link className="today-empty__create" href="/quests">
+                <Plus aria-hidden="true" />
+                Create task
+              </Link>
+            )
           ) : null}
           {!historical ? (
             <div className="today-empty__history">
@@ -461,30 +578,88 @@ export function TodayTasks({
                   {section.cards.length === 1 ? "task" : "tasks"}
                 </span>
               </div>
-              <div className="today-section__cards">
-                {section.cards.map((card) => (
-                  <TodayTaskCard
-                    card={card}
-                    focused={card.id === focusedQuestId}
-                    glowing={card.id === glowingQuestId}
-                    historical={historical}
-                    key={`${card.id}:${card.status}:${
-                      optimisticallyReopened.get(card.id) === null
-                        ? "reopening"
-                        : "ready"
-                    }`}
-                    now={now}
-                    onCompleted={showCompletion}
-                    onDeleteRollback={rollbackDelete}
-                    onDeleteStarted={deleteStarted}
-                    reopening={optimisticallyReopened.get(card.id) === null}
-                  />
-                ))}
+              <div className="today-section__cards today-timeline">
+                {visibleCards(section).map((card, index) => {
+                  const time = timelineTime(card.timeLabel)
+                  const isNext =
+                    section.title === "My tasks" && index === 0 && !historical
+                  return (
+                    <TimelineRow
+                      id={card.id}
+                      isNext={isNext}
+                      key={`${card.id}:${card.status}:${
+                        optimisticallyReopened.get(card.id) === null
+                          ? "reopening"
+                          : "ready"
+                      }`}
+                    >
+                      <span aria-hidden="true" className="today-timeline__time">
+                        <strong>{time.main}</strong>
+                        {time.sub ? <small>{time.sub}</small> : null}
+                        {time.end ? (
+                          <small className="today-timeline__end">
+                            to {time.end}
+                          </small>
+                        ) : null}
+                        {isNext ? (
+                          <span className="today-timeline__next">Next</span>
+                        ) : null}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="today-timeline__node"
+                      />
+                      <TodayTaskCard
+                        card={card}
+                        focused={card.id === focusedQuestId}
+                        glowing={card.id === glowingQuestId}
+                        historical={historical}
+                        now={now}
+                        onCompleted={showCompletion}
+                        onDeleteRollback={rollbackDelete}
+                        onDeleteStarted={deleteStarted}
+                        reopening={optimisticallyReopened.get(card.id) === null}
+                      />
+                    </TimelineRow>
+                  )
+                })}
               </div>
+              {section.title === "Missed" &&
+              section.cards.length > missedPreviewCount ? (
+                <button
+                  aria-expanded={showAllMissed(section)}
+                  className="today-section__more"
+                  onClick={() => setMissedExpanded((open) => !open)}
+                  type="button"
+                >
+                  {showAllMissed(section)
+                    ? "Show fewer"
+                    : `Show ${section.cards.length - missedPreviewCount} more`}
+                </button>
+              ) : null}
             </section>
           )
         })}
     </TodayTaskContext.Provider>
+  )
+}
+
+function TimelineRow({
+  children,
+  id,
+  isNext,
+}: Readonly<{ children: ReactNode; id: string; isNext: boolean }>) {
+  const delivery = use(DeliveryContext)
+  const phase = delivery?.id === id ? delivery.phase : undefined
+  return (
+    <div
+      className="today-timeline__row"
+      data-delivering={phase === "waiting" || undefined}
+      data-created={phase === "landed" || undefined}
+      data-next={isNext || undefined}
+    >
+      {children}
+    </div>
   )
 }
 
@@ -508,7 +683,7 @@ function TodayCompletedSection({
   section: TodaySection
 }>) {
   const [collapsed, setCollapsed] = useState(false)
-  const { timezone } = useContext(TodayTaskContext)
+  const { selectedDate, timezone } = useContext(TodayTaskContext)
   const completionDate = (card: TodayCard) =>
     card.completedAt
       ? new Intl.DateTimeFormat("en-GB", {
@@ -518,6 +693,20 @@ function TodayCompletedSection({
           timeZone: timezone,
         }).format(new Date(card.completedAt))
       : null
+  const completionDay = (card: TodayCard) =>
+    card.completedAt
+      ? new Intl.DateTimeFormat("en-CA", {
+          day: "2-digit",
+          month: "2-digit",
+          timeZone: timezone,
+          year: "numeric",
+        }).format(new Date(card.completedAt))
+      : null
+  // Dates only help when some tasks were finished on another day.
+  const showDates = section.cards.some((card) => {
+    const day = completionDay(card)
+    return Boolean(day && selectedDate && day !== selectedDate)
+  })
 
   return (
     <section
@@ -526,21 +715,16 @@ function TodayCompletedSection({
     >
       <div className="today-section__heading">
         <div className="today-section__heading-title-group">
-          <h2 className="today-section__title">{section.title}</h2>
+          <h2 className="today-section__title">Done</h2>
         </div>
         <button
           aria-expanded={!collapsed}
-          aria-label={`${section.title}, ${section.cards.length} ${
-            section.cards.length === 1 ? "task" : "tasks"
-          }`}
-          className="today-section__count-badge today-section__count-badge--toggle"
+          aria-label={`${collapsed ? "Show" : "Hide"} done tasks`}
+          className="today-section__collapse"
           onClick={() => setCollapsed((prev) => !prev)}
           type="button"
         >
-          <span>
-            {section.cards.length}{" "}
-            {section.cards.length === 1 ? "task" : "tasks"}
-          </span>
+          {collapsed ? "Show" : "Hide"}
           <ChevronDown
             aria-hidden="true"
             className={`today-section__chevron ${
@@ -550,50 +734,54 @@ function TodayCompletedSection({
         </button>
       </div>
       {!collapsed ? (
-        <div className="today-section__cards">
-          {section.cards.map((card, index) => (
-            <Fragment key={card.id}>
-              {completionDate(card) &&
-              (index === 0 ||
-                completionDate(section.cards[index - 1]!) !==
-                  completionDate(card)) ? (
-                <h3 className="home-history-date">{completionDate(card)}</h3>
-              ) : null}
-              <TodayTaskCard
-                card={card}
-                focused={card.id === focusedQuestId}
-                glowing={card.id === glowingQuestId}
-                historical={historical}
-                key={`${card.id}:${card.status}`}
-                now={now}
-                onCompleted={onCompleted}
-                onDeleteRollback={onDeleteRollback}
-                onDeleteStarted={onDeleteStarted}
-              />
-            </Fragment>
-          ))}
+        <div className="today-section__cards today-timeline">
+          {section.cards.map((card, index) => {
+            const time = timelineTime(card.timeLabel)
+            return (
+              <Fragment key={card.id}>
+                {showDates &&
+                completionDate(card) &&
+                (index === 0 ||
+                  completionDate(section.cards[index - 1]!) !==
+                    completionDate(card)) ? (
+                  <h3 className="home-history-date">{completionDate(card)}</h3>
+                ) : null}
+                <div className="today-timeline__row" data-done="true">
+                  <span aria-hidden="true" className="today-timeline__time">
+                    <strong>{time.main}</strong>
+                    {time.sub ? <small>{time.sub}</small> : null}
+                    {time.end ? (
+                      <small className="today-timeline__end">
+                        to {time.end}
+                      </small>
+                    ) : null}
+                  </span>
+                  <span aria-hidden="true" className="today-timeline__node" />
+                  <TodayTaskCard
+                    card={card}
+                    focused={card.id === focusedQuestId}
+                    glowing={card.id === glowingQuestId}
+                    historical={historical}
+                    key={`${card.id}:${card.status}`}
+                    now={now}
+                    onCompleted={onCompleted}
+                    onDeleteRollback={onDeleteRollback}
+                    onDeleteStarted={onDeleteStarted}
+                  />
+                </div>
+              </Fragment>
+            )
+          })}
         </div>
       ) : null}
     </section>
   )
 }
 
-const SWIPE_REVEAL_WIDTH = 60
+const SWIPE_REVEAL_WIDTH = 60 // 48px circle, 8px gap and 4px outer inset
 
-function applyCardDragTransform(
-  element: HTMLElement | null,
-  translateX: number,
-  isStarting = false,
-) {
-  if (!element) return
-  if (isStarting) {
-    element.setAttribute("data-dragging", "true")
-    element.style.transition = "none"
-  }
-  const reveal = Math.max(0, Math.min(1, -translateX / SWIPE_REVEAL_WIDTH))
-  element.parentElement?.style.setProperty("--reveal", String(reveal))
-  element.style.transform = `translate3d(${translateX}px, 0, 0)`
-}
+/** Missed tasks shown before "Show N more". */
+const missedPreviewCount = 3
 
 function applyCardSnapTransform(
   element: HTMLElement | null,
@@ -601,7 +789,6 @@ function applyCardSnapTransform(
 ) {
   if (!element) return
   element.removeAttribute("data-dragging")
-  element.style.transition = "transform var(--swipe-settle)"
   element.style.transform =
     translateX === 0
       ? "translate3d(0, 0, 0)"
@@ -611,7 +798,6 @@ function applyCardSnapTransform(
 function clearCardTransform(element: HTMLElement | null) {
   if (!element) return
   element.removeAttribute("data-dragging")
-  element.style.transition = ""
   element.style.transform = ""
 }
 
@@ -683,18 +869,31 @@ function TodayTaskCard({
     }
 
     triggerHaptic("success")
+    const tappedAt = performance.now()
     setDone(true)
     startTransition(async () => {
-      const result = await completeQuestAction({
-        expectedVersion: card.version,
-        questId: card.id,
-      })
+      let result
+      try {
+        result = await completeQuestAction({
+          expectedVersion: card.version,
+          questId: card.id,
+        })
+      } catch {
+        setDone(false)
+        toast.error("Could not confirm completion. Refresh and try again.")
+        return
+      }
 
       if (result.ok) {
+        // Keep the action's revalidated Today view in this transition until
+        // the spark lands. A second refresh would delay the progress count.
+        await finishCompletionMotion(cardElementRef.current, tappedAt)
         const progression = result.data.progression
         onCompleted({
+          caughtUpCount: progression?.caughtUpCount,
           currentStreak: progression?.currentStreak,
           id: result.data.id,
+          personalBest: progression?.personalBest,
           streakIncreased: progression?.streakIncreased,
           title: card.title,
           timezone: progression?.timezone,
@@ -709,8 +908,6 @@ function TodayTaskCard({
             `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}` as Route,
             { scroll: false },
           )
-        } else {
-          router.refresh()
         }
       } else {
         setDone(false)
@@ -719,14 +916,11 @@ function TodayTaskCard({
     })
   }
 
-  function moveTaskToTrash(kind: DeletedTaskNotice["kind"]) {
+  function moveTaskToTrash(target: HTMLElement | null) {
     if (isDiscarding) return
     triggerHaptic("heavy")
 
-    const fold =
-      kind === "cancelled"
-        ? captureFold(cardElementRef.current, actionRef.current)
-        : undefined
+    const fold = captureFold(cardElementRef.current, target)
     clearCardTransform(cardElementRef.current)
 
     // Undo needs the version returned by this exact delete, even on a fast tap.
@@ -762,9 +956,10 @@ function TodayTaskCard({
       setIsDiscarding(true)
       onDeleteStarted({
         id: card.id,
-        kind,
+        kind: missed ? "missed" : "cancelled",
         title: card.title,
-        ...(kind === "cancelled" ? { restore: undo, fold } : {}),
+        restore: undo,
+        fold,
       })
     })
 
@@ -798,204 +993,115 @@ function TodayTaskCard({
 
   const canSwipeToDelete =
     !completed &&
+    !done &&
     !missed &&
     !historical &&
     !reopening &&
     !isDiscarding &&
     !detailsOpen
 
-  const actionRef = useRef<HTMLDivElement | null>(null)
   const shellElementRef = useRef<HTMLDivElement | null>(null)
   const cardElementRef = useRef<HTMLElement | null>(null)
   const [isSwipedOpen, setIsSwipedOpen] = useState(false)
 
-  const dragStartX = useRef(0)
-  const dragStartY = useRef(0)
-  const currentTranslateX = useRef(0)
-  const isDraggingRef = useRef(false)
-  const hasLockedDirection = useRef(false)
-  const isHorizontalSwipe = useRef(false)
+  const drag = useRef<{
+    id: number
+    x: number
+    y: number
+    origin: number
+    offset: number
+    horizontal: boolean
+  } | null>(null)
+  const actionRef = useRef<HTMLDivElement>(null)
   const wasDragged = useRef(false)
-  const activePointerId = useRef<number | null>(null)
 
-  const startDrag = useCallback(
-    (clientX: number, clientY: number, target: EventTarget | null) => {
-      if (!canSwipeToDelete) return false
-      const el = target as HTMLElement | null
-      if (
-        el?.closest(
-          "button, a, input, select, textarea, [data-slot='checkbox']",
-        )
-      ) {
-        return false
-      }
-
-      dragStartX.current = clientX
-      dragStartY.current = clientY
-      currentTranslateX.current = isSwipedOpen ? -SWIPE_REVEAL_WIDTH : 0
-      hasLockedDirection.current = false
-      isHorizontalSwipe.current = false
-      wasDragged.current = false
-      return true
-    },
-    [canSwipeToDelete, isSwipedOpen],
-  )
-
-  const moveDrag = useCallback(
-    (clientX: number, clientY: number) => {
-      if (!canSwipeToDelete) return
-
-      const diffX = clientX - dragStartX.current
-      const diffY = clientY - dragStartY.current
-
-      if (!hasLockedDirection.current) {
-        const distance = Math.hypot(diffX, diffY)
-        if (distance > 6) {
-          hasLockedDirection.current = true
-          if (Math.abs(diffY) > Math.abs(diffX)) {
-            isHorizontalSwipe.current = false
-            return
-          }
-          isHorizontalSwipe.current = true
-          wasDragged.current = true
-          isDraggingRef.current = true
-          shellElementRef.current?.setAttribute("data-dragging", "true")
-          applyCardDragTransform(
-            cardElementRef.current,
-            currentTranslateX.current,
-            true,
-          )
-        } else {
-          return
-        }
-      }
-
-      if (isHorizontalSwipe.current && cardElementRef.current) {
-        wasDragged.current = true
-        // Right-to-left swipe reveals delete button on right
-        // diffX < 0 when moving from right to left
-        const base = isSwipedOpen ? -SWIPE_REVEAL_WIDTH : 0
-        const targetX = base + diffX
-
-        let clampedX: number
-        if (targetX > 0) {
-          // Smooth rubber-band resistance dragging right
-          clampedX = (targetX * 0.18) / (1 + targetX * 0.008)
-        } else if (targetX < -SWIPE_REVEAL_WIDTH) {
-          // Smooth rubber-band resistance dragging left past reveal width
-          const overscroll = Math.abs(targetX) - SWIPE_REVEAL_WIDTH
-          const damped = (overscroll * 3) / (15 + overscroll)
-          clampedX = -(SWIPE_REVEAL_WIDTH + damped)
-        } else {
-          clampedX = targetX
-        }
-
-        currentTranslateX.current = clampedX
-        // 120 FPS direct hardware-accelerated transform without React re-render overhead
-        applyCardDragTransform(cardElementRef.current, clampedX)
-      }
-    },
-    [canSwipeToDelete, isSwipedOpen],
-  )
-
-  const endDrag = useCallback(() => {
-    if (!canSwipeToDelete) return
-
-    if (isHorizontalSwipe.current) {
-      isDraggingRef.current = false
-      hasLockedDirection.current = false
-      isHorizontalSwipe.current = false
-
-      shellElementRef.current?.removeAttribute("data-dragging")
-
-      const shouldOpen = currentTranslateX.current < -SWIPE_REVEAL_WIDTH / 2
-
-      if (shouldOpen) {
-        currentTranslateX.current = -SWIPE_REVEAL_WIDTH
-        applyCardSnapTransform(cardElementRef.current, -SWIPE_REVEAL_WIDTH)
-        setIsSwipedOpen(true)
-      } else {
-        currentTranslateX.current = 0
-        applyCardSnapTransform(cardElementRef.current, 0)
-        setIsSwipedOpen(false)
-      }
-
-      window.setTimeout(() => {
-        wasDragged.current = false
-      }, 50)
-    }
-  }, [canSwipeToDelete])
-
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      if (e.button !== 0) return
-      if (startDrag(e.clientX, e.clientY, e.target)) {
-        activePointerId.current = e.pointerId
-      }
-    },
-    [startDrag],
-  )
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      if (
-        activePointerId.current !== null &&
-        e.pointerId !== activePointerId.current
+  function handlePointerDown(e: React.PointerEvent<HTMLElement>) {
+    if (
+      !canSwipeToDelete ||
+      e.button !== 0 ||
+      (e.pointerType === "touch" && !e.isPrimary) ||
+      (e.target as Element).closest(
+        "button, a, input, select, textarea, [data-slot='checkbox']",
       )
+    )
+      return
+    wasDragged.current = false
+    drag.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      origin: isSwipedOpen ? -SWIPE_REVEAL_WIDTH : 0,
+      offset: 0,
+      horizontal: false,
+    }
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLElement>) {
+    const current = drag.current
+    if (!current || current.id !== e.pointerId || !canSwipeToDelete) return
+    const dx = e.clientX - current.x
+    if (!current.horizontal) {
+      const dy = e.clientY - current.y
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        drag.current = null
         return
-      if (e.pointerType === "mouse" && e.buttons !== 1) return
-      moveDrag(e.clientX, e.clientY)
-      if (
-        isHorizontalSwipe.current &&
-        typeof e.currentTarget.setPointerCapture === "function"
-      ) {
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId)
-        } catch {}
       }
-    },
-    [moveDrag],
-  )
 
-  const handlePointerEnd = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
+      // Pick up a settling card where it is, even if the swipe reverses.
+      const card = e.currentTarget
+      const transform = getComputedStyle(card).transform
       if (
-        activePointerId.current !== null &&
-        e.pointerId === activePointerId.current
+        transform &&
+        transform !== "none" &&
+        typeof DOMMatrixReadOnly !== "undefined"
       ) {
-        if (typeof e.currentTarget.releasePointerCapture === "function") {
-          try {
-            e.currentTarget.releasePointerCapture(e.pointerId)
-          } catch {}
-        }
-        activePointerId.current = null
+        current.origin = new DOMMatrixReadOnly(transform).m41
       }
-      endDrag()
-    },
-    [endDrag],
-  )
+      current.horizontal = true
+      wasDragged.current = true
+      card.setPointerCapture?.(e.pointerId)
+      card.dataset.dragging = "true"
+      shellElementRef.current?.setAttribute("data-dragging", "true")
+    }
 
-  const handleTouchStart = useCallback(
-    (e: React.TouchEvent<HTMLElement>) => {
-      const touch = e.touches[0]
-      if (!touch) return
-      startDrag(touch.clientX, touch.clientY, e.target)
-    },
-    [startDrag],
-  )
+    // Limit overshoot so a long swipe only needs a small correction.
+    const target = current.origin + dx
+    const bounded = Math.max(-SWIPE_REVEAL_WIDTH, Math.min(0, target))
+    const excess = target - bounded
+    current.offset = bounded + excess / (1 + Math.abs(excess) / 3)
+    // Write both transforms in the same pointer event. A queued frame can
+    // otherwise trail the finger or lose the last movement before release.
+    e.currentTarget.style.transform = `translate3d(${current.offset}px,0,0)`
+    actionRef.current?.style.setProperty(
+      "--reveal",
+      String(Math.min(1, Math.max(0, -current.offset / SWIPE_REVEAL_WIDTH))),
+    )
+  }
 
-  const handleTouchMove = useCallback(
-    (e: React.TouchEvent<HTMLElement>) => {
-      const touch = e.touches[0]
-      if (!touch) return
-      moveDrag(touch.clientX, touch.clientY)
-    },
-    [moveDrag],
-  )
-
-  const handleTouchEnd = useCallback(() => {
-    endDrag()
-  }, [endDrag])
+  function handlePointerEnd(e: React.PointerEvent<HTMLElement>) {
+    const current = drag.current
+    if (!current || current.id !== e.pointerId) return
+    // Transferring implicit touch capture from the title to the card also
+    // bubbles a lost-capture event from that child.
+    if (e.type === "lostpointercapture" && e.target !== e.currentTarget) return
+    drag.current = null
+    if (!current.horizontal) return
+    shellElementRef.current?.removeAttribute("data-dragging")
+    actionRef.current?.style.removeProperty("--reveal")
+    const open =
+      e.type === "pointerup"
+        ? -current.offset > SWIPE_REVEAL_WIDTH * (isSwipedOpen ? 0.57 : 0.43)
+        : isSwipedOpen
+    applyCardSnapTransform(
+      cardElementRef.current,
+      open ? -SWIPE_REVEAL_WIDTH : 0,
+    )
+    setIsSwipedOpen(open)
+    window.setTimeout(() => {
+      wasDragged.current = false
+    }, 50)
+  }
 
   const handleCardClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
@@ -1029,8 +1135,15 @@ function TodayTaskCard({
       }
     }
 
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== "Escape") return
+      setIsSwipedOpen(false)
+      applyCardSnapTransform(cardElementRef.current, 0)
+    }
+    window.addEventListener("keydown", handleEscape)
     window.addEventListener("pointerdown", handleOutsidePointerDown)
     return () => {
+      window.removeEventListener("keydown", handleEscape)
       window.removeEventListener("pointerdown", handleOutsidePointerDown)
     }
   }, [isSwipedOpen])
@@ -1056,7 +1169,7 @@ function TodayTaskCard({
             disabled={isDiscarding}
             onClick={(e) => {
               e.stopPropagation()
-              moveTaskToTrash("cancelled")
+              moveTaskToTrash(actionRef.current)
             }}
             tabIndex={isSwipedOpen ? 0 : -1}
             title="Delete task"
@@ -1098,13 +1211,10 @@ function TodayTaskCard({
         id={todayTaskElementId(card.id)}
         onClick={handleCardClick}
         onPointerCancel={handlePointerEnd}
+        onLostPointerCapture={handlePointerEnd}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
-        onTouchCancel={handleTouchEnd}
-        onTouchEnd={handleTouchEnd}
-        onTouchMove={handleTouchMove}
-        onTouchStart={handleTouchStart}
         style={
           canSwipeToDelete && isSwipedOpen
             ? { transform: `translate3d(-${SWIPE_REVEAL_WIDTH}px, 0, 0)` }
@@ -1152,6 +1262,11 @@ function TodayTaskCard({
                   </span>
                 </div>
               </div>
+              {completed || missed ? (
+                <span className="today-card__type" data-type={card.taskType}>
+                  {formatTaskTypeLabel(card)}
+                </span>
+              ) : null}
               {!completed && !missed && !reopening ? (
                 <TaskClassificationControl
                   card={card}
@@ -1182,8 +1297,15 @@ function TodayTaskCard({
               </p>
               {missed ? (
                 <RestoreQuestScheduleDialog
+                  details={{
+                    customType: card.customType,
+                    priority: card.priority,
+                    taskType: card.taskType,
+                  }}
                   input={{ questId: card.id, expectedVersion: card.version }}
                   mode="reschedule"
+                  original={{ dueAt: card.dueAt, startAt: card.startAt }}
+                  recurring={Boolean(card.recurrenceRule)}
                   onRestored={(task) => onRescheduled?.(task)}
                   timezone={timezone}
                   title={card.title}
@@ -1196,7 +1318,7 @@ function TodayTaskCard({
                 aria-label={`${card.title} completed`}
                 className="today-card__done"
               >
-                <CircleCheckBig aria-hidden="true" />
+                <Check aria-hidden="true" />
               </span>
             ) : missed ? (
               historical ? (
@@ -1212,7 +1334,7 @@ function TodayTaskCard({
                   className="today-card__discard"
                   data-discarding={isDiscarding}
                   disabled={isDiscarding}
-                  onClick={() => moveTaskToTrash("missed")}
+                  onClick={(event) => moveTaskToTrash(event.currentTarget)}
                   title="Move to Trash"
                   type="button"
                 >

@@ -15,7 +15,7 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-header > div:first-child > span {
   color: var(--accent-blue);
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -25,7 +25,7 @@ Progress page — a playful, modern progression dashboard that
   display: block;
   margin: 0 0 0.06rem;
   color: var(--accent-blue-strong);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -45,7 +45,7 @@ Progress page — a playful, modern progression dashboard that
   max-width: 16rem;
   margin: 0.35rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -148,14 +148,14 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-summary-card__identity div span {
   color: rgba(255, 255, 255, 0.76);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.01em;
   text-transform: none;
 }
 
 .progress-summary-card__identity strong {
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 900;
 }
 
@@ -168,7 +168,7 @@ Progress page — a playful, modern progression dashboard that
   border: 1px solid rgba(255, 255, 255, 0.26);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.03em;
   min-width: 3rem;
@@ -214,7 +214,7 @@ Progress page — a playful, modern progression dashboard that
 .progress-level__current > span,
 .progress-level__target > span {
   color: rgba(255, 255, 255, 0.66);
-  font-size: 0.57rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -234,14 +234,14 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-level__target strong {
   margin-top: 0.1rem;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 900;
 }
 
 .progress-level__target small {
   margin-top: 0.08rem;
   color: rgba(255, 255, 255, 0.72);
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 750;
 }
 
@@ -281,7 +281,7 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-level__footer {
   color: rgba(255, 255, 255, 0.72);
-  font-size: 0.6rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -298,7 +298,7 @@ Progress page — a playful, modern progression dashboard that
   padding-top: 0.65rem;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   color: rgba(255, 255, 255, 0.82);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -344,7 +344,7 @@ Progress page — a playful, modern progression dashboard that
   }
 
   .progress-summary-card__identity strong {
-    font-size: 0.82rem;
+    font-size: var(--text-sm);
   }
 
   .progress-level {
@@ -394,7 +394,7 @@ Progress page — a playful, modern progression dashboard that
 .progress-section__heading p {
   margin: 0.22rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   text-align: left;
 }
@@ -416,7 +416,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: rgba(124, 92, 255, 0.08);
   color: #6343dc;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -481,34 +481,34 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .progress-pace-card__percent {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .progress-pace-card h3 {
   margin: 0;
   color: var(--app-text);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 900;
 }
 
 .progress-pace-card p {
   margin: 0.2rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.67rem;
+  font-size: var(--text-xs);
   font-weight: 750;
 }
 
 .progress-pace-card p strong {
   color: var(--pace-fg);
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .progress-pace-card small {
   display: block;
   margin-top: 0.18rem;
   color: color-mix(in srgb, var(--pace-fg) 55%, #71809c);
-  font-size: 0.52rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -612,7 +612,7 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .progress-streak-card__intro div > span {
-  font-size: 0.6rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -622,7 +622,7 @@ Progress page — a playful, modern progression dashboard that
   margin: 0.12rem 0 0;
   color: #6f3518;
   font-family: var(--font-baloo), var(--font-nunito), sans-serif;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 900;
   line-height: 1.05;
 }
@@ -631,7 +631,7 @@ Progress page — a playful, modern progression dashboard that
   max-width: 12.5rem;
   margin: 0.24rem 0 0;
   color: #986142;
-  font-size: 0.55rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   line-height: 1.35;
 }
@@ -663,7 +663,7 @@ Progress page — a playful, modern progression dashboard that
   align-items: center;
   gap: 0.18rem;
   color: #956342;
-  font-size: 0.52rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   text-transform: uppercase;
 }
@@ -690,7 +690,7 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-streak-card dd span {
   color: #a16a47;
-  font-size: 0.48rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -702,7 +702,7 @@ Progress page — a playful, modern progression dashboard that
   padding-top: 0.72rem;
   border-top: 1px solid rgba(174, 83, 34, 0.1);
   color: #955d3c;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -765,13 +765,13 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-history__empty h3 {
   color: var(--app-text);
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 900;
 }
 
 .progress-history__empty p {
   color: var(--app-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -820,13 +820,13 @@ Progress page — a playful, modern progression dashboard that
 .progress-history-day__heading h3 {
   margin: 0;
   color: #344765;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .progress-history-day__heading strong {
   color: #346e57;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -890,14 +890,14 @@ Progress page — a playful, modern progression dashboard that
 
 .progress-timeline__body strong {
   color: var(--app-text);
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .progress-timeline__body span,
 .progress-timeline__body time {
   color: var(--app-text-muted);
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
 }
 
 .progress-timeline__body time {
@@ -910,7 +910,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: #e7f7ec;
   color: #16834f;
-  font-size: 0.61rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   white-space: nowrap;
 }
@@ -937,7 +937,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-page-eyebrow {
   margin: 0 0 0.2rem;
   color: var(--accent-blue-strong);
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -956,7 +956,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-page-header > div > p:last-child {
   margin: 0.28rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
 }
 
 .timer-focus-card {
@@ -1070,7 +1070,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-focus-topline p {
   margin: 0 0 0.08rem;
   color: rgba(255, 255, 255, 0.7);
-  font-size: 0.59rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -1079,7 +1079,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-focus-topline h2 {
   margin: 0;
   color: white;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   font-weight: 850;
 }
 
@@ -1094,7 +1094,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: rgba(13, 39, 112, 0.26);
   color: rgba(255, 255, 255, 0.88);
-  font-size: 0.59rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.04em;
 }
@@ -1140,7 +1140,7 @@ Progress page — a playful, modern progression dashboard that
   background: rgba(10, 30, 95, 0.32);
   color: rgba(255, 255, 255, 0.88);
   font-family: inherit;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -1310,7 +1310,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-interval-banner__content strong {
   display: block;
   color: #ffffff;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 850;
   line-height: 1.25;
 }
@@ -1318,7 +1318,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-interval-banner__content p {
   margin: 0.1rem 0 0;
   color: rgba(255, 255, 255, 0.82);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   line-height: 1.35;
 }
 
@@ -1420,7 +1420,7 @@ Progress page — a playful, modern progression dashboard that
 
 .timer-clock-unit small {
   color: rgba(255, 255, 255, 0.72);
-  font-size: 0.54rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -1452,7 +1452,7 @@ Progress page — a playful, modern progression dashboard that
   display: block;
   margin: 0 0 0.45rem 0.15rem;
   color: rgba(255, 255, 255, 0.82);
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1494,7 +1494,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: #ffffff;
   color: #2059db;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 850;
   letter-spacing: 0.01em;
   box-shadow:
@@ -1561,7 +1561,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: rgba(13, 39, 111, 0.12);
   color: rgba(255, 255, 255, 0.68);
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   text-align: center;
 }
@@ -1588,7 +1588,7 @@ Progress page — a playful, modern progression dashboard that
 .timer-section-heading > div > p {
   margin: 0 0 0.06rem;
   color: var(--accent-blue-strong);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: none;
@@ -1665,7 +1665,7 @@ Progress page — a playful, modern progression dashboard that
   margin: 0.28rem 0 0;
   overflow: hidden;
   color: var(--app-text-muted);
-  font-size: 0.55rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1681,7 +1681,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.64);
   color: var(--accent-blue-strong);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -1733,7 +1733,7 @@ Progress page — a playful, modern progression dashboard that
   max-width: 18rem;
   margin: 0.35rem auto 0;
   color: var(--app-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   line-height: 1.55;
 }
 
@@ -1764,7 +1764,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 0.85rem;
   background: linear-gradient(145deg, #e9f0ff, #f2f4ff);
   color: #2f6bf6;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -1779,7 +1779,7 @@ Progress page — a playful, modern progression dashboard that
   margin: 0.16rem 0 0;
   overflow: hidden;
   color: var(--app-text-muted);
-  font-size: 0.56rem;
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1811,7 +1811,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: #eef3ff;
   color: #2e5fd2;
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   white-space: nowrap;
 }
@@ -1827,7 +1827,7 @@ Progress page — a playful, modern progression dashboard that
   margin: 0;
   overflow: hidden;
   color: var(--app-text);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1835,7 +1835,7 @@ Progress page — a playful, modern progression dashboard that
 
 .timer-subject-display[data-variant="hero"] p {
   color: white;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
 }
 
 .timer-subject-display[data-variant="hero"] button {
@@ -1947,7 +1947,7 @@ Progress page — a playful, modern progression dashboard that
 .group-study-room__topline > div > p {
   margin: 0.18rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -1974,7 +1974,7 @@ Progress page — a playful, modern progression dashboard that
 
 .group-study__form h3,
 .group-study__form h4 {
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -1987,7 +1987,7 @@ Progress page — a playful, modern progression dashboard that
 .group-study__form > label {
   margin-top: 0.15rem;
   color: #546584;
-  font-size: 0.56rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1997,7 +1997,7 @@ Progress page — a playful, modern progression dashboard that
   height: 2.65rem;
   border-color: rgba(48, 78, 153, 0.11);
   background: rgba(255, 255, 255, 0.82);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
 }
 
 .group-study__form > button {
@@ -2052,7 +2052,7 @@ Progress page — a playful, modern progression dashboard that
 
 @media (max-width: 480px) {
   .group-study__form > .group-study__code-input {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 }
 
@@ -2061,8 +2061,8 @@ Progress page — a playful, modern progression dashboard that
   align-items: center;
   gap: 0.55rem;
   padding: 0.36rem 0;
-  color: #9aa7bd;
-  font-size: 0.54rem;
+  color: #5f6e88;
+  font-size: var(--text-xs);
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -2082,8 +2082,8 @@ Progress page — a playful, modern progression dashboard that
   gap: 0.38rem;
   margin: 0;
   padding: 0 1rem 0.9rem;
-  color: #7d89a1;
-  font-size: 0.57rem;
+  color: #606e88;
+  font-size: var(--text-xs);
   font-weight: 750;
   text-align: center;
 }
@@ -2144,7 +2144,7 @@ Progress page — a playful, modern progression dashboard that
   background: rgba(255, 255, 255, 0.95);
   color: #4252aa;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   letter-spacing: normal;
   text-transform: none;
@@ -2398,7 +2398,7 @@ Progress page — a playful, modern progression dashboard that
   gap: 0.3rem;
   margin-bottom: 0.32rem;
   color: #4e55c9;
-  font-size: 0.54rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -2437,15 +2437,15 @@ Progress page — a playful, modern progression dashboard that
 
 .group-study-room__code span {
   grid-column: 1 / -1;
-  color: #8a96ad;
-  font-size: 0.48rem;
+  color: #616e88;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .group-study-room__code strong {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 950;
   letter-spacing: 0.12em;
 }
@@ -2491,13 +2491,13 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .group-study-host-controls__title strong {
-  font-size: 0.6rem;
+  font-size: var(--text-xs);
   font-weight: 950;
 }
 
 .group-study-host-controls__title span {
-  color: #929db0;
-  font-size: 0.48rem;
+  color: #616e86;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -2509,8 +2509,8 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .group-study-host-controls__settings label {
-  color: #74819a;
-  font-size: 0.46rem;
+  color: #606e88;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -2523,7 +2523,7 @@ Progress page — a playful, modern progression dashboard that
   border-color: rgba(65, 78, 162, 0.12);
   border-radius: 0.7rem;
   background: rgba(255, 255, 255, 0.82);
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
 }
 
 .group-study-host-controls__settings label:nth-of-type(1) {
@@ -2581,7 +2581,7 @@ Progress page — a playful, modern progression dashboard that
   background: rgba(255, 255, 255, 0.72);
   color: #5965b8;
   font: inherit;
-  font-size: 0.52rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   cursor: pointer;
 }
@@ -2622,14 +2622,14 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .group-study-room__section-title h4 {
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.03em;
 }
 
 .group-study-room__section-title > span {
-  color: #8390a7;
-  font-size: 0.52rem;
+  color: #5f6e87;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -2675,7 +2675,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 0.74rem;
   background: linear-gradient(145deg, #dfe9ff, #eae5ff);
   color: #485fc6;
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 950;
 }
 
@@ -2688,7 +2688,7 @@ Progress page — a playful, modern progression dashboard that
   align-items: center;
   gap: 0.32rem;
   overflow: hidden;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2699,7 +2699,7 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 999px;
   background: #e6edff;
   color: #4663cb;
-  font-size: 0.44rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   text-transform: uppercase;
 }
@@ -2707,8 +2707,8 @@ Progress page — a playful, modern progression dashboard that
 .group-study-person__identity p {
   margin: 0.12rem 0 0;
   overflow: hidden;
-  color: #8a96aa;
-  font-size: 0.52rem;
+  color: #616e86;
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2729,7 +2729,7 @@ Progress page — a playful, modern progression dashboard that
   justify-self: end;
   gap: 0.22rem;
   color: #268265;
-  font-size: 0.49rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -2783,7 +2783,7 @@ Progress page — a playful, modern progression dashboard that
   gap: 0.48rem;
   min-height: 2.35rem;
   padding: 0.42rem 0.25rem;
-  color: #748199;
+  color: #606e88;
 }
 
 .group-study-room__activity li:not(:last-child) {
@@ -2823,7 +2823,7 @@ Progress page — a playful, modern progression dashboard that
 .group-study-room__activity p {
   margin: 0;
   overflow: hidden;
-  font-size: 0.55rem;
+  font-size: var(--text-xs);
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2835,8 +2835,8 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .group-study-room__activity time {
-  color: #98a3b5;
-  font-size: 0.48rem;
+  color: #616e86;
+  font-size: var(--text-xs);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2904,19 +2904,19 @@ Progress page — a playful, modern progression dashboard that
 
 .group-study-history__card summary strong {
   color: #304361;
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .group-study-history__card summary p {
   margin: 0.12rem 0 0;
-  color: #8a96aa;
-  font-size: 0.5rem;
+  color: #616e86;
+  font-size: var(--text-xs);
 }
 
 .group-study-history__card summary small {
-  color: #71809a;
-  font-size: 0.48rem;
+  color: #5f6e89;
+  font-size: var(--text-xs);
   font-weight: 900;
   white-space: nowrap;
 }
@@ -2968,15 +2968,15 @@ Progress page — a playful, modern progression dashboard that
 .group-study-summary__heading strong {
   display: block;
   color: #304361;
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 950;
 }
 
 .group-study-summary__heading p,
 .group-study-summary__pending {
   margin: 0.08rem 0 0;
-  color: #8b97aa;
-  font-size: 0.5rem;
+  color: #606e86;
+  font-size: var(--text-xs);
 }
 
 .group-study-summary__metrics {
@@ -2995,15 +2995,15 @@ Progress page — a playful, modern progression dashboard that
 }
 
 .group-study-summary__metrics span {
-  color: #929db0;
-  font-size: 0.44rem;
+  color: #616e86;
+  font-size: var(--text-xs);
   font-weight: 850;
   text-transform: uppercase;
 }
 
 .group-study-summary__metrics strong {
   color: #4156b4;
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 950;
 }
 
@@ -3018,7 +3018,7 @@ Progress page — a playful, modern progression dashboard that
   align-items: center;
   gap: 0.42rem;
   color: #475a76;
-  font-size: 0.52rem;
+  font-size: var(--text-xs);
 }
 
 .group-study-summary__people > div > span {
@@ -3029,13 +3029,13 @@ Progress page — a playful, modern progression dashboard that
   border-radius: 0.48rem;
   background: #e9edff;
   color: #5263c4;
-  font-size: 0.42rem;
+  font-size: var(--text-xs);
   font-weight: 950;
 }
 
 .group-study-summary__people small {
   color: #6676c7;
-  font-size: 0.5rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 

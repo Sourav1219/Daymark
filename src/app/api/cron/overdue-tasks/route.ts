@@ -24,7 +24,12 @@ async function handleOverdueJob(request: Request): Promise<Response> {
   try {
     const summary = await processOverdueQuests(getDatabase())
 
-    observeCronOutcome("overdue", "success")
+    observeCronOutcome(
+      "overdue",
+      summary.remaining || summary.skipped || summary.schedulingPending
+        ? "partial"
+        : "success",
+    )
     return Response.json(summary, { headers: noStore })
   } catch (error) {
     logger.error(

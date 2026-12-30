@@ -45,8 +45,15 @@ describe("workspace Today window", () => {
     expect(window?.end.toISOString()).toBe("2026-09-07T03:00:00.000Z")
   })
 
-  it("never selects a future date for Today", () => {
+  it("opens past days and upcoming days up to a year ahead", () => {
     expect(resolveTodayDate("2026-08-30", "2026-08-29", "Asia/Kolkata")).toBe(
+      "2026-08-30",
+    )
+    expect(resolveTodayDate("2027-08-30", "2026-08-29", "Asia/Kolkata")).toBe(
+      "2027-08-30",
+    )
+    // Beyond a year ahead: back to today.
+    expect(resolveTodayDate("2027-09-01", "2026-08-29", "Asia/Kolkata")).toBe(
       "2026-08-29",
     )
     expect(resolveTodayDate("2026-08-29", "2026-08-29", "Asia/Kolkata")).toBe(

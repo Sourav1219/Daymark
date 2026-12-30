@@ -1,6 +1,6 @@
 "use client"
 
-import type { KeyboardEvent } from "react"
+import type { KeyboardEvent, ReactNode } from "react"
 import {
   useEffect,
   useOptimistic,
@@ -14,11 +14,14 @@ import {
   CalendarClock,
   Check,
   CircleCheckBig,
+  Clock3,
+  Info,
   CornerDownRight,
   ListChecks,
   PanelsTopLeft,
   RotateCcw,
   Trash2,
+  Undo2,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -56,6 +59,7 @@ import {
   TaskRestoredPopup,
   type RestoredTaskNotice,
 } from "@/features/quests/components/task-restored-popup"
+import { formatTaskTypeLabel } from "@/features/quests/domain/classification"
 import { maxSubquestDepth } from "@/features/quests/domain/subquest-depth"
 import { canRestoreTrashedTask } from "@/features/quests/domain/trash-recovery"
 import {
@@ -67,6 +71,8 @@ import type { QuestMutationSummary } from "@/features/quests/mutations/quest-mut
 import {
   defaultTimezone,
   formatZonedDateTime,
+  addDaysToLocalDate,
+  formatZonedLocalInput,
 } from "@/features/reminders/domain/timezone"
 import { useOffline } from "@/features/offline/components/offline-provider"
 
@@ -76,10 +82,12 @@ export type QuestLabelOption = Readonly<{
   id: string
   name: string
   colorToken: string
+  version?: number | undefined
 }>
 
 type QuestListProps = Readonly<{
   attachmentsByQuest?: Readonly<Record<string, readonly AttachmentView[]>>
+  cacheOffline?: boolean
   emptyDescription?: string | undefined
   emptyTitle?: string | undefined
   gates?: readonly QuestGateOption[] | undefined
@@ -363,6 +371,34 @@ type QuestCardProps = Readonly<{
   referenceNow: string
 }>
 
+const trashTime = (timezone: string) =>
+  new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: timezone,
+  })
+const trashDay = (timezone: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: timezone,
+  })
+
+function trashMeta(quest: QuestView, referenceNow: string, timezone: string) {
+  const type = formatTaskTypeLabel(quest)
+  if (!quest.deletedAt) return type
+  const instant = new Date(quest.deletedAt)
+  const deleted = formatZonedLocalInput(instant, timezone).slice(0, 10)
+  const today = formatZonedLocalInput(referenceNow, timezone).slice(0, 10)
+  const when =
+    deleted === today
+      ? trashTime(timezone).format(instant)
+      : deleted === addDaysToLocalDate(today, -1)
+        ? "Yesterday"
+        : trashDay(timezone).format(instant)
+  return `${type} · ${when}`
+}
+
 function QuestCard({
   attachments,
   canMoveDown,
@@ -397,100 +433,67 @@ function QuestCard({
 
   if (mode === "deleted") {
     return (
-      <Card
+      <article
         aria-labelledby={titleId}
-        className="quest-card trash-task-card"
+        className="trash-row"
         data-priority={quest.priority}
         data-quest-id={quest.id}
-        role="article"
+        data-restorable={restorable}
       >
-        <CardContent className="trash-task-card__body">
-          <header className="trash-task-card__header">
-            <div className="trash-task-card__identity">
-              <span className="trash-task-card__icon" aria-hidden="true">
-                <Trash2 />
+        <div className="trash-row__main">
+          <div className="trash-row__heading">
+            <h3 className="trash-row__title" id={titleId}>
+              {quest.title}
+            </h3>
+            {quest.priority === "high" || quest.priority === "critical" ? (
+              <span className="trash-row__priority">
+                {quest.priority === "critical" ? "Critical" : "High"}
               </span>
-              <div>
-                <span className="trash-task-card__eyebrow">Trash</span>
-                <strong>
-                  {restorable ? "Ready to recover" : "Restore unavailable"}
-                </strong>
-              </div>
-            </div>
-            <div className="trash-task-card__tags">
-              <Badge
-                className={priorityStyles[quest.priority]}
-                variant="outline"
-              >
-                {quest.priority}
-              </Badge>
-              <span className="trash-task-card__version">v{quest.version}</span>
-            </div>
-          </header>
-
-          <section className="trash-task-card__summary">
-            <div>
-              <CardTitle id={titleId}>{quest.title}</CardTitle>
-              {quest.description ? <p>{quest.description}</p> : null}
-            </div>
-          </section>
-
-          <div className="trash-task-card__meta">
-            {quest.deletedAt ? (
-              <div className="trash-task-card__moved">
-                <span aria-hidden="true">
-                  <Trash2 />
-                </span>
-                <div>
-                  <strong>Moved to Trash</strong>
-                  <time dateTime={quest.deletedAt}>
-                    {formatZonedDateTime(new Date(quest.deletedAt), timezone)}
-                  </time>
-                </div>
-              </div>
             ) : null}
-            <QuestDates quest={quest} timezone={timezone} />
           </div>
-
-          <footer className="trash-task-card__recovery">
-            <div className="trash-task-card__recovery-copy">
-              <span aria-hidden="true" className="trash-task-card__status" />
-              <div>
-                <strong>
-                  {restorable ? "Restorable today" : "Restore day ended"}
-                </strong>
-                <span>
-                  {restorable
-                    ? "Restore with a new timeline before today ends, or remove this task permanently."
-                    : "This task can still be permanently removed from Trash."}
-                </span>
-              </div>
-            </div>
-            <div
-              className="trash-task-card__actions"
-              data-layout={restorable ? "paired" : "single"}
-            >
-              {restorable ? (
-                <RestoreQuestScheduleDialog
-                  input={input}
-                  onRestored={onRestored}
-                  referenceNow={referenceNow}
-                  timezone={timezone}
-                  title={quest.title}
-                />
-              ) : null}
-              <PermanentDeleteSheet
-                onDeleted={onPermanentlyDeleted}
-                quest={quest}
-                referenceNow={referenceNow}
-                timezone={timezone}
-              >
-                <Button variant="destructive">Delete Task</Button>
-              </PermanentDeleteSheet>
-            </div>
-          </footer>
-        </CardContent>
-      </Card>
+          <p className="trash-row__meta">
+            <span
+              aria-hidden="true"
+              className="trash-row__type"
+              data-type={quest.taskType ?? "personal"}
+            />
+            <span className="trash-row__meta-text">
+              {trashMeta(quest, referenceNow, timezone)}
+            </span>
+          </p>
+        </div>
+        {restorable ? (
+          <RestoreQuestScheduleDialog
+            input={input}
+            onRestored={onRestored}
+            original={{ dueAt: quest.dueAt, startAt: quest.startAt }}
+            referenceNow={referenceNow}
+            timezone={timezone}
+            title={quest.title}
+            triggerClassName="trash-row__restore"
+            triggerIcon={<Undo2 aria-hidden="true" />}
+            triggerLabel={
+              <>
+                Restore <span className="sr-only">task</span>
+              </>
+            }
+          />
+        ) : null}
+        <PermanentDeleteSheet
+          onDeleted={onPermanentlyDeleted}
+          quest={quest}
+          referenceNow={referenceNow}
+          timezone={timezone}
+        >
+          <button
+            type="button"
+            aria-label="Delete task forever"
+            className="trash-row__delete"
+          >
+            <Trash2 aria-hidden="true" />
+          </button>
+        </PermanentDeleteSheet>
+      </article>
     )
   }
 
@@ -680,6 +683,7 @@ function actualQuestDepth(
 
 export function QuestList({
   attachmentsByQuest = {},
+  cacheOffline = false,
   emptyDescription,
   emptyTitle,
   gates,
@@ -702,11 +706,19 @@ export function QuestList({
   const [permanentlyDeletedTask, setPermanentlyDeletedTask] =
     useState<DeletedTaskNotice | null>(null)
   const [draggedQuestId, setDraggedQuestId] = useState<string | null>(null)
-  const [offlineCompletedIds, setOfflineCompletedIds] = useState<
-    ReadonlySet<string>
-  >(new Set())
   const draggedQuestIdRef = useRef<string | null>(null)
-  const { queueCompletion } = useOffline()
+  const {
+    isOffline,
+    pendingCount,
+    queueCompletion,
+    snapshotQuests,
+    offlineCompletedIds,
+  } = useOffline()
+  useEffect(() => {
+    if (cacheOffline && !isOffline && pendingCount === 0) {
+      void snapshotQuests(quests).catch(() => {})
+    }
+  }, [cacheOffline, isOffline, pendingCount, quests, snapshotQuests])
   const showCompletion = useTaskCompletionCelebration()
   const visibleBaseQuests = quests.filter(
     ({ id }) => !offlineCompletedIds.has(id),
@@ -740,7 +752,6 @@ export function QuestList({
       try {
         if (!navigator.onLine) {
           await queueCompletion(quest)
-          setOfflineCompletedIds((current) => new Set(current).add(quest.id))
           toast.success("Task completion queued for reconnection")
           setAnnouncement(
             `${quest.title} was completed locally and queued for synchronization.`,
@@ -759,8 +770,10 @@ export function QuestList({
             : ""
           setAnnouncement(`${quest.title} completed.${progressionMessage}`)
           showCompletion({
+            caughtUpCount: progression?.caughtUpCount,
             currentStreak: progression?.currentStreak,
             id: result.data.id,
+            personalBest: progression?.personalBest,
             streakIncreased: progression?.streakIncreased,
             title: quest.title,
             timezone: progression?.timezone,
@@ -885,7 +898,7 @@ export function QuestList({
   }
 
   if (optimisticQuests.length === 0) {
-    if (mode === "active") {
+    if (mode === "active" && !emptyTitle) {
       return (
         <>
           {restoredTask ? (
@@ -1019,13 +1032,87 @@ export function QuestList({
         />
       ) : null}
       <QuestFeedback announcement={announcement} />
-      <div
-        aria-busy={completionPending || reorderPending}
-        className="grid gap-4"
-        role="list"
-      >
-        {roots.map(renderQuest)}
-      </div>
+      {mode === "deleted" ? (
+        <TrashGroups
+          referenceNow={referenceNow}
+          renderQuest={renderQuest}
+          roots={roots}
+          timezone={timezone}
+        />
+      ) : (
+        <div
+          aria-busy={completionPending || reorderPending}
+          className="grid gap-4"
+          role="list"
+        >
+          {roots.map(renderQuest)}
+        </div>
+      )}
     </>
+  )
+}
+
+/**
+ * Trash in two groups: what was deleted today, which can still be restored
+ * with a new time, and what is past its restore day and can only be removed.
+ */
+function TrashGroups({
+  referenceNow,
+  renderQuest,
+  roots,
+  timezone,
+}: Readonly<{
+  referenceNow: string
+  renderQuest: (quest: QuestListEntry) => ReactNode
+  roots: readonly QuestListEntry[]
+  timezone: string
+}>) {
+  const today = roots.filter((quest) =>
+    canRestoreTrashedTask(quest.deletedAt, referenceNow, timezone),
+  )
+  const earlier = roots.filter((quest) => !today.includes(quest))
+  const groups = [
+    {
+      id: "today",
+      note: "Restore before midnight",
+      quests: today,
+      title: "Deleted today",
+    },
+    {
+      id: "earlier",
+      note: "Restore window closed",
+      quests: earlier,
+      title: "Earlier",
+    },
+  ].filter((group) => group.quests.length > 0)
+
+  return (
+    <div className="trash-groups">
+      {groups.map((group) => (
+        <section
+          aria-labelledby={`trash-${group.id}`}
+          className="trash-group"
+          key={group.id}
+        >
+          <div className="trash-group__header">
+            <h2 className="trash-group__title" id={`trash-${group.id}`}>
+              {group.title}
+            </h2>
+            <span className="trash-group__count">{group.quests.length}</span>
+            <p className="trash-group__note">
+              {group.id === "today" && <Clock3 aria-hidden="true" size={14} />}
+              {group.note}
+            </p>
+          </div>
+          <div className="trash-group__list" role="list">
+            {group.quests.map(renderQuest)}
+          </div>
+        </section>
+      ))}
+      <p className="trash-groups__retention">
+        <Info aria-hidden="true" size={14} /> Tasks are permanently deleted
+        after 30 days.
+      </p>
+    </div>
   )
 }

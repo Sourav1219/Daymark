@@ -1,5 +1,6 @@
 "use client"
 
+import { adjustTaskSchedule } from "@/features/quests/domain/task-schedule"
 import { useEffect, useId, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Check, Pencil } from "lucide-react"
@@ -173,41 +174,7 @@ export function TaskClassificationControl({
           : requestedTime
 
       const nextValue = nextDate ? `${nextDate}T${effectiveTime}` : ""
-      const next = { ...current, [key]: nextValue }
-
-      // If startAt moves past dueAt, push dueAt forward
-      if (
-        key === "startAt" &&
-        nextValue &&
-        current.dueAt &&
-        current.dueAt <= nextValue
-      ) {
-        const shiftedDue = parseZonedLocalDateTime(nextValue, timezone)
-        if (shiftedDue) {
-          next.dueAt = formatZonedLocalInput(
-            new Date(shiftedDue.getTime() + 60 * 60_000),
-            timezone,
-          )
-        }
-      }
-
-      // If dueAt moves to or before startAt, push dueAt forward
-      if (
-        key === "dueAt" &&
-        nextValue &&
-        current.startAt &&
-        nextValue <= current.startAt
-      ) {
-        const shiftedDue = parseZonedLocalDateTime(current.startAt, timezone)
-        if (shiftedDue) {
-          next.dueAt = formatZonedLocalInput(
-            new Date(shiftedDue.getTime() + 60 * 60_000),
-            timezone,
-          )
-        }
-      }
-
-      return next
+      return adjustTaskSchedule({ ...current, [key]: nextValue }, timezone)
     })
     setScheduleError("")
   }

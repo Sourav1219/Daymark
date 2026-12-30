@@ -1,9 +1,11 @@
 "use client"
 
+import type { StreakDetails } from "@/features/progression/queries/progression-query-service"
 import {
   createContext,
   useCallback,
   useContext,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -18,8 +20,13 @@ import {
   type StreakCelebrationNotice,
 } from "@/features/progression/components/streak-celebration-popup"
 
+import {
+  nextCompletionReaction,
+  type CompletionReaction,
+} from "./completion-reaction"
+
 type ShowTaskCompletion = (task: CompletedTaskNotice) => void
-type ShowStreakCelebration = (count: number) => void
+type ShowStreakCelebration = (count: number, details?: StreakDetails) => void
 
 const TaskCompletionCelebrationContext = createContext<ShowTaskCompletion>(
   () => undefined,
@@ -32,8 +39,11 @@ export function TaskCompletionCelebrationProvider({
   children,
 }: Readonly<{ children: ReactNode }>) {
   const router = useRouter()
-  const [completedTask, setCompletedTask] =
-    useState<CompletedTaskNotice | null>(null)
+  const lastReaction = useRef<CompletionReaction | null>(null)
+  const [completedTask, setCompletedTask] = useState<{
+    task: CompletedTaskNotice
+    reaction: CompletionReaction | null
+  } | null>(null)
   const [streakNotice, setStreakNotice] =
     useState<StreakCelebrationNotice | null>(null)
   const showCompletion = useCallback<ShowTaskCompletion>((task) => {
@@ -44,11 +54,15 @@ export function TaskCompletionCelebrationProvider({
     }
 
     setStreakNotice(null)
-    setCompletedTask(task)
+    const reaction = task.caughtUpCount
+      ? null
+      : nextCompletionReaction(lastReaction.current)
+    if (reaction) lastReaction.current = reaction
+    setCompletedTask({ task, reaction })
   }, [])
-  const showStreak = useCallback<ShowStreakCelebration>((count) => {
+  const showStreak = useCallback<ShowStreakCelebration>((count, details) => {
     setCompletedTask(null)
-    setStreakNotice({ count })
+    setStreakNotice({ count, details })
   }, [])
   const dismissCompletion = useCallback(() => {
     setCompletedTask(null)
@@ -68,9 +82,10 @@ export function TaskCompletionCelebrationProvider({
           />
         ) : completedTask ? (
           <TaskCompletedPopup
-            key={`${completedTask.id}:${completedTask.version}`}
+            key={`${completedTask.task.id}:${completedTask.task.version}`}
             onDismiss={dismissCompletion}
-            task={completedTask}
+            task={completedTask.task}
+            reaction={completedTask.reaction}
           />
         ) : null}
       </StreakCelebrationContext.Provider>

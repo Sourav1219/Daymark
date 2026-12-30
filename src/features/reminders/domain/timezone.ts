@@ -31,6 +31,63 @@ export function timezoneAbbreviation(timezone: string): string {
   return label ?? timezone
 }
 
+/**
+ * ICU still lists some zones under their legacy names (Asia/Calcutta). Show
+ * the current IANA names people recognise; both resolve to the same rules.
+ */
+const modernTimezoneNames: Readonly<Record<string, string>> = {
+  "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
+  "America/Godthab": "America/Nuuk",
+  "Asia/Calcutta": "Asia/Kolkata",
+  "Asia/Katmandu": "Asia/Kathmandu",
+  "Asia/Rangoon": "Asia/Yangon",
+  "Asia/Saigon": "Asia/Ho_Chi_Minh",
+  "Atlantic/Faeroe": "Atlantic/Faroe",
+  "Europe/Kiev": "Europe/Kyiv",
+  "Pacific/Enderbury": "Pacific/Kanton",
+}
+
+export function modernTimezone(zone: string) {
+  return modernTimezoneNames[zone] ?? zone
+}
+
+export function timezoneOffsetLabel(timezone: string, at: Date): string {
+  const offset = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    timeZoneName: "longOffset",
+  })
+    .formatToParts(at)
+    .find(({ type }) => type === "timeZoneName")?.value
+  // "GMT" alone means a zero offset.
+  return offset === "GMT" || !offset ? "GMT+00:00" : offset
+}
+
+/**
+ * Every IANA zone the runtime knows, labelled with its current UTC offset,
+ * for a timezone picker. Always includes UTC and the given current zone, so
+ * the saved value is selectable even if the runtime list omits it.
+ */
+export function listTimezoneOptions(
+  current: string,
+  at: Date = new Date(),
+): readonly Readonly<{ label: string; value: string }>[] {
+  const zones = new Set<string>(
+    (typeof Intl.supportedValuesOf === "function"
+      ? Intl.supportedValuesOf("timeZone")
+      : []
+    ).map(modernTimezone),
+  )
+  zones.add(defaultTimezone)
+  if (isValidTimezone(current)) zones.add(current)
+
+  return [...zones]
+    .sort((left, right) => left.localeCompare(right))
+    .map((zone) => ({
+      label: `${zone.replaceAll("_", " ")} (${timezoneOffsetLabel(zone, at)})`,
+      value: zone,
+    }))
+}
+
 export function parseZonedLocalDateTime(
   value: string,
   timezone: string,

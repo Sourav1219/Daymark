@@ -7,11 +7,14 @@ import {
   useState,
   useTransition,
 } from "react"
-import { useFormStatus } from "react-dom"
 import { createPortal } from "react-dom"
+import { notifyOtherTabs } from "@/features/offline/client/pending-logout"
+import { useOptionalOffline } from "@/features/offline/components/offline-provider"
+import { OfflineStorageControl } from "@/features/offline/components/offline-storage-control"
 import { useRouter } from "next/navigation"
 import {
   Bell,
+  ChevronRight,
   Clock,
   Download,
   Globe,
@@ -45,7 +48,15 @@ import {
 import { ACTIVE_SESSIONS_CHANGED_EVENT } from "@/features/authentication/client/session-events"
 import { ConsentStatusPopup } from "@/features/authentication/ui/consent-status-popup"
 import { AccountExportDialog } from "@/features/authentication/ui/account-export-dialog"
-import { clearPrivateOfflineData } from "@/features/offline/storage/offline-database"
+import {
+  clearPrivateOfflineData,
+  parkOfflineChanges,
+  getOfflineStorageStatus,
+} from "@/features/offline/storage/offline-database"
+import {
+  updateEmailRemindersAction,
+  type EmailReminderConsent,
+} from "@/features/reminders/application/actions"
 import {
   disablePushNotifications,
   enablePushNotifications,
@@ -120,17 +131,18 @@ function timeAgo(iso: string): string {
 
 export function SecurityDataPanel({
   currentSessionId,
+  emailReminderConsent,
   hasPassword = true,
   initialSessions,
   pushPublicKey = null,
 }: Readonly<{
   currentSessionId: string | null
+  emailReminderConsent: EmailReminderConsent
   hasPassword?: boolean
   initialSessions: readonly SessionView[]
   pushPublicKey?: string | null
 }>) {
   const [activeTab, setActiveTab] = useState<"sessions" | "consent">("sessions")
-  const nonLocalSessions = initialSessions.filter((s) => !isLocalhostSession(s))
 
   return (
     <div className="security-data-panel">
@@ -150,7 +162,7 @@ export function SecurityDataPanel({
           <MonitorSmartphone aria-hidden="true" />
           <span>Active Sessions</span>
           <span className="security-panel-tab__badge">
-            {nonLocalSessions.length}
+            {initialSessions.length}
           </span>
         </button>
         <button
@@ -187,7 +199,10 @@ export function SecurityDataPanel({
           id="security-panel-consent"
           role="tabpanel"
         >
-          <ConsentControlsCard pushPublicKey={pushPublicKey} />
+          <ConsentControlsCard
+            emailReminderConsent={emailReminderConsent}
+            pushPublicKey={pushPublicKey}
+          />
           <DataCard />
           <ResetAccountDataCard />
           <DeleteAccountCard hasPassword={hasPassword} />
@@ -204,38 +219,68 @@ type ConsentChange = Readonly<{
   kind: ConsentKind
 }>
 
-function ConsentControlsCard({
+const consentDateFormat = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+})
+const consentTimeFormat = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  hour12: true,
+  minute: "2-digit",
+})
+
+/** "Aug 24, 2026 · 9:18 AM" in the viewer's local time. */
+function formatConsentTimestamp(iso: string): string {
+  const date = new Date(iso)
+  return `${consentDateFormat.format(date)} · ${consentTimeFormat.format(date)}`
+}
+
+function emailConsentDetail(consent: EmailReminderConsent): string {
+  if (!consent.changedAt) {
+    return consent.enabled ? "On since you created your account" : "Withdrawn"
+  }
+  const at = formatConsentTimestamp(consent.changedAt)
+  return consent.enabled ? `Consent given: ${at}` : `Consent withdrawn: ${at}`
+}
+
+export function ConsentControlsCard({
+  compact = false,
+  emailReminderConsent,
   pushPublicKey,
-}: Readonly<{ pushPublicKey: string | null }>) {
-  const [consentEmail, setConsentEmail] = useState(true)
+}: Readonly<{
+  compact?: boolean
+  emailReminderConsent: EmailReminderConsent
+  pushPublicKey: string | null
+}>) {
+  const [showPasscode, setShowPasscode] = useState(false)
+  const [emailConsent, setEmailConsent] = useState(emailReminderConsent)
   const [consentPush, setConsentPush] = useState(false)
-  const [consentOffline, setConsentOffline] = useState(true)
+  // Offline storage lives in this browser only; null until IndexedDB answers.
+  const [consentOffline, setConsentOffline] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusPopup, setStatusPopup] = useState<ConsentChange | null>(null)
-
-  const [emailGivenAt, setEmailGivenAt] = useState("Aug 24, 2026 · 09:18 AM")
-  const [pushGivenAt, setPushGivenAt] = useState<string | null>(null)
-  const [offlineGivenAt, setOfflineGivenAt] = useState(
-    "Aug 24, 2026 · 10:04 AM",
-  )
-
-  const formatTimestamp = () => {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }).format(new Date())
-  }
+  const pushAvailable = Boolean(pushPublicKey)
 
   useEffect(() => {
+    let cancelled = false
+    void getOfflineStorageStatus()
+      .then((status) => {
+        if (!cancelled) {
+          setConsentOffline(status.enabled)
+          setShowPasscode(status.enabled && status.locked)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setConsentOffline(false)
+      })
+
     const initialCheck = window.setTimeout(() => {
       if (!pushPublicKey || !supportsPushNotifications()) return
 
       void getActivePushSubscription()
         .then((subscription) => {
+          if (cancelled) return
           setConsentPush(
             Notification.permission === "granted" && Boolean(subscription),
           )
@@ -243,15 +288,33 @@ function ConsentControlsCard({
         .catch(() => undefined)
     }, 0)
 
-    return () => window.clearTimeout(initialCheck)
+    return () => {
+      cancelled = true
+      window.clearTimeout(initialCheck)
+    }
   }, [pushPublicKey])
 
   const applyConsentChange = async (change: ConsentChange) => {
-    setBusy(true)
     const { enabled, kind } = change
 
+    if (kind === "offline" && enabled) {
+      setShowPasscode((value) => !value)
+      return
+    }
+
+    setBusy(true)
     try {
-      if (kind === "push") {
+      if (kind === "email") {
+        const result = await updateEmailRemindersAction({
+          enabled,
+          expectedVersion: emailConsent.version,
+        })
+        if (!result.ok) {
+          toast.error(result.error.message)
+          return
+        }
+        setEmailConsent(result.data)
+      } else if (kind === "push") {
         if (!pushPublicKey || !supportsPushNotifications()) {
           setStatusPopup({ enabled: false, kind: "push" })
           return
@@ -274,39 +337,22 @@ function ConsentControlsCard({
           setStatusPopup({ enabled: true, kind: "push" })
           return
         }
-      }
-
-      if (kind === "offline" && !enabled) {
-        await clearPrivateOfflineData()
-      }
-
-      const now = formatTimestamp()
-      if (kind === "email") {
-        setConsentEmail(enabled)
-        if (enabled) {
-          setEmailGivenAt(now)
-        }
-      } else if (kind === "push") {
         setConsentPush(enabled)
-        if (enabled) {
-          setPushGivenAt(now)
-        }
       } else {
-        setConsentOffline(enabled)
-        if (enabled) {
-          setOfflineGivenAt(now)
-        }
+        await clearPrivateOfflineData()
+        setConsentOffline(false)
+        setShowPasscode(false)
       }
       setStatusPopup(change)
     } catch {
       setStatusPopup({
         enabled:
-          change.kind === "email"
-            ? consentEmail
-            : change.kind === "push"
+          kind === "email"
+            ? emailConsent.enabled
+            : kind === "push"
               ? consentPush
-              : consentOffline,
-        kind: change.kind,
+              : Boolean(consentOffline),
+        kind,
       })
     } finally {
       setBusy(false)
@@ -315,6 +361,76 @@ function ConsentControlsCard({
 
   const dismissStatusPopup = useCallback(() => setStatusPopup(null), [])
 
+  const feedback = statusPopup ? (
+    <ConsentStatusPopup
+      enabled={statusPopup.enabled}
+      key={`${statusPopup.kind}-${statusPopup.enabled}`}
+      kind={statusPopup.kind}
+      onDismiss={dismissStatusPopup}
+    />
+  ) : null
+  if (compact)
+    return (
+      <>
+        <ul className="pf-card pf-list">
+          <li>
+            <label className="pf-row">
+              <DataLabel
+                icon={Mail}
+                title="Email reminders"
+                detail="For scheduled tasks."
+              />
+              <span className="security-switch">
+                <input
+                  type="checkbox"
+                  aria-label="Email reminders"
+                  checked={emailConsent.enabled}
+                  disabled={busy}
+                  onChange={(event) =>
+                    void applyConsentChange({
+                      enabled: event.target.checked,
+                      kind: "email",
+                    })
+                  }
+                />
+                <span className="security-switch-slider">
+                  <span className="security-switch-thumb" />
+                </span>
+              </span>
+            </label>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="pf-row"
+              aria-expanded={showPasscode}
+              aria-controls="pf-storage"
+              onClick={() => setShowPasscode((value) => !value)}
+            >
+              <DataLabel
+                icon={HardDrive}
+                tone="mint"
+                title="Offline storage"
+                detail={
+                  consentOffline
+                    ? "Encrypted on this device."
+                    : "Save recent tasks on this device."
+                }
+              />
+              <ChevronRight className="pf-chevron" aria-hidden="true" />
+            </button>
+            <div id="pf-storage" hidden={!showPasscode}>
+              {showPasscode && (
+                <OfflineStorageControl
+                  onCleared={() => setConsentOffline(false)}
+                />
+              )}
+            </div>
+          </li>
+        </ul>
+        {feedback}
+      </>
+    )
   return (
     <section
       aria-labelledby="consent-controls-heading"
@@ -348,7 +464,7 @@ function ConsentControlsCard({
               className="security-switch"
             >
               <input
-                checked={consentEmail}
+                checked={emailConsent.enabled}
                 disabled={busy}
                 onChange={(event) =>
                   void applyConsentChange({
@@ -368,16 +484,12 @@ function ConsentControlsCard({
               <span className="security-status-text">
                 Status:{" "}
                 <strong>
-                  {consentEmail ? "Active (Granted)" : "Withdrawn"}
+                  {emailConsent.enabled ? "Active (Granted)" : "Withdrawn"}
                 </strong>
               </span>
               <span className="security-consent-timestamp">
                 <Clock aria-hidden="true" />
-                <span>
-                  {consentEmail
-                    ? `Consent given: ${emailGivenAt}`
-                    : `Consent withdrawn (Previously: ${emailGivenAt})`}
-                </span>
+                <span>{emailConsentDetail(emailConsent)}</span>
               </span>
             </div>
           </div>
@@ -401,7 +513,7 @@ function ConsentControlsCard({
             >
               <input
                 checked={consentPush}
-                disabled={busy}
+                disabled={busy || !pushAvailable}
                 onChange={(event) =>
                   void applyConsentChange({
                     enabled: event.target.checked,
@@ -426,11 +538,11 @@ function ConsentControlsCard({
               <span className="security-consent-timestamp">
                 <Clock aria-hidden="true" />
                 <span>
-                  {consentPush
-                    ? `Consent given: ${pushGivenAt ?? "Just now"}`
-                    : pushGivenAt
-                      ? `Consent withdrawn (Previously: ${pushGivenAt})`
-                      : "Consent not granted"}
+                  {!pushAvailable
+                    ? "Not available in this deployment"
+                    : consentPush
+                      ? "Granted on this device"
+                      : "Not granted on this device"}
                 </span>
               </span>
             </div>
@@ -445,17 +557,15 @@ function ConsentControlsCard({
             </span>
             <div className="security-consent-item__info">
               <h4>Encrypted Local Device Storage</h4>
-              <p>
-                Caches task lists in device IndexedDB for offline functionality.
-              </p>
+              <p>Keep an encrypted copy of recent tasks on this device.</p>
             </div>
             <label
               aria-label="Toggle Encrypted Local Device Storage"
               className="security-switch"
             >
               <input
-                checked={consentOffline}
-                disabled={busy}
+                checked={consentOffline === true}
+                disabled={busy || consentOffline === null}
                 onChange={(event) =>
                   void applyConsentChange({
                     enabled: event.target.checked,
@@ -473,30 +583,29 @@ function ConsentControlsCard({
             <div className="security-consent-item__meta">
               <span className="security-status-text">
                 Status:{" "}
-                <strong>
-                  {consentOffline ? "Active (Granted)" : "Withdrawn"}
-                </strong>
+                <strong>{consentOffline ? "Active (Granted)" : "Off"}</strong>
               </span>
               <span className="security-consent-timestamp">
                 <Clock aria-hidden="true" />
                 <span>
                   {consentOffline
-                    ? `Consent given: ${offlineGivenAt}`
-                    : `Consent withdrawn (Previously: ${offlineGivenAt})`}
+                    ? "Encrypted on this device"
+                    : "Turn on to create a device passcode"}
                 </span>
               </span>
             </div>
           </div>
+          {showPasscode && (
+            <OfflineStorageControl
+              onCleared={() => {
+                setConsentOffline(false)
+                setShowPasscode(false)
+              }}
+            />
+          )}
         </div>
       </div>
-      {statusPopup ? (
-        <ConsentStatusPopup
-          enabled={statusPopup.enabled}
-          key={`${statusPopup.kind}-${statusPopup.enabled}`}
-          kind={statusPopup.kind}
-          onDismiss={dismissStatusPopup}
-        />
-      ) : null}
+      {feedback}
     </section>
   )
 }
@@ -509,30 +618,18 @@ function isRealIp(ip: string | null): ip is string {
   return ip !== null && !LOOPBACK_PATTERN.test(ip.trim())
 }
 
-export function isLocalhostSession(session: SessionView): boolean {
-  if (session.ipAddress && LOOPBACK_PATTERN.test(session.ipAddress.trim())) {
-    return true
-  }
-  if (
-    session.userAgent &&
-    /(?:headlesschrome|playwright|curl\/)/i.test(session.userAgent)
-  ) {
-    return true
-  }
-  return false
-}
-
-function SessionsCard({
+export function SessionsCard({
+  inProfileSheet = false,
   currentSessionId,
   initialSessions,
 }: Readonly<{
+  inProfileSheet?: boolean
   currentSessionId: string | null
   initialSessions: readonly SessionView[]
 }>) {
   const router = useRouter()
-  const [sessions, setSessions] = useState<readonly SessionView[]>(() =>
-    initialSessions.filter((s) => !isLocalhostSession(s)),
-  )
+  const offline = useOptionalOffline()
+  const [sessions, setSessions] = useState(initialSessions)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [signedOutDevice, setSignedOutDevice] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -541,7 +638,7 @@ function SessionsCard({
     try {
       const result = await listActiveSessionsAction()
       if (result.ok) {
-        setSessions(result.data.filter((s) => !isLocalhostSession(s)))
+        setSessions(result.data)
       }
     } catch {
       // The global session watcher owns expired-session handling. A transient
@@ -604,40 +701,68 @@ function SessionsCard({
   const otherSessions = sessions.filter((s) => s.id !== currentSessionId)
   const currentSession = sessions.find((s) => s.id === currentSessionId)
 
+  const signOutAll = (
+    <ConfirmationDialog
+      confirmLabel="Sign out everywhere"
+      description="Every signed-in device, including this one, will be signed out."
+      onConfirm={async () => {
+        await offline?.syncBeforeLogout().catch(() => undefined)
+        const result = await signOutEverywhereAction().catch(
+          (error: unknown) => {
+            offline?.resumeAfterLogoutFailure()
+            throw error
+          },
+        )
+        if (result.ok) {
+          await parkOfflineChanges().catch(() => {
+            toast.error("Offline changes could not be locked on this device.")
+          })
+          notifyOtherTabs()
+          router.push("/sign-in")
+        } else {
+          offline?.resumeAfterLogoutFailure()
+          toast.error(result.error.message)
+        }
+      }}
+      title="Sign out of all devices?"
+      triggerLabel="Sign out all"
+      trigger={
+        inProfileSheet ? (
+          <button type="button" className="pf-devices-all">
+            <LogOut size={17} aria-hidden="true" />
+            Sign out of all devices
+          </button>
+        ) : undefined
+      }
+      variant="destructive"
+    />
+  )
   return (
     <section aria-labelledby="sessions-heading" className="security-sessions">
-      {/* Header */}
-      <div className="security-card-heading">
-        <span className="security-card-heading__icon">
-          <MonitorSmartphone aria-hidden="true" />
-        </span>
-        <div>
-          <div className="security-card-heading__title sr-only">
-            <h3 id="sessions-heading">Active sessions</h3>
-            <span>{sessions.length}</span>
+      {inProfileSheet ? (
+        <h3
+          id="sessions-heading"
+          className="pf-devices-count"
+          aria-live="polite"
+        >
+          {sessions.length} active{" "}
+          {sessions.length === 1 ? "session" : "sessions"}
+        </h3>
+      ) : (
+        <div className="security-card-heading">
+          <span className="security-card-heading__icon">
+            <MonitorSmartphone aria-hidden="true" />
+          </span>
+          <div>
+            <div className="security-card-heading__title sr-only">
+              <h3 id="sessions-heading">Active sessions</h3>
+              <span>{sessions.length}</span>
+            </div>
+            <p>Devices currently signed in to your account.</p>
           </div>
-          <p>Devices currently signed in to your account.</p>
+          <div className="security-card-heading__action">{signOutAll}</div>
         </div>
-        <div className="security-card-heading__action">
-          <ConfirmationDialog
-            confirmLabel="Sign out everywhere"
-            description="Every signed-in device, including this one, will be signed out. You will need your password to sign in again."
-            onConfirm={async () => {
-              const result = await signOutEverywhereAction()
-              if (result.ok) {
-                await clearPrivateOfflineData()
-                router.push("/sign-in")
-              } else {
-                toast.error(result.error.message)
-              }
-            }}
-            title="Sign out of all devices?"
-            triggerLabel="Sign out all"
-            variant="destructive"
-          />
-        </div>
-      </div>
-
+      )}
       {sessions.length === 0 ? (
         <p className="security-sessions__empty">No active sessions found.</p>
       ) : (
@@ -665,6 +790,7 @@ function SessionsCard({
           ))}
         </ul>
       )}
+      {inProfileSheet && sessions.length > 0 ? signOutAll : null}
       {confirmingSession ? (
         <RevokeSessionModal
           deviceName={deviceLabel(confirmingSession.userAgent).name}
@@ -847,29 +973,64 @@ function RevokeSessionModal({
   )
 }
 
-function DataCard() {
+function DataLabel({
+  icon: Icon,
+  title,
+  detail,
+  tone = "blue",
+}: {
+  icon: typeof Mail
+  title: string
+  detail: string
+  tone?: "blue" | "mint" | "amber" | "red"
+}) {
+  return (
+    <>
+      <span className="pf-row__icon" data-tone={tone}>
+        <Icon aria-hidden="true" />
+      </span>
+      <span className="pf-row__copy">
+        <strong>{title}</strong>
+        <small>{detail}</small>
+      </span>
+    </>
+  )
+}
+export function DataCard({ compact = false }: { compact?: boolean }) {
+  if (compact)
+    return (
+      <AccountExportDialog
+        trigger={
+          <button type="button" className="pf-row">
+            <DataLabel
+              icon={Download}
+              title="Download my data"
+              detail="JSON archive and optional PDF summary."
+            />
+            <ChevronRight aria-hidden="true" className="pf-chevron" />
+          </button>
+        }
+      />
+    )
   return (
     <section aria-labelledby="export-heading" className="security-action-card">
       <span className="security-action-card__icon" data-tone="blue">
         <Download aria-hidden="true" />
       </span>
       <div className="security-action-card__copy">
-        <div className="security-action-card__meta">
-          <span>Your archive</span>
-          <small>JSON · Optional PDF</small>
-        </div>
         <h3 id="export-heading">Export your data</h3>
-        <p>
-          Your account, tasks, sessions, workspaces, sharing and consent
-          records.
-        </p>
+        <p>Download a copy of your tasks, sessions and account details.</p>
       </div>
       <AccountExportDialog />
     </section>
   )
 }
 
-export function ResetAccountDataCard() {
+export function ResetAccountDataCard({
+  compact = false,
+}: {
+  compact?: boolean
+}) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const handleReset = useCallback(async () => {
@@ -879,40 +1040,55 @@ export function ResetAccountDataCard() {
   }, [router])
 
   return (
-    <section
-      aria-labelledby="reset-data-heading"
-      className="security-action-card security-action-card--reset"
-    >
-      <span className="security-action-card__icon" data-tone="amber">
-        <RotateCcw aria-hidden="true" />
-      </span>
-      <div className="security-action-card__copy">
-        <div className="security-action-card__meta">
-          <span>Fresh start</span>
-          <small>Account stays active</small>
-        </div>
-        <h3 id="reset-data-heading">Reset tasks &amp; progress</h3>
-        <p>
-          Permanently clear quests, lists, labels, reminders, timers, files, and
-          XP while keeping your profile and sign-in.
-        </p>
-      </div>
-      <Button
-        className="security-action-card__button"
-        onClick={() => setOpen(true)}
-        type="button"
-        variant="outline"
-      >
-        <RotateCcw aria-hidden="true" />
-        Reset my data
-      </Button>
+    <>
+      {compact ? (
+        <button
+          className="pf-row"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <DataLabel
+            icon={RotateCcw}
+            tone="amber"
+            title="Reset tasks & progress"
+            detail="Clear tasks and history. Keep your account."
+          />
+          <ChevronRight aria-hidden="true" className="pf-chevron" />
+        </button>
+      ) : (
+        <section
+          aria-labelledby="reset-data-heading"
+          className="security-action-card security-action-card--reset"
+        >
+          <span className="security-action-card__icon" data-tone="amber">
+            <RotateCcw aria-hidden="true" />
+          </span>
+          <div className="security-action-card__copy">
+            <h3 id="reset-data-heading">Reset tasks &amp; progress</h3>
+            <p>
+              Clear all tasks, lists, reminders and XP. Your account and sign-in
+              stay.
+            </p>
+          </div>
+          <Button
+            className="security-action-card__button"
+            onClick={() => setOpen(true)}
+            type="button"
+            variant="outline"
+          >
+            <RotateCcw aria-hidden="true" />
+            Reset my data
+          </Button>
+        </section>
+      )}
       {open ? (
         <ResetAccountDataDialog
           onClose={() => setOpen(false)}
           onReset={handleReset}
         />
       ) : null}
-    </section>
+    </>
   )
 }
 
@@ -1020,45 +1196,66 @@ export function ResetAccountDataDialog({
 }
 
 export function DeleteAccountCard({
+  compact = false,
   hasPassword = true,
 }: Readonly<{
+  compact?: boolean
   hasPassword?: boolean
 }>) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  // Stable so the dialog's completion effect does not re-fire on re-render.
   // router.replace keeps the deleted-account landing out of history so
   // pressing Back doesn't attempt to revisit the now-gone /profile page.
   const handleDeleted = useCallback(async () => {
-    await clearPrivateOfflineData()
+    await clearPrivateOfflineData().catch(() => {
+      toast.error("Offline data could not be cleared on this device.")
+    })
     router.replace("/sign-out?reason=deleted")
   }, [router])
 
   return (
-    <section
-      aria-labelledby="danger-heading"
-      className="security-action-card security-action-card--danger"
-    >
-      <span className="security-action-card__icon" data-tone="red">
-        <Trash2 aria-hidden="true" />
-      </span>
-      <div className="security-action-card__copy">
-        <div className="security-action-card__meta">
-          <span>Danger zone</span>
-          <small>Permanent</small>
-        </div>
-        <h3 id="danger-heading">Delete account</h3>
-        <p>Erase your workspace and every connected record forever.</p>
-      </div>
-      <Button
-        className="security-action-card__button"
-        onClick={() => setOpen(true)}
-        type="button"
-        variant="destructive"
-      >
-        <Trash2 aria-hidden="true" />
-        Delete my account
-      </Button>
+    <>
+      {compact ? (
+        <button
+          className="pf-row"
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <DataLabel
+            icon={Trash2}
+            tone="red"
+            title="Delete account"
+            detail="Permanently erase your account and data."
+          />
+          <ChevronRight aria-hidden="true" className="pf-chevron" />
+        </button>
+      ) : (
+        <section
+          aria-labelledby="danger-heading"
+          className="security-action-card security-action-card--danger"
+        >
+          <span className="security-action-card__icon" data-tone="red">
+            <Trash2 aria-hidden="true" />
+          </span>
+          <div className="security-action-card__copy">
+            <h3 id="danger-heading">Delete account</h3>
+            <p>
+              Permanently erase your account and everything in it. This can’t be
+              undone.
+            </p>
+          </div>
+          <Button
+            className="security-action-card__button"
+            onClick={() => setOpen(true)}
+            type="button"
+            variant="destructive"
+          >
+            <Trash2 aria-hidden="true" />
+            Delete my account
+          </Button>
+        </section>
+      )}
       {open ? (
         <DeleteAccountDialog
           hasPassword={hasPassword}
@@ -1066,7 +1263,7 @@ export function DeleteAccountCard({
           onDeleted={handleDeleted}
         />
       ) : null}
-    </section>
+    </>
   )
 }
 
@@ -1079,13 +1276,15 @@ export function DeleteAccountDialog({
   onClose: () => void
   onDeleted: () => Promise<void> | void
 }>) {
-  const [state, action] = useActionState(deleteAccountAction, null)
-
-  useEffect(() => {
-    if (state?.ok) {
-      void onDeleted()
-    }
-  }, [onDeleted, state])
+  // Session invalidation can unmount the dialog before its effects run.
+  const [state, action, pending] = useActionState(
+    async (previous: DeleteAccountState, form: FormData) => {
+      const result = await deleteAccountAction(previous, form)
+      if (result?.ok) await onDeleted()
+      return result
+    },
+    null,
+  )
 
   useEffect(() => {
     const viewport = document.getElementById("app-device-viewport")
@@ -1104,6 +1303,7 @@ export function DeleteAccountDialog({
       hasPassword={hasPassword}
       onClose={onClose}
       state={state}
+      pending={pending}
       action={action}
     />,
     portalContainer,
@@ -1111,6 +1311,7 @@ export function DeleteAccountDialog({
 }
 
 function DeleteAccountDialogInner({
+  pending,
   hasPassword,
   onClose,
   state,
@@ -1118,11 +1319,10 @@ function DeleteAccountDialogInner({
 }: Readonly<{
   hasPassword: boolean
   onClose: () => void
+  pending: boolean
   state: DeleteAccountState
   action: (formData: FormData) => void
 }>) {
-  const { pending } = useFormStatus()
-
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       // Block Escape while the deletion request is in-flight.

@@ -16,6 +16,7 @@ import {
   createQuest,
   editQuest,
   editQuestSchedule,
+  emptyTrash,
   permanentlyDeleteQuest,
   reopenQuest,
   reorderQuests,
@@ -30,7 +31,8 @@ import {
   parseCreateQuestForm,
   parseEditQuestForm,
   parseEditQuestSchedule,
-  parseRestoreQuestSchedule,
+  parseRescheduleQuest,
+  parseRestoreQuest,
   questTransitionSchema,
   questReorderSchema,
 } from "@/features/quests/validation/quest-validation"
@@ -98,6 +100,21 @@ function runQuestMutation<T>(
   })
 }
 
+function questFormFields(formData: FormData) {
+  return {
+    customType: formData.get("customType") || undefined,
+    description: formData.get("description"),
+    dueAt: formData.get("dueAt"),
+    parentTaskId: formData.get("parentTaskId"),
+    priority: formData.get("priority"),
+    projectId: formData.get("projectId"),
+    recurrenceRule: formData.get("recurrenceRule"),
+    startAt: formData.get("startAt"),
+    taskType: formData.get("taskType") || undefined,
+    title: formData.get("title"),
+  }
+}
+
 export async function createQuestAction(
   _previousState: QuestActionState,
   formData: FormData,
@@ -105,18 +122,7 @@ export async function createQuestAction(
   const access = await requireWorkspaceAccess()
   const settings = await getUserSettings(access)
   const parsed = parseCreateQuestForm(
-    {
-      customType: formData.get("customType") || undefined,
-      description: formData.get("description"),
-      dueAt: formData.get("dueAt"),
-      parentTaskId: formData.get("parentTaskId"),
-      priority: formData.get("priority"),
-      projectId: formData.get("projectId"),
-      recurrenceRule: formData.get("recurrenceRule"),
-      startAt: formData.get("startAt"),
-      taskType: formData.get("taskType") || undefined,
-      title: formData.get("title"),
-    },
+    questFormFields(formData),
     settings.timezone,
   )
 
@@ -152,7 +158,7 @@ export async function rescheduleMissedQuestAction(
 ) {
   const access = await requireWorkspaceAccess()
   const settings = await getUserSettings(access)
-  const parsed = parseRestoreQuestSchedule(input, settings.timezone)
+  const parsed = parseRescheduleQuest(input, settings.timezone)
   if (!parsed.success)
     return validationFailure("Choose a future start and deadline.", {})
   return runQuestMutation(access.userId, lifecyclePaths, () =>
@@ -168,18 +174,9 @@ export async function editQuestAction(
   const settings = await getUserSettings(access)
   const parsed = parseEditQuestForm(
     {
-      customType: formData.get("customType") || undefined,
-      description: formData.get("description"),
-      dueAt: formData.get("dueAt"),
+      ...questFormFields(formData),
       expectedVersion: formData.get("expectedVersion"),
-      parentTaskId: formData.get("parentTaskId"),
-      priority: formData.get("priority"),
-      projectId: formData.get("projectId"),
       questId: formData.get("questId"),
-      recurrenceRule: formData.get("recurrenceRule"),
-      startAt: formData.get("startAt"),
-      taskType: formData.get("taskType") || undefined,
-      title: formData.get("title"),
     },
     settings.timezone,
   )
@@ -305,6 +302,18 @@ export async function restoreQuestAction(
   )
 }
 
+export async function emptyTrashAction(
+  revision: string,
+): Promise<ActionResult<{ count: number }>> {
+  const access = await requireWorkspaceAccess()
+  if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) {
+    return validationFailure("Refresh Trash and try again.", {})
+  }
+  return runQuestMutation(access.userId, [...lifecyclePaths, "/trash"], () =>
+    emptyTrash(getDatabase(), access, revision),
+  )
+}
+
 export async function permanentlyDeleteQuestAction(
   input: QuestTransitionInput,
 ): Promise<ActionResult<QuestMutationSummary>> {
@@ -328,17 +337,12 @@ export async function restoreQuestWithScheduleAction(
 ): Promise<ActionResult<QuestMutationSummary>> {
   const access = await requireWorkspaceAccess()
   const settings = await getUserSettings(access)
-  const parsed = parseRestoreQuestSchedule(
-    input,
-    settings.timezone,
-    new Date(),
-    { sameDayOnly: true },
-  )
+  const parsed = parseRestoreQuest(input, settings.timezone, new Date())
 
   if (!parsed.success) {
     return validationFailure(
       "Choose future start and due times later today.",
-      parsed.error.flatten().fieldErrors,
+      parsed.fieldErrors,
     )
   }
 

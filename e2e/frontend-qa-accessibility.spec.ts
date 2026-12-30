@@ -44,26 +44,37 @@ test.describe("Phase 9 — Frontend, UX, Forms & Accessibility Audit", () => {
 
     const emailInput = page.getByLabel("Email")
     const passwordInput = page.getByLabel("Password", { exact: true })
-    const submitButton = page.getByRole("button", { name: "Enter" })
+    const submitButton = page.locator('form button[type="submit"]')
 
     await emailInput.fill("test-user-rate-check@example.com")
     await passwordInput.fill("ValidPassword1234!")
 
-    // Rapid double click on submit button
-    await submitButton.dblclick()
+    let submissions = 0
+    const response = Promise.withResolvers<void>()
+    await page.route("**/sign-in?mode=login", async (route) => {
+      if (route.request().method() === "POST") {
+        submissions++
+        await response.promise
+      }
+      await route.continue()
+    })
 
-    // Button should enter disabled / pending state during submission
-    // and not trigger multiple divergent navigation events
+    try {
+      await submitButton.dblclick()
+      await expect(submitButton).toBeDisabled()
+      await expect.poll(() => submissions).toBe(1)
+    } finally {
+      response.resolve()
+    }
+
+    await expect(page.getByRole("alert").first()).toBeVisible()
     await expect(page).toHaveURL(/\/sign-in/u)
   })
 
   // ─── 3. MODAL FOCUS TRAPPING & KEYBOARD INTERACTION (ENTER / ESCAPE) ───
   test("3. Command Menu Opens via Keyboard, Traps Focus, and Closes on Escape", async ({
-    browser,
+    page,
   }) => {
-    const context = await browser.newContext()
-    const page = await context.newPage()
-
     // Register a user to access the authenticated shell
     const email = `qa-shell-${randomUUID().slice(0, 8)}@example.com`
     await page.goto("/sign-up")
@@ -74,11 +85,17 @@ test.describe("Phase 9 — Frontend, UX, Forms & Accessibility Audit", () => {
       .fill("ValidPassword1234!")
     await page.locator("#termsAccepted").check()
     await page.locator("#privacyNoticeAcknowledged").check()
-    await page.getByRole("button", { name: "Create" }).click()
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click()
     await completeEmailVerification(page)
     await expect(page).toHaveURL(/\/today$/u)
 
     // Open Command Menu using Cmd+K / Ctrl+K keyboard shortcut
+    const profile = page
+      .getByRole("navigation", { name: "Primary navigation" })
+      .getByRole("link", { name: "Profile" })
+    await profile.focus()
     await page.keyboard.press("Control+k")
     const commandDialog = page.getByRole("dialog", { name: "Command menu" })
     await expect(commandDialog).toBeVisible({ timeout: 10_000 })
@@ -89,16 +106,16 @@ test.describe("Phase 9 — Frontend, UX, Forms & Accessibility Audit", () => {
 
     // Verify Tab navigation stays inside the modal (Focus Trapping)
     await page.keyboard.press("Tab")
-    const focusedTag = await page.evaluate(
-      () => document.activeElement?.tagName,
-    )
-    expect(["A", "BUTTON", "INPUT"]).toContain(focusedTag)
+    expect(
+      await commandDialog.evaluate((dialog) =>
+        dialog.contains(document.activeElement),
+      ),
+    ).toBe(true)
 
     // Verify Escape key closes the command dialog and restores focus
     await page.keyboard.press("Escape")
     await expect(commandDialog).toBeHidden()
-
-    await context.close()
+    await expect(profile).toBeFocused()
   })
 
   // ─── 4. ACCESSIBILITY: SEMANTIC HTML & ACCESSIBLE FORM LABELS ───
@@ -142,7 +159,7 @@ test.describe("Phase 9 — Frontend, UX, Forms & Accessibility Audit", () => {
     await page.waitForLoadState("networkidle")
 
     // Click submit with empty form fields to trigger client/server validation errors
-    await page.getByRole("button", { name: "Enter" }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
 
     // Form errors must use role="alert" or aria-live for assistive tech
     const alerts = page.locator('[role="alert"]')

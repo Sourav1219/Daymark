@@ -1,6 +1,5 @@
 "use client"
 
-import { useCallback } from "react"
 import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -33,26 +32,20 @@ export function BackButton({
 }: BackButtonProps) {
   const router = useRouter()
 
-  const handleClick = useCallback(
-    (event: React.MouseEvent) => {
-      // If there's at least one history entry before this page we can pop it.
-      // window.history.length is 1 when the page was opened cold (new tab,
-      // direct URL), and 2+ when the user navigated from somewhere.
-      if (typeof window !== "undefined" && window.history.length > 1) {
-        event.preventDefault()
-        router.back()
-      }
-      // Otherwise let the default <Link> navigation take over.
-    },
-    [router],
-  )
-
   return (
     <Link
       aria-label={ariaLabel}
       className={className}
       href={fallbackHref}
-      onClick={handleClick}
+      onNavigate={(event) => {
+        const { navigation } = window as Window & {
+          navigation?: { canGoBack: boolean }
+        }
+        const canGoBack = navigation?.canGoBack ?? window.history.length > 1
+        if (!canGoBack) return
+        event.preventDefault()
+        router.back()
+      }}
     >
       {children}
       <span className="sr-only">{ariaLabel}</span>

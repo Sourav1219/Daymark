@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   calculateNextOccurrence,
+  calculateNextSeriesOccurrence,
   normalizeRecurrenceRule,
 } from "@/features/reminders/domain/recurrence"
 import { parseZonedLocalDateTime } from "@/features/reminders/domain/timezone"
@@ -53,6 +54,27 @@ describe("RFC 5545 recurrence calculations", () => {
     ).toBe("2026-02-02T09:00:00.000Z")
     expect(
       calculateNextOccurrence("RRULE:FREQ=DAILY;COUNT=1", "UTC", anchor),
+    ).toBeNull()
+  })
+
+  it("keeps COUNT across persisted successors and elapsed occurrences", () => {
+    const anchor = new Date("2026-01-05T09:00:00.000Z")
+    const after = new Date("2026-01-06T10:00:00.000Z")
+    const rule = "RRULE:FREQ=DAILY;COUNT=3"
+    const next = calculateNextSeriesOccurrence(rule, "UTC", anchor, after)
+
+    expect(next).toEqual({
+      at: new Date("2026-01-07T09:00:00.000Z"),
+      sequence: 2,
+    })
+    expect(
+      calculateNextSeriesOccurrence(
+        rule,
+        "UTC",
+        next!.at,
+        next!.at,
+        next!.sequence,
+      ),
     ).toBeNull()
   })
 

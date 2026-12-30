@@ -1,223 +1,133 @@
-import {
-  ArrowUp,
-  CalendarDays,
-  Flame,
-  History,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Trophy,
-} from "lucide-react"
+import "@/app/styles/progress-redesign.css"
 
-import "@/app/styles/progress-page.css"
+import { SkeletonLine } from "@/components/system/skeleton-line"
 
-import { LoadingPlaceholder } from "@/components/system/loading-placeholder"
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const
 
+/**
+ * Progress while it loads, built from the page's own elements so each part
+ * is the size and in the place of what replaces it. Fixed words show as
+ * they are; every number waits as a bar.
+ */
 export function ProgressLoadingState() {
   return (
     <div
-      aria-label="Loading Your progress"
-      className="progress-page exact-route-loading"
+      aria-label="Loading Progress"
+      className="pg exact-route-loading"
       role="status"
     >
-      <span className="sr-only">Loading Your progress</span>
-      <header className="progress-header">
-        <div>
-          <span>Personal growth</span>
-          <h2>Your progress</h2>
-          <p>Every completed task adds to your momentum.</p>
-        </div>
+      <span className="sr-only">Loading Progress</span>
+      <header className="pg-head">
+        <h1>Progress</h1>
+        <p>
+          <SkeletonLine width="13rem" />
+        </p>
       </header>
 
-      <section aria-hidden="true" className="progress-summary-card">
-        <span className="progress-summary-card__orb progress-summary-card__orb--one" />
-        <span className="progress-summary-card__orb progress-summary-card__orb--two" />
-        <div className="progress-summary-card__topline">
-          <div className="progress-summary-card__identity">
-            <span className="progress-summary-card__crest">
-              <Sparkles />
-            </span>
-            <div>
-              <span>All-time progress</span>
-              <strong>Built one task at a time</strong>
-            </div>
-          </div>
-          <span className="progress-summary-card__level-badge">
-            <ArrowUp />{" "}
-            <LoadingPlaceholder className="exact-loading__percent" />
+      <section aria-hidden="true" className="pg-card pg-level">
+        <span className="pg-ring">
+          <svg viewBox="0 0 96 96">
+            <circle className="pg-ring__track" cx="48" cy="48" r="42" />
+          </svg>
+          <span className="pg-ring__face">
+            <strong>
+              <SkeletonLine width="1.1em" />
+            </strong>
+            <small>Level</small>
+          </span>
+        </span>
+        <div className="pg-level__copy">
+          <strong>
+            <SkeletonLine width="9rem" />
+          </strong>
+          <span>
+            <SkeletonLine width="11rem" />
           </span>
         </div>
-        <div className="progress-level">
-          <div className="progress-level__headline">
-            <div className="progress-level__current">
-              <span>Current level</span>
-              <strong>
-                <LoadingPlaceholder className="exact-loading__level" />
-              </strong>
-            </div>
-            <div className="progress-level__target">
-              <span>Next milestone</span>
-              <strong>
-                Level{" "}
-                <LoadingPlaceholder className="exact-loading__inline-number" />
-              </strong>
-              <small>
-                <LoadingPlaceholder className="exact-loading__inline-value" />{" "}
-                points away
-              </small>
-            </div>
+      </section>
+
+      <section aria-hidden="true" className="pg-card pg-week">
+        <div className="pg-card__head">
+          <h2>This week</h2>
+          <span>
+            <SkeletonLine width="6rem" />
+          </span>
+        </div>
+        <ol className="pg-week__bars">
+          {weekdays.map((day, index) => (
+            <li key={index}>
+              <span className="pg-week__track">
+                <span className="pg-week__bar" data-empty="true" />
+              </span>
+              <span className="pg-week__day">{day}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <div aria-hidden="true" className="pg-pair">
+        <section className="pg-card pg-tile">
+          <div className="pg-tile__top">
+            <h2 className="pg-tile__label">Today</h2>
           </div>
-          <div className="progress-meter progress-meter--level">
-            <span />
-          </div>
-          <div className="progress-level__footer">
-            <span>
-              <LoadingPlaceholder className="exact-loading__inline-value" />{" "}
-              points
-            </span>
-            <span>
-              <LoadingPlaceholder className="exact-loading__inline-value" />{" "}
-              complete
-            </span>
-          </div>
-          <p className="progress-level__hint">
-            <Sparkles /> Every completed task moves you forward.
+          <p className="pg-tile__value">
+            <SkeletonLine width="3.5rem" />
           </p>
-        </div>
-      </section>
-
-      <section aria-hidden="true" className="progress-section">
-        <div className="progress-section__heading">
-          <div>
-            <span>Keep moving</span>
-            <h2>Your momentum</h2>
-            <p>Goals reset in your local timezone.</p>
-          </div>
-        </div>
-        <div className="progress-pace-grid">
-          <ProgressMeasureLoading icon="target" label="Today" tone="daily" />
-          <ProgressMeasureLoading
-            icon="calendar"
-            label="This week"
-            tone="weekly"
-          />
-        </div>
-        <article className="progress-streak-card" data-active="false">
-          <span className="progress-streak-card__orb progress-streak-card__orb--one" />
-          <span className="progress-streak-card__orb progress-streak-card__orb--two" />
-          <div className="progress-streak-card__intro">
-            <span className="progress-streak-card__icon">
-              <Flame />
-              <Sparkles />
+          <span className="pg-tile__note">points</span>
+          <span className="pg-meter pg-meter--small" />
+        </section>
+        <section className="pg-card pg-tile">
+          <div className="pg-tile__top">
+            <h2 className="pg-tile__label">Streak</h2>
+            <span className="pg-tile__best">
+              <SkeletonLine width="2.6rem" />
             </span>
-            <div>
-              <span>Consistency streak</span>
-              <h3>Building your momentum</h3>
-              <p>Complete at least one task each day to keep it alive.</p>
-            </div>
           </div>
-          <dl>
-            <div data-primary="true">
-              <dt>
-                <Flame /> Current
-              </dt>
-              <dd>
-                <strong>
-                  <LoadingPlaceholder className="exact-loading__streak" />
-                </strong>
-                <span>days</span>
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <Trophy /> Best
-              </dt>
-              <dd>
-                <strong>
-                  <LoadingPlaceholder className="exact-loading__streak" />
-                </strong>
-                <span>days</span>
-              </dd>
-            </div>
-          </dl>
-          <div className="progress-streak-card__note">
-            <CalendarDays />
-            <span>One completion today protects your current run.</span>
-          </div>
-        </article>
-      </section>
-
-      <section aria-hidden="true" className="progress-history">
-        <div className="progress-section__heading">
-          <div>
-            <span>Recent wins</span>
-            <h2>Progress history</h2>
-          </div>
-          <div className="progress-history-badge">
-            <History />
-            <span>Activity log</span>
-          </div>
-        </div>
-        <div className="progress-history-days">
-          <section className="progress-history-day">
-            <div className="progress-history-day__heading">
-              <div>
-                <CalendarDays />
-                <LoadingPlaceholder className="exact-loading__history-date" />
-              </div>
-              <LoadingPlaceholder className="exact-loading__history-points" />
-            </div>
-            <ol className="progress-timeline">
-              <li data-positive="true">
-                <span className="progress-timeline__marker">
-                  <TrendingUp />
-                </span>
-                <div className="progress-timeline__body">
-                  <LoadingPlaceholder className="exact-loading__line exact-loading__line--title" />
-                  <LoadingPlaceholder className="exact-loading__line exact-loading__line--body" />
-                </div>
-                <LoadingPlaceholder className="exact-loading__history-points" />
+          <p className="pg-tile__value">
+            <SkeletonLine width="4.5rem" />
+          </p>
+          <ol className="pg-streak-days">
+            {weekdays.map((day, index) => (
+              <li data-state="ahead" key={index}>
+                <span />
+                {day[0]}
               </li>
-            </ol>
-          </section>
+            ))}
+          </ol>
+        </section>
+      </div>
+
+      <section aria-hidden="true" className="pg-wins">
+        <h2 className="pg-wins__title">Recent wins</h2>
+        <div className="pg-wins__day">
+          <div className="pg-wins__day-head">
+            <h3>
+              <SkeletonLine width="3rem" />
+            </h3>
+            <span>
+              <SkeletonLine width="4rem" />
+            </span>
+          </div>
+          <ol className="pg-card pg-wins__list">
+            {["70%", "40%"].map((width) => (
+              <li key={width}>
+                <span className="pg-win-icon" />
+                <div>
+                  <span className="pg-skel-title">
+                    <SkeletonLine width={width} />
+                  </span>
+                  <span>
+                    <SkeletonLine width="8rem" />
+                  </span>
+                </div>
+                <strong>
+                  <SkeletonLine width="1.8rem" />
+                </strong>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     </div>
-  )
-}
-
-function ProgressMeasureLoading({
-  icon,
-  label,
-  tone,
-}: Readonly<{
-  icon: "calendar" | "target"
-  label: string
-  tone: "daily" | "weekly"
-}>) {
-  const Icon = icon === "target" ? Target : CalendarDays
-
-  return (
-    <article className="progress-pace-card" data-tone={tone}>
-      <div className="progress-pace-card__topline">
-        <span className="progress-pace-card__icon">
-          <Icon />
-        </span>
-        <LoadingPlaceholder className="exact-loading__percent" />
-      </div>
-      <div>
-        <h3>{label}</h3>
-        <p>
-          <strong>
-            <LoadingPlaceholder className="exact-loading__inline-number" />
-          </strong>{" "}
-          points
-        </p>
-        <small>Earned from scheduled tasks</small>
-      </div>
-      <div className="progress-meter progress-meter--compact">
-        <span />
-      </div>
-    </article>
   )
 }

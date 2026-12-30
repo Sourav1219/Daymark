@@ -1,20 +1,20 @@
 "use client"
 
-import { Suspense } from "react"
 import { usePathname } from "next/navigation"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
 import { BottomTabBar } from "@/components/shell/bottom-tab-bar"
 import "@/app/styles/route-loading.css"
 import {
   AboutLoadingState,
   ContactLoadingState,
   GatesLoadingState,
-  PrivacyCentreLoadingState,
   SettingsLoadingState,
   TermsLoadingState,
   WorkspaceLoadingState,
 } from "@/components/system/management-loading-states"
 import { PageSkeleton } from "@/components/system/page-skeleton"
+import { PrivacyCentreLoadingState } from "@/features/privacy/ui/privacy-loading-state"
 import { ProfileLoadingState } from "@/features/authentication/ui/profile-loading-state"
 import { ProgressLoadingState } from "@/features/progression/components/progress-loading-state"
 import { QuestLoadingState } from "@/features/quests/components/quest-loading-state"
@@ -89,26 +89,6 @@ export function RouteLoadingScreen() {
   )
 }
 
-export function RootRouteLoadingScreen() {
-  return (
-    <Suspense fallback={<NeutralRouteLoadingScreen />}>
-      <RouteLoadingScreen />
-    </Suspense>
-  )
-}
-
-function NeutralRouteLoadingScreen() {
-  return (
-    <div className="app-stage">
-      <div className="device-frame">
-        <main className="device-main">
-          <PageSkeleton />
-        </main>
-      </div>
-    </div>
-  )
-}
-
 function PublicRouteLoading({ pathname }: Readonly<{ pathname: string }>) {
   const label = pathname.includes("sign")
     ? "Opening your account"
@@ -118,10 +98,7 @@ function PublicRouteLoading({ pathname }: Readonly<{ pathname: string }>) {
 
   return (
     <main aria-label={label} className="public-route-loading" role="status">
-      <span aria-hidden="true" className="public-route-loading__mark">
-        T
-      </span>
-      <strong>Traketo</strong>
+      <BrandLockup size={44} />
       <p>{label}</p>
     </main>
   )

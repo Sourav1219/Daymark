@@ -5,17 +5,25 @@ import { and, desc, eq, gte, lte, or, sql } from "drizzle-orm"
 import type { DatabaseExecutor } from "@/db/client"
 import { timerSessions } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
-import type { TimerSessionStatus } from "@/features/timer/domain/types"
+import type {
+  TimerFocusInterval,
+  TimerMode,
+  TimerSessionStatus,
+  TimerSettings,
+} from "@/features/timer/domain/types"
 
 export type TimerSessionRecord = Readonly<{
   accumulatedMs: number
   createdAt: Date
+  durationMinutes: number | null
   endedAt: Date | null
   id: string
   lastStartedAt: Date | null
+  mode: TimerMode | null
   startedAt: Date
   status: TimerSessionStatus
   subject: string
+  suspendedAt: Date | null
   updatedAt: Date
   version: number
 }>
@@ -23,12 +31,15 @@ export type TimerSessionRecord = Readonly<{
 const selection = {
   accumulatedMs: timerSessions.accumulatedMs,
   createdAt: timerSessions.createdAt,
+  durationMinutes: timerSessions.durationMinutes,
   endedAt: timerSessions.endedAt,
   id: timerSessions.id,
   lastStartedAt: timerSessions.lastStartedAt,
+  mode: timerSessions.mode,
   startedAt: timerSessions.startedAt,
   status: timerSessions.status,
   subject: timerSessions.subject,
+  suspendedAt: timerSessions.suspendedAt,
   updatedAt: timerSessions.updatedAt,
   version: timerSessions.version,
 }
@@ -138,46 +149,58 @@ export async function listDailyStudySummaryRecords(
   access: AccessContext,
   timezone: string,
   since: Date,
+  until?: Date,
 ) {
   const rows = await database.execute(sql`
     with completed as (
-      select started_at, ended_at, accumulated_ms
+      select started_at, ended_at, accumulated_ms, focus_intervals
       from ${timerSessions}
       where workspace_id = ${access.workspaceId}::uuid
         and user_id = ${access.userId}::uuid
         and status = 'completed'
+        and mode is distinct from 'short-break'
         and ended_at is not null
         and ended_at >= ${since.toISOString()}::timestamptz
+        ${until ? sql`and started_at < ${until.toISOString()}::timestamptz` : sql``}
+    ), active_spans as (
+      select span."startAt" as started_at, span."endAt" as ended_at, 1::numeric as weight
+      from completed
+      cross join lateral jsonb_to_recordset(coalesce(focus_intervals, '[]'::jsonb))
+        as span("startAt" timestamptz, "endAt" timestamptz)
+      union all
+      select started_at, ended_at,
+        accumulated_ms / nullif(extract(epoch from (ended_at - started_at)) * 1000, 0) as weight
+      from completed
+      where focus_intervals is null and accumulated_ms > 0
     ), segments as (
       select
-        completed.*,
+        active_spans.weight,
         local_day,
         greatest(
-          completed.started_at,
+          active_spans.started_at,
           local_day at time zone ${timezone}
         ) as segment_start,
         least(
-          completed.ended_at,
+          active_spans.ended_at,
           (local_day + interval '1 day') at time zone ${timezone}
         ) as segment_end
-      from completed
+      from active_spans
       cross join lateral generate_series(
-        date_trunc('day', timezone(${timezone}, completed.started_at)),
-        date_trunc('day', timezone(${timezone}, completed.ended_at)),
+        date_trunc('day', timezone(${timezone}, active_spans.started_at)),
+        date_trunc('day', timezone(${timezone}, active_spans.ended_at)),
         interval '1 day'
       ) as local_day
+    ), duration_by_day as (
+      select local_day, round(sum(extract(epoch from (segment_end - segment_start)) * 1000 * weight))::bigint as total
+      from segments where segment_end > segment_start group by local_day
+    ), count_by_day as (
+      select date_trunc('day', timezone(${timezone}, ended_at)) as local_day, count(*)::integer as total
+      from completed group by 1
     )
-    select
-      to_char(local_day, 'YYYY-MM-DD') as "localDate",
-      count(*) filter (
-        where date_trunc('day', timezone(${timezone}, ended_at)) = local_day
-      )::integer as "sessionCount",
-      round(sum(
-        greatest(0, extract(epoch from (segment_end - segment_start)) * 1000)
-      ))::bigint as "totalMs"
-    from segments
-    where segment_end > segment_start
-    group by local_day
+    select to_char(local_day, 'YYYY-MM-DD') as "localDate",
+      coalesce(count_by_day.total, 0) as "sessionCount",
+      coalesce(duration_by_day.total, 0) as "totalMs"
+    from duration_by_day full join count_by_day using (local_day)
     order by local_day desc
   `)
 
@@ -193,10 +216,13 @@ export async function createTimerSessionRecord(
   access: AccessContext,
   subject: string,
   now: Date,
+  settings: TimerSettings = { mode: "pomodoro", durationMinutes: 25 },
 ) {
   const [record] = await database
     .insert(timerSessions)
     .values({
+      ...settings,
+      focusIntervals: [],
       lastStartedAt: now,
       startedAt: now,
       subject,
@@ -207,6 +233,16 @@ export async function createTimerSessionRecord(
     .returning(selection)
 
   return record ?? null
+}
+
+/** Add the run being closed, while leaving older sessions without intervals readable. */
+export function closeTimerFocusInterval(endedAt: Date) {
+  const end = sql`${endedAt.toISOString()}::timestamptz`
+  return sql<readonly TimerFocusInterval[] | null>`case
+    when ${timerSessions.focusIntervals} is null or ${timerSessions.lastStartedAt} is null
+      or ${timerSessions.lastStartedAt} >= ${end} then ${timerSessions.focusIntervals}
+    else ${timerSessions.focusIntervals} || jsonb_build_array(jsonb_build_object('startAt', ${timerSessions.lastStartedAt}, 'endAt', ${end}))
+  end`
 }
 
 export async function updateTimerSessionRecord(
@@ -220,6 +256,7 @@ export async function updateTimerSessionRecord(
     sessionId: string
     status?: TimerSessionStatus
     subject?: string
+    suspendedAt?: Date | null
     updatedAt: Date
   }>,
 ) {
@@ -233,8 +270,18 @@ export async function updateTimerSessionRecord(
       ...(input.lastStartedAt === undefined
         ? {}
         : { lastStartedAt: input.lastStartedAt }),
+      ...(input.lastStartedAt === null
+        ? {
+            focusIntervals: closeTimerFocusInterval(
+              input.endedAt ?? input.updatedAt,
+            ),
+          }
+        : {}),
       ...(input.status === undefined ? {} : { status: input.status }),
       ...(input.subject === undefined ? {} : { subject: input.subject }),
+      ...(input.status === undefined
+        ? {}
+        : { suspendedAt: input.suspendedAt ?? null }),
       updatedAt: input.updatedAt,
       version: input.expectedVersion + 1,
     })

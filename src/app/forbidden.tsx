@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 import { SessionExpiredCard } from "@/features/authentication/ui/session-expired-card"
+import { SwitchAccountButton } from "@/features/authentication/ui/switch-account-button"
 
 export const metadata: Metadata = {
   title: "Access Denied",
@@ -22,8 +23,7 @@ export default function Forbidden() {
       eyebrow="403 · Access Denied"
       heading="This workspace is outside your access boundary."
       securityNote="If you believe you should have access, ask the workspace owner to invite your account."
-      switchAccountHref="/sign-out"
-      switchAccountLabel="Sign in with another account"
+      switchAccountControl={<SwitchAccountButton />}
       switchAccountText="Looking for a different account?"
     />
   )

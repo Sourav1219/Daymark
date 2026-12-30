@@ -18,6 +18,7 @@ const policies = {
   groupStudyJoin: { requests: 10, window: "60 s" },
   offlineMutation: { requests: 30, window: "60 s" },
   pushSubscription: { requests: 10, window: "60 s" },
+  shellStatus: { requests: 30, window: "60 s" },
   timerHeartbeat: { requests: 6, window: "60 s" },
   timerStart: { requests: 20, window: "60 s" },
 } as const satisfies Record<

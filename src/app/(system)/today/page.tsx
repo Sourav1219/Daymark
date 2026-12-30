@@ -4,7 +4,6 @@ import { Suspense } from "react"
 import { requireWorkspaceAccess } from "@/features/authentication/server/authorization"
 import { TodayView } from "@/features/today/components/today-view"
 import { parseQuestFilters } from "@/features/quests/validation/quest-validation"
-import { parseQuestPage } from "@/features/quests/domain/types"
 import { TodayLoadingState } from "@/features/today/components/today-loading-state"
 
 export const metadata: Metadata = { title: "Home" }
@@ -28,7 +27,6 @@ export default async function TodayPage({ searchParams }: TodayPageProps) {
         access={access}
         filters={filters}
         focusedQuestId={focusedQuestId}
-        page={parseQuestPage(params.page)}
         requestedDate={requestedDate}
       />
     </Suspense>

@@ -15,10 +15,13 @@ function browserTimezone() {
 
 export function AutomaticTimezone({
   confirmed,
+  manual = false,
   timezone,
   version,
 }: Readonly<{
   confirmed: boolean
+  /** The user picked a timezone in Settings; never override it. */
+  manual?: boolean
   timezone: string
   version: number
 }>) {
@@ -32,6 +35,7 @@ export function AutomaticTimezone({
 
   useEffect(() => {
     if (
+      manual ||
       !detectedTimezone ||
       (confirmed && detectedTimezone === timezone) ||
       attempted.current === detectedTimezone
@@ -46,7 +50,7 @@ export function AutomaticTimezone({
     }).then((result) => {
       if (result.ok) router.refresh()
     })
-  }, [confirmed, detectedTimezone, router, timezone, version])
+  }, [confirmed, detectedTimezone, manual, router, timezone, version])
 
   return null
 }

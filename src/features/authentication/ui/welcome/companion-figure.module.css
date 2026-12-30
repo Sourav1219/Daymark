@@ -1,0 +1,22 @@
+.happyEye.happyEye {
+  height: 13px;
+  margin-block-start: 6px;
+  border: solid var(--ink);
+  border-width: 3px 2px 0;
+  border-radius: 50% 50% 22% 22%;
+  background: transparent;
+  box-shadow: none;
+}
+
+.happyEye.happyEye::before,
+.happyEye.happyEye::after {
+  display: none;
+}
+
+.happySmile.happySmile {
+  height: 11px;
+  border: 0;
+  border-radius: 3px 3px 50% 50%;
+  background:
+    radial-gradient(ellipse at 51% 110%, #f79d93 40%, transparent 44%), #704145;
+}

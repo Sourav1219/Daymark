@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
+import * as trashNotice from "./task-trash-notice"
+import * as completionMotion from "./completion-motion"
 import { TodayTasks } from "@/features/today/components/today-tasks"
 import { taskCompletionUndoEvent } from "@/features/quests/domain/quest-links"
 
@@ -10,6 +12,7 @@ const navigation = vi.hoisted(() => ({
   refresh: vi.fn(),
   replace: vi.fn(),
 }))
+const celebrate = vi.hoisted(() => vi.fn())
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/today",
@@ -29,9 +32,135 @@ vi.mock("@/features/quests/application/actions", () => ({
 vi.mock(
   "@/features/quests/components/task-completion-celebration-provider",
   () => ({
-    useTaskCompletionCelebration: () => vi.fn(),
+    useTaskCompletionCelebration: () => celebrate,
   }),
 )
+
+afterEach(() => {
+  celebrate.mockClear()
+  vi.useRealTimers()
+})
+
+describe("Today task completion", () => {
+  function renderActiveTask() {
+    render(
+      <TodayTasks
+        empty={false}
+        sections={[
+          {
+            title: "My tasks",
+            cards: [
+              {
+                id: "study",
+                title: "Study chemistry",
+                version: 4,
+                status: "open",
+                priority: "medium",
+                timeLabel: "Anytime",
+                steps: 0,
+              },
+            ],
+          },
+        ]}
+      />,
+    )
+    return screen.getByRole("button", { name: "Clear Study chemistry" })
+  }
+
+  it("saves immediately and waits for the card before celebrating", async () => {
+    const { completeQuestAction } =
+      await import("@/features/quests/application/actions")
+    vi.mocked(completeQuestAction).mockResolvedValueOnce({
+      ok: true,
+      data: { id: "study", version: 5 },
+    })
+    const motion = Promise.withResolvers<void>()
+    const finish = vi
+      .spyOn(completionMotion, "finishCompletionMotion")
+      .mockReturnValueOnce(motion.promise)
+    try {
+      const button = renderActiveTask()
+      fireEvent.click(button)
+      expect(button).toBeDisabled()
+      expect(completeQuestAction).toHaveBeenCalledWith({
+        questId: "study",
+        expectedVersion: 4,
+      })
+      await vi.waitFor(() => expect(finish).toHaveBeenCalledOnce())
+      expect(celebrate).not.toHaveBeenCalled()
+      await act(async () => motion.resolve())
+      expect(celebrate).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "study", version: 5 }),
+      )
+    } finally {
+      finish.mockRestore()
+    }
+  })
+
+  it("leaves the card available after a conflict or connection failure", async () => {
+    const { completeQuestAction } =
+      await import("@/features/quests/application/actions")
+    vi.mocked(completeQuestAction)
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: "CONFLICT", message: "Task changed" },
+      })
+      .mockRejectedValueOnce(new Error("Disconnected"))
+    const button = renderActiveTask()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await act(async () => {
+        fireEvent.click(button)
+      })
+      expect(button).toBeEnabled()
+      expect(button).toHaveAttribute("data-done", "false")
+      expect(celebrate).not.toHaveBeenCalled()
+    }
+  })
+})
+
+describe("TodayTasks missed section", () => {
+  const missed = (index: number) => ({
+    id: `missed-${index}`,
+    priority: "medium" as const,
+    status: "failed" as const,
+    steps: 0,
+    timeLabel: "6:00 AM – 7:00 AM",
+    title: `Missed task ${index}`,
+    version: 1,
+  })
+
+  it("shows the three most recent missed tasks, then the rest on request", () => {
+    render(
+      <TodayTasks
+        empty={false}
+        sections={[{ cards: [1, 2, 3, 4, 5].map(missed), title: "Missed" }]}
+      />,
+    )
+
+    expect(screen.getByText("Missed task 3")).toBeVisible()
+    expect(screen.queryByText("Missed task 4")).not.toBeInTheDocument()
+
+    const more = screen.getByRole("button", { name: "Show 2 more" })
+    fireEvent.click(more)
+    expect(screen.getByText("Missed task 5")).toBeVisible()
+    expect(more).toHaveTextContent("Show fewer")
+
+    fireEvent.click(more)
+    expect(screen.queryByText("Missed task 5")).not.toBeInTheDocument()
+  })
+
+  it("opens the list when the task someone was sent to is further down", () => {
+    render(
+      <TodayTasks
+        empty={false}
+        focusedQuestId="missed-5"
+        sections={[{ cards: [1, 2, 3, 4, 5].map(missed), title: "Missed" }]}
+      />,
+    )
+
+    expect(screen.getByText("Missed task 5")).toBeVisible()
+  })
+})
 
 describe("TodayTasks completed section", () => {
   it("renders a collapsible 'Completed today' section that can be toggled", () => {
@@ -76,14 +205,16 @@ describe("TodayTasks completed section", () => {
     expect(screen.getByText("Finished morning report")).toBeVisible()
 
     // The collapse button exists and is expanded
+    expect(screen.getByRole("heading", { name: "Done" })).toBeVisible()
     const collapseToggle = screen.getByRole("button", {
-      name: /Completed today, 1 task/i,
+      name: "Hide done tasks",
     })
     expect(collapseToggle).toHaveAttribute("aria-expanded", "true")
 
     // Clicking toggles collapse
     fireEvent.click(collapseToggle)
     expect(collapseToggle).toHaveAttribute("aria-expanded", "false")
+    expect(collapseToggle).toHaveAccessibleName("Show done tasks")
     expect(
       screen.queryByText("Finished morning report"),
     ).not.toBeInTheDocument()
@@ -122,8 +253,82 @@ describe("TodayTasks completed section", () => {
     expect(card).toHaveAttribute("data-status", "completed")
   })
 
+  it("returns the card once in the confirmed Home list, never under Done", () => {
+    const motion = vi.spyOn(completionMotion, "returnCompletedTask")
+    const task = {
+      id: "returning",
+      priority: "medium",
+      steps: 0,
+      timeLabel: "Any time",
+      title: "Return to Upcoming",
+    } as const
+    const lists = (version?: number) => (
+      <>
+        <TodayTasks
+          bucket="active"
+          empty={false}
+          sections={
+            version
+              ? [
+                  {
+                    title: "My tasks",
+                    cards: [{ ...task, status: "open", version }],
+                  },
+                ]
+              : []
+          }
+        />
+        <TodayTasks
+          bucket="completed"
+          empty={false}
+          sections={[
+            {
+              title: "Completed today",
+              cards: [{ ...task, status: "completed", version: 2 }],
+            },
+          ]}
+        />
+      </>
+    )
+    function undo(phase: "started" | "failed" | "confirmed") {
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent(taskCompletionUndoEvent, {
+            detail: {
+              questId: task.id,
+              phase,
+              version: phase === "confirmed" ? 3 : undefined,
+            },
+          }),
+        )
+      })
+    }
+    try {
+      const { rerender } = render(lists())
+      undo("started")
+      expect(screen.queryByRole("article", { name: task.title })).toBeNull()
+      undo("failed")
+      expect(screen.getByRole("article", { name: task.title })).toHaveAttribute(
+        "data-status",
+        "completed",
+      )
+      undo("started")
+      undo("confirmed")
+      rerender(lists(1))
+      expect(motion).not.toHaveBeenCalled()
+      rerender(lists(3))
+      expect(motion).toHaveBeenCalledWith(
+        screen.getByRole("article", { name: task.title }),
+      )
+      rerender(lists(3))
+      expect(motion).toHaveBeenCalledOnce()
+    } finally {
+      motion.mockRestore()
+    }
+  })
+
   it("moves an undone completion back to active tasks immediately", () => {
-    render(
+    const completedList = (version: number) => (
       <TodayTasks
         empty={false}
         sections={[
@@ -136,14 +341,15 @@ describe("TodayTasks completed section", () => {
                 steps: 0,
                 timeLabel: "Any time",
                 title: "Return immediately",
-                version: 2,
+                version,
               },
             ],
             title: "Completed today",
           },
         ]}
-      />,
+      />
     )
+    const { rerender } = render(completedList(2))
 
     act(() => {
       window.dispatchEvent(
@@ -187,6 +393,12 @@ describe("TodayTasks completed section", () => {
     expect(
       screen.getByRole("button", { name: "Clear Return immediately" }),
     ).toBeEnabled()
+
+    rerender(completedList(4))
+    expect(screen.getByLabelText("Return immediately completed")).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: "Clear Return immediately" }),
+    ).not.toBeInTheDocument()
   })
 
   it("remounts an active card when undo wins the completion refresh race", () => {
@@ -342,6 +554,9 @@ describe("TodayTasks completed section", () => {
   })
 
   it("renders a single edit trigger that opens the unified panel with Task type, Priority, and Schedule sections", () => {
+    // The card's deadline is a fixed 2026 date; keep it in the future.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-15T00:00:00.000Z"))
     render(
       <TodayTasks
         empty={false}
@@ -486,8 +701,8 @@ describe("TodayTasks completed section", () => {
     document.body.removeChild(searchInput)
   })
 
-  it("immediately removes the missed section and opens the trash popup before deletion resolves", async () => {
-    const { softDeleteQuestAction } =
+  it("offers immediate Undo for a missed task and restores its original row", async () => {
+    const { softDeleteQuestAction, restoreQuestAction } =
       await import("@/features/quests/application/actions")
     let finishDelete:
       | ((value: { data: { id: string; version: number }; ok: true }) => void)
@@ -528,14 +743,22 @@ describe("TodayTasks completed section", () => {
     })
     expect(trashBtn).toBeVisible()
 
-    fireEvent.click(trashBtn)
+    const card = screen.getByLabelText("Bathing")
+    const capture = vi.spyOn(trashNotice, "captureFold")
+    try {
+      fireEvent.click(trashBtn)
+      expect(capture).toHaveBeenCalledWith(card, trashBtn)
+    } finally {
+      capture.mockRestore()
+    }
 
     // The optimistic UI must not wait for the deliberately unresolved request.
     expect(screen.queryByLabelText("Bathing")).not.toBeInTheDocument()
     expect(
       screen.queryByRole("heading", { name: "Missed" }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole("dialog", { name: "Moved to Trash" })).toBeVisible()
+    expect(screen.getByRole("status", { name: "Moved to Trash" })).toBeVisible()
+    expect(screen.getByText("Penalty stays")).toBeVisible()
     expect(softDeleteQuestAction).toHaveBeenCalledWith({
       expectedVersion: 1,
       questId: "missed-1",
@@ -548,8 +771,22 @@ describe("TodayTasks completed section", () => {
       })
     })
 
-    expect(screen.getByRole("dialog", { name: "Moved to Trash" })).toBeVisible()
+    expect(screen.getByRole("status", { name: "Moved to Trash" })).toBeVisible()
     expect(screen.queryByLabelText("Bathing")).not.toBeInTheDocument()
+
+    vi.mocked(restoreQuestAction).mockResolvedValueOnce({
+      data: { id: "missed-1", version: 3 },
+      ok: true,
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }))
+    })
+    expect(restoreQuestAction).toHaveBeenCalledWith({
+      questId: "missed-1",
+      expectedVersion: 2,
+    })
+    expect(screen.getByLabelText("Bathing")).toBeVisible()
+    expect(screen.getByRole("status", { name: "Task restored" })).toBeVisible()
   })
 
   it("restores an optimistically removed missed task when deletion fails", async () => {
@@ -599,7 +836,7 @@ describe("TodayTasks completed section", () => {
     )
 
     expect(screen.queryByLabelText("Retry me")).not.toBeInTheDocument()
-    expect(screen.getByRole("dialog", { name: "Moved to Trash" })).toBeVisible()
+    expect(screen.getByRole("status", { name: "Moved to Trash" })).toBeVisible()
 
     await act(async () => {
       failDelete?.({
@@ -610,7 +847,9 @@ describe("TodayTasks completed section", () => {
 
     expect(screen.getByLabelText("Retry me")).toBeVisible()
     expect(screen.getByRole("heading", { name: "Missed" })).toBeVisible()
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("status", { name: "Moved to Trash" }),
+    ).not.toBeInTheDocument()
   })
 
   it("saves schedule when clicking Done, shows Task updated popup, and omits Save schedule button", async () => {
@@ -733,7 +972,11 @@ describe("TodayTasks completed section", () => {
 
     // Open reschedule dialog
     fireEvent.click(screen.getByRole("button", { name: "Reschedule" }))
-    expect(screen.getByText("Set a new timeline")).toBeVisible()
+    expect(
+      screen.getByRole("heading", { name: "Reschedule task" }),
+    ).toBeVisible()
+    // Real clock here, so near midnight the line also says "ends next day".
+    expect(screen.getByText(/^1 hr · .*times in UTC$/u)).toBeVisible()
 
     // Click Reschedule task submit button
     await act(async () => {
@@ -876,8 +1119,10 @@ describe("TodayTasks completed section", () => {
     // The floating Undo notice never blocks the rest of the page.
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     expect(screen.getByRole("status", { name: "Moved to Trash" })).toBeVisible()
-    expect(screen.getByText("Restore by the end of today.")).toBeVisible()
-    expect(screen.getByText("Prepare presentation")).toBeVisible()
+    expect(screen.getByText("Restore today")).toBeVisible()
+    expect(screen.getByTitle("Prepare presentation")).toHaveTextContent(
+      "Prepare presentation",
+    )
 
     // Soft delete action was invoked
     expect(softDeleteQuestAction).toHaveBeenCalledWith({
@@ -1038,6 +1283,9 @@ describe("TodayTasks completed section", () => {
     // Missed and Completed sections remain visible
     expect(screen.getByText("Overdue item")).toBeVisible()
     expect(screen.getByText("Finished item")).toBeVisible()
+    fireEvent.keyDown(window, { key: "Escape" })
+    expect(screen.queryByRole("status", { name: "Moved to Trash" })).toBeNull()
+    expect(screen.queryByLabelText("Sole active task")).toBeNull()
   })
 
   it("closes swipe when card is tapped while swiped open", () => {
@@ -1066,9 +1314,24 @@ describe("TodayTasks completed section", () => {
     const card = screen.getByLabelText("Review code")
     const shell = card.closest(".today-card-shell")
 
-    // Swipe open from right to left
+    // A cancelled drag must not reveal Delete.
     fireEvent.pointerDown(card, { button: 0, clientX: 100, clientY: 10 })
     fireEvent.pointerMove(card, { buttons: 1, clientX: 30, clientY: 10 })
+    fireEvent.pointerCancel(card)
+    expect(shell).not.toHaveAttribute("data-dragging")
+    expect(shell).toHaveAttribute("data-swiped", "false")
+
+    // Touch capture can transfer from the title to the card mid-swipe.
+    const title = screen.getByText("Review code")
+    fireEvent.pointerDown(title, {
+      button: 0,
+      clientX: 100,
+      clientY: 10,
+      pointerType: "touch",
+      isPrimary: true,
+    })
+    fireEvent.pointerMove(title, { buttons: 1, clientX: 30, clientY: 10 })
+    fireEvent.lostPointerCapture(title)
     fireEvent.pointerUp(card)
     // Drag release click is consumed so the card stays open
     fireEvent.click(card)

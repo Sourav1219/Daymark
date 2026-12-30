@@ -6,7 +6,9 @@ import {
   requireWorkspaceAccess,
 } from "@/features/authentication/server/authorization"
 import { TimerServiceError } from "@/features/timer/domain/errors"
+import type { TimerSettings } from "@/features/timer/domain/types"
 import {
+  cancelJoinRequest,
   createGroupStudySession,
   joinGroupStudySession,
   moderateGroupStudyParticipant,
@@ -18,6 +20,7 @@ import {
 import {
   editTimerSubject,
   pauseTimer,
+  resumeSuspendedTimer,
   resumeTimer,
   startTimer,
   stopTimer,
@@ -28,6 +31,7 @@ import {
   findManagedGroupStudySessionWorkspaceId,
 } from "@/features/timer/repositories/group-study-repository"
 import {
+  cancelJoinRequestSchema,
   createGroupStudySchema,
   editTimerSubjectSchema,
   groupStudyRoomControlSchema,
@@ -243,8 +247,24 @@ export async function respondToJoinRequestAction(input: {
   )
 }
 
+export async function cancelJoinRequestAction(input: { requestId: string }) {
+  // Withdrawing is the requester's own act, in their own workspace.
+  const access = await requireWorkspaceAccess()
+  const parsed = cancelJoinRequestSchema.safeParse(input)
+  if (!parsed.success) {
+    return validationFailure(
+      "That join request is invalid.",
+      parsed.error.flatten().fieldErrors,
+    )
+  }
+  return runGroupStudyMutation(access.userId, "default", () =>
+    cancelJoinRequest(getDatabase(), access, parsed.data),
+  )
+}
+
 export async function startTimerAction(input: {
   subject: string
+  settings?: TimerSettings
 }): Promise<ActionResult<TimerMutationSummary>> {
   const access = await requireWorkspaceAccess()
   const parsed = startTimerSchema.safeParse(input)
@@ -256,7 +276,13 @@ export async function startTimerAction(input: {
   }
 
   return runTimerMutation(access.userId, "timerStart", () =>
-    startTimer(getDatabase(), access, parsed.data.subject),
+    startTimer(
+      getDatabase(),
+      access,
+      parsed.data.subject,
+      new Date(),
+      parsed.data.settings,
+    ),
   )
 }
 
@@ -300,6 +326,46 @@ export async function resumeTimerAction(input: TimerTransitionInput) {
 
 export async function stopTimerAction(input: TimerTransitionInput) {
   return transitionAction(input, stopTimer)
+}
+
+/**
+ * Picks a timer back up after the page that was running it reloaded. The exit
+ * paused it (see /api/timer/suspend); this resumes it only when that pause is
+ * recent, so a timer the user paused on purpose earlier is left alone.
+ */
+export async function resumeSuspendedTimerAction(input: { sessionId: string }) {
+  const access = await requireWorkspaceAccess()
+  const parsed = timerTransitionSchema
+    .pick({ sessionId: true })
+    .safeParse(input)
+  if (!parsed.success) {
+    return validationFailure(
+      "The timer state is invalid.",
+      parsed.error.flatten().fieldErrors,
+    )
+  }
+
+  const groupParticipant = await findActiveGroupStudyParticipantForTimer(
+    getDatabase(),
+    access,
+    parsed.data.sessionId,
+  )
+  const result = await runActionMutation({
+    isExpectedError: (error): error is TimerServiceError =>
+      error instanceof TimerServiceError,
+    mutate: () =>
+      resumeSuspendedTimer(getDatabase(), access, parsed.data.sessionId),
+    paths: ["/timer"],
+    rateLimit: { policy: "default", userId: access.userId },
+    system: "Timer",
+  })
+  if (result.ok && result.data.outcome === "resumed" && groupParticipant) {
+    await publishRealtimeEvent(
+      roomRealtimeChannel(groupParticipant.groupSessionId),
+      { changedAt: Date.now() },
+    )
+  }
+  return result
 }
 
 export async function editTimerSubjectAction(input: {

@@ -6,7 +6,8 @@ import type { Route } from "next"
 import { useRouter } from "next/navigation"
 
 import { SessionExpiredCard } from "@/features/authentication/ui/session-expired-card"
-import { clearPrivateOfflineData } from "@/features/offline/storage/offline-database"
+import { protectOfflineChanges } from "@/features/offline/storage/offline-database"
+import { logger } from "@/lib/observability/logger"
 
 const SESSION_CHECK_INTERVAL_MS = 10 * 60 * 1_000
 const SESSION_CHECK_DEDUPLICATION_MS = 30 * 1_000
@@ -40,8 +41,8 @@ function recentlyCheckedInAnotherTab(now: number) {
  * Checks /api/session/ping initially, periodically while visible, and whenever
  * the tab regains focus. This keeps remote-revocation detection automatic
  * without holding an always-open server function for every browser tab.
- * When the server returns 401 (session expired or revoked), it clears local
- * offline data and navigates to the real sign-out route.
+ * When the server returns 401 (session expired or revoked), it locks pending changes
+ * or clears the offline cache and navigates to the real sign-out route.
  *
  * Renders nothing; purely an effect component.
  */
@@ -56,7 +57,12 @@ export function SessionWatcher() {
     if (expiredRef.current) return
     expiredRef.current = true
     setExpired(true)
-    void clearPrivateOfflineData()
+    void protectOfflineChanges().catch((error: unknown) => {
+      logger.error(
+        "offline.session_cleanup_failed",
+        error instanceof Error ? error : undefined,
+      )
+    })
     const nextPath = `${window.location.pathname}${window.location.search}${window.location.hash}`
     router.replace(`/sign-out?next=${encodeURIComponent(nextPath)}` as Route)
   }, [router])

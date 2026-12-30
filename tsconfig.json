@@ -37,7 +37,9 @@
     ".next-pwa-e2e/types/**/*.ts",
     ".next-pwa-e2e/dev/types/**/*.ts",
     ".next-perf/types/**/*.ts",
-    ".next-perf/dev/types/**/*.ts"
+    ".next-perf/dev/types/**/*.ts",
+    ".next-verify/types/**/*.ts",
+    ".next-verify/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

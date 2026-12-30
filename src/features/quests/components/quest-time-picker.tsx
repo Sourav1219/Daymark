@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { pickerPortal } from "./picker-portal"
 import { cn } from "@/lib/utils"
 
 const timeOptions = Array.from({ length: 96 }, (_, index) => {
@@ -43,24 +44,6 @@ function isIPhoneDevice(): boolean {
     navigator.platform === "MacIntel" &&
     navigator.maxTouchPoints > 1 &&
     Math.min(window.screen.width, window.screen.height) < 600,
-  )
-}
-
-function pickerPortal(): HTMLElement | undefined {
-  if (typeof document === "undefined") return undefined
-
-  const activeDialog =
-    document.activeElement instanceof Element
-      ? document.activeElement.closest<HTMLElement>(
-          '[data-slot="alert-dialog-content"]',
-        )
-      : null
-
-  return (
-    activeDialog ??
-    document.querySelector<HTMLElement>(".restore-schedule-dialog") ??
-    document.querySelector<HTMLElement>(".device-main-viewport") ??
-    undefined
   )
 }
 

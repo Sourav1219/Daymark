@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactNode } from "react"
 import { TriangleAlert } from "lucide-react"
 
 import {
@@ -22,6 +23,8 @@ type ConfirmationDialogProps = Readonly<{
   description: string
   onConfirm: () => void
   title: string
+  /** A custom trigger element (e.g. an icon button); else a Button. */
+  trigger?: ReactNode
   triggerLabel: string
   variant?: "default" | "destructive"
 }>
@@ -32,15 +35,20 @@ export function ConfirmationDialog({
   description,
   onConfirm,
   title,
+  trigger,
   triggerLabel,
   variant = "default",
 }: ConfirmationDialogProps) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant={variant === "destructive" ? "destructive" : "outline"}>
-          {triggerLabel}
-        </Button>
+        {trigger ?? (
+          <Button
+            variant={variant === "destructive" ? "destructive" : "outline"}
+          >
+            {triggerLabel}
+          </Button>
+        )}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>

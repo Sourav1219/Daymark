@@ -25,7 +25,7 @@ Quest studio — creation-first workspace. The page borrows the
   display: block;
   margin-bottom: 0.15rem;
   color: var(--accent-blue);
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -45,7 +45,7 @@ Quest studio — creation-first workspace. The page borrows the
   max-width: 18rem;
   margin: 0.35rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -72,7 +72,7 @@ Quest studio — creation-first workspace. The page borrows the
   background: transparent;
   color: var(--app-text-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -87,7 +87,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-studio__tab > span {
   overflow: hidden;
   color: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -119,7 +119,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: #eff6ff;
   color: #2563eb;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   line-height: 1;
 }
@@ -173,14 +173,14 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-create-card__title {
   color: var(--app-text);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   font-weight: 850;
   line-height: 1.2;
 }
 
 .quest-create-card__description {
   color: var(--app-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   line-height: 1.2;
 }
 
@@ -190,7 +190,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-create-card__content label {
   color: #314461;
-  font-size: 0.77rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -222,7 +222,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-composer__submit {
   width: 100%;
   min-height: 2.65rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 900;
   box-shadow: 0 10px 20px -12px rgba(47, 107, 246, 0.75);
 }
@@ -242,12 +242,12 @@ Quest studio — creation-first workspace. The page borrows the
   min-height: 2.6rem;
   padding-inline: 0.8rem;
   background: #f4f7fd;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 
 .quest-fields__title input::placeholder {
-  color: #8592aa;
+  color: #606e88;
   font-weight: 650;
 }
 
@@ -268,7 +268,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-priority legend {
   color: #314461;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -299,8 +299,8 @@ Quest studio — creation-first workspace. The page borrows the
   border: 1px solid rgba(30, 64, 140, 0.1);
   border-radius: 10px;
   background: #fff;
-  color: #65738a;
-  font-size: 0.66rem;
+  color: #606e86;
+  font-size: var(--text-xs);
   font-weight: 850;
   text-overflow: ellipsis;
   transition:
@@ -358,7 +358,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-classification-field legend {
   color: #314461;
-  font-size: 0.77rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -392,8 +392,8 @@ Quest studio — creation-first workspace. The page borrows the
   border: 1px solid rgba(30, 64, 140, 0.1);
   border-radius: 10px;
   background: #fff;
-  color: #65738a;
-  font-size: 0.66rem;
+  color: #606e86;
+  font-size: var(--text-xs);
   font-weight: 850;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -473,7 +473,7 @@ Quest studio — creation-first workspace. The page borrows the
   border: 1px solid rgba(220, 91, 103, 0.4);
   background: #fff;
   color: #1e293b;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   padding: 0.25rem 0.65rem;
   outline: none;
   transition:
@@ -508,7 +508,7 @@ Quest studio — creation-first workspace. The page borrows the
   align-items: center;
   gap: 0.38rem;
   color: #314461;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -521,8 +521,8 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-schedule__heading p {
   margin: 0.18rem 0 0;
-  color: #7a879d;
-  font-size: 0.62rem;
+  color: #606e87;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
@@ -536,7 +536,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: #eef1ff;
   color: #5365be;
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   font-weight: 850;
 }
 
@@ -556,7 +556,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
   color: #526785;
-  font-size: 0.59rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   cursor: pointer;
   transition:
@@ -622,7 +622,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-schedule__moment-title strong {
   color: #314461;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
@@ -630,8 +630,8 @@ Quest studio — creation-first workspace. The page borrows the
   padding: 0.18rem 0.4rem;
   border-radius: 999px;
   background: #f0f3fa;
-  color: #7a879d;
-  font-size: 0.52rem;
+  color: #606e87;
+  font-size: var(--text-xs);
   font-weight: 850;
 }
 
@@ -649,8 +649,8 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-schedule__control > label {
   padding-inline-start: 0.1rem;
-  color: #748198;
-  font-size: 0.54rem;
+  color: #606e87;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -682,7 +682,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 10px;
   background: #f8faff;
   color: #233755;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -697,7 +697,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 10px;
   background: #f8faff;
   color: #233755;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0;
   box-shadow: none;
@@ -727,7 +727,7 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-date-trigger--empty {
-  color: #8995a8;
+  color: #606e85;
 }
 
 .quest-date-trigger .quest-date-trigger__chevron {
@@ -735,7 +735,7 @@ Quest studio — creation-first workspace. The page borrows the
   height: 0.75rem;
   margin-inline-start: auto;
   flex-shrink: 0;
-  color: #91a0b5;
+  color: #5e6e87;
   transition: transform 0.16s var(--ease-system);
 }
 
@@ -766,7 +766,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 10px;
   background: #f8faff;
   color: #233755;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   box-shadow: none;
 }
@@ -795,7 +795,7 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-time-trigger--empty {
-  color: #8995a8;
+  color: #606e85;
 }
 
 .quest-time-trigger .quest-time-trigger__chevron {
@@ -803,7 +803,7 @@ Quest studio — creation-first workspace. The page borrows the
   height: 0.75rem;
   margin-inline-start: auto;
   flex-shrink: 0;
-  color: #91a0b5;
+  color: #5e6e87;
   transition: transform 0.16s var(--ease-system);
 }
 
@@ -814,7 +814,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-time-trigger:disabled {
   border-color: rgba(47, 107, 246, 0.07);
   background: #f3f5f9;
-  color: #a2acba;
+  color: #616e84;
   cursor: not-allowed;
   opacity: 0.62;
 }
@@ -826,7 +826,7 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-schedule__control input:disabled {
-  color: #a2acba;
+  color: #616e84;
   cursor: not-allowed;
   opacity: 0.65;
 }
@@ -903,14 +903,14 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-date-popover__header [data-slot="dialog-title"] {
   margin: 0;
   color: #263b5b;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .quest-date-popover__header [data-slot="dialog-description"] {
   margin: 0;
-  color: #79869b;
-  font-size: 0.58rem;
+  color: #606e86;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -938,7 +938,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: transparent;
   color: #5268d7;
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   cursor: pointer;
 }
@@ -948,7 +948,7 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-date-popover__footer button:disabled {
-  color: #abb4c2;
+  color: #616e85;
   cursor: not-allowed;
 }
 
@@ -989,14 +989,14 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-time-popover__header [data-slot="dialog-title"] {
   margin: 0;
   color: #263b5b;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 900;
 }
 
 .quest-time-popover__header [data-slot="dialog-description"] {
   margin: 0;
-  color: #79869b;
-  font-size: 0.58rem;
+  color: #606e86;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -1009,7 +1009,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-time-popover__exact label {
   color: #53647e;
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1040,7 +1040,7 @@ Quest studio — creation-first workspace. The page borrows the
   right: 0.85rem;
   width: 1rem;
   height: 1rem;
-  color: #65758d;
+  color: #5e6e87;
   pointer-events: none;
   transform: translateY(-50%);
 }
@@ -1055,7 +1055,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-time-popover__exact p {
   margin: 0;
   color: #8a6670;
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -1066,7 +1066,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: #5268df;
   color: #fff;
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   cursor: pointer;
 }
@@ -1077,7 +1077,7 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-time-popover__exact-footer button:disabled {
   background: #dfe3eb;
-  color: #99a3b3;
+  color: #616e85;
   cursor: not-allowed;
 }
 
@@ -1100,7 +1100,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 9px;
   background: #f8faff;
   color: #4e607c;
-  font-size: 0.59rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   cursor: pointer;
 }
@@ -1122,8 +1122,8 @@ Quest studio — creation-first workspace. The page borrows the
   align-self: center;
   margin: 0;
   padding: 1rem;
-  color: #7d899c;
-  font-size: 0.64rem;
+  color: #606e84;
+  font-size: var(--text-xs);
   font-weight: 750;
   line-height: 1.5;
   text-align: center;
@@ -1149,644 +1149,575 @@ Quest studio — creation-first workspace. The page borrows the
   --quest-priority-accent: #dc5b67;
 }
 
-.quest-card--deleted {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(95, 112, 145, 0.18);
-  border-inline-start: 4px solid #efad3f;
-  border-radius: 20px;
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      rgba(239, 173, 63, 0.12),
-      transparent 38%
-    ),
-    linear-gradient(
-      145deg,
-      rgba(255, 255, 255, 0.98),
-      rgba(247, 249, 253, 0.96)
-    );
-  box-shadow:
-    0 18px 42px -30px rgba(30, 64, 140, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition:
-    border-color 0.18s var(--ease-system),
-    box-shadow 0.18s var(--ease-system),
-    transform 0.18s var(--ease-system);
-}
-
-.quest-card--deleted:hover {
-  border-color: rgba(239, 173, 63, 0.32);
-  box-shadow:
-    0 22px 48px -30px rgba(30, 64, 140, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transform: translateY(-1px);
-}
-
-.quest-card--deleted::after {
-  content: "";
-  position: absolute;
-  top: -2.5rem;
-  right: -2rem;
-  width: 8rem;
-  height: 8rem;
-  border: 1px dashed rgba(239, 173, 63, 0.18);
-  border-radius: 999px;
-  pointer-events: none;
-}
-
-.quest-deleted-card {
-  display: grid;
-  gap: 1rem;
-  padding: 1.05rem;
-}
-
-.quest-deleted-card__topline {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  color: #9a6a18;
-  font-size: 0.6rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.quest-deleted-card__icon {
-  display: inline-grid;
-  width: 1.65rem;
-  height: 1.65rem;
-  place-items: center;
-  border: 1px solid rgba(239, 173, 63, 0.24);
-  border-radius: 9px;
-  background: #fff7e8;
-  color: #d78c12;
-}
-
-.quest-deleted-card__icon svg {
-  width: 0.85rem;
-  height: 0.85rem;
-}
-
-.quest-deleted-card__version {
-  margin-inline-start: auto;
-  color: #8c97a9;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.58rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.quest-deleted-card__heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.8rem;
-}
-
-.quest-deleted-card__heading > div {
-  min-width: 0;
-}
-
-.quest-deleted-card__heading [data-slot="card-title"] {
-  color: #1e3454;
-  font-size: 1.15rem;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
-.quest-deleted-card__heading p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0.35rem 0 0;
-  color: #758299;
-  font-size: 0.72rem;
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.quest-deleted-card__heading [data-slot="badge"] {
-  flex-shrink: 0;
-  text-transform: capitalize;
-}
-
-.quest-deleted-card__meta {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.75rem;
-  border: 1px solid rgba(95, 112, 145, 0.1);
-  border-radius: 13px;
-  background: rgba(244, 247, 252, 0.78);
-}
-
-.quest-deleted-card__meta > p {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  color: #8b672c;
-  font-size: 0.65rem;
-  font-weight: 800;
-}
-
-.quest-deleted-card__meta > p svg {
-  width: 0.8rem;
-  height: 0.8rem;
-  color: #d89422;
-}
-
-.quest-deleted-card__meta dl {
-  color: #738097;
-  font-size: 0.62rem;
-}
-
-.quest-deleted-card__recovery {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid rgba(95, 112, 145, 0.12);
-}
-
-.quest-deleted-card__recovery > div {
-  display: grid;
-  gap: 0.12rem;
-}
-
-.quest-deleted-card__recovery strong {
-  color: #314461;
-  font-size: 0.68rem;
-  font-weight: 900;
-}
-
-.quest-deleted-card__recovery span {
-  color: #8590a2;
-  font-size: 0.58rem;
-  font-weight: 650;
-}
-
-.quest-deleted-card__recovery button {
-  flex-shrink: 0;
-  border-color: #2f6bf6;
-  background: linear-gradient(135deg, #3975fa, #2f6bf6);
-  color: #fff;
-  box-shadow: 0 10px 22px -14px rgba(47, 107, 246, 0.86);
-}
-
-.quest-deleted-card__recovery button:hover {
-  border-color: #285edc;
-  background: linear-gradient(135deg, #316bea, #285edc);
-  color: #fff;
-}
-
+/* ---- Reschedule / restore sheet ------------------------------------------
+   A full-screen sheet in the app frame, in the Today page's look: white,
+   one card of two rows (Starts, Due), one plain line of context, and a
+   solid blue action. No tiles, numbers or tinted panels.
+   ------------------------------------------------------------------------ */
 .restore-schedule-dialog__overlay[data-slot="alert-dialog-overlay"] {
   position: absolute;
   inset: 0;
-  background: rgba(222, 230, 250, 0.58);
-  backdrop-filter: blur(10px) saturate(118%);
-  -webkit-backdrop-filter: blur(10px) saturate(118%);
+  background: rgba(11, 21, 48, 0.28);
+}
+
+/* Sonner's custom toasts shrink to content at the left edge of the stack.
+   Center this one inside the app frame, clear of the raised New task button. */
+.device-frame [data-sonner-toaster]:has(.restore-home-confirmation) {
+  position: absolute;
+  bottom: calc(var(--app-tabbar-height) + 2rem);
+}
+
+.device-frame [data-sonner-toast]:has(.restore-home-confirmation) {
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+}
+
+@media (max-width: 600px) {
+  .device-frame [data-sonner-toaster]:has(.restore-home-confirmation) {
+    width: auto;
+  }
 }
 
 .restore-schedule-dialog {
   position: absolute;
-  inset: 0;
-  top: 0;
-  left: 0;
+  inset: auto 0 0 0;
   width: 100%;
   max-width: none !important;
-  height: 100%;
-  max-height: none;
+  height: auto;
+  max-height: calc(100% - 1.5rem);
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0;
   overflow: hidden;
   padding: 0;
   border: 0;
-  border-radius: 0;
-  background:
-    radial-gradient(
-      circle at 92% -8%,
-      rgba(103, 87, 235, 0.16),
-      transparent 38%
-    ),
-    linear-gradient(160deg, #ffffff 0%, #f8f9ff 46%, #f3f5fc 100%);
+  border-radius: 26px 26px 0 0;
+  background: #fff;
+  color: #0b1530;
   font-family: var(--font-nunito), var(--font-sans);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  box-shadow: 0 -20px 40px -20px rgba(11, 21, 48, 0.45);
   translate: none !important;
   transform: none !important;
+  /* Pulled down by a finger (see useSheetDismiss): the dialog pins
+     transform, so the drag moves the sheet by its bottom margin. */
+  margin-bottom: calc(-1 * var(--sheet-drag, 0px));
+  touch-action: none;
+  animation: restore-sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.restore-schedule-dialog__orb {
-  position: absolute;
-  top: -5.5rem;
-  right: -4rem;
-  width: 12rem;
-  height: 12rem;
-  border: 1px solid rgba(92, 111, 225, 0.1);
+/* Any bottom sheet using useSheetDismiss (this one, New task). */
+[data-sheet-dragging] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+[data-sheet-settling] {
+  transition: margin-bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sheet-settling] {
+    transition: none;
+  }
+}
+
+/* On short screens the fields may scroll; keep that working. */
+@media (max-height: 560px) {
+  .restore-schedule-dialog__fields {
+    touch-action: pan-y;
+  }
+}
+
+/* A grab handle, as on the New task sheet. */
+.restore-schedule-dialog::before {
+  width: 2.6rem;
+  height: 0.3rem;
+  margin: 0.55rem auto 0;
   border-radius: 999px;
-  box-shadow:
-    0 0 0 1.6rem rgba(92, 111, 225, 0.025),
-    0 0 0 3.5rem rgba(92, 111, 225, 0.018);
-  pointer-events: none;
+  background: rgba(11, 21, 48, 0.16);
+  content: "";
 }
 
-.restore-schedule-dialog__header {
-  position: relative;
+/* The dialog pins transform with !important, so the sheet rises by its
+   bottom offset instead. */
+@keyframes restore-sheet-up {
+  from {
+    bottom: -100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .restore-schedule-dialog {
+    animation: none;
+  }
+}
+
+.restore-schedule-dialog .restore-schedule-dialog__header {
   display: grid;
-  grid-template-columns: 3.25rem minmax(0, 1fr);
-  grid-template-rows: auto auto;
-  gap: 0.75rem 0.8rem;
-  place-items: start stretch;
-  padding: calc(1.25rem + env(safe-area-inset-top, 0px)) 1.2rem 1rem;
+  justify-items: start;
+  gap: 0.35rem;
+  padding: 0.9rem 1.25rem 0.25rem;
   text-align: left;
 }
 
-.restore-schedule-dialog__media {
-  position: relative;
-  display: grid;
-  width: 3.25rem;
-  height: 3.25rem;
+.restore-schedule-dialog__header [data-slot="alert-dialog-title"] {
   margin: 0;
-  grid-row: 1;
-  place-items: center;
-  border: 1px solid rgba(78, 103, 223, 0.16);
-  border-radius: 15px;
-  background: linear-gradient(145deg, #eef2ff, #e0e7ff);
-  color: #4567dc;
-  box-shadow:
-    0 14px 26px -20px rgba(63, 101, 223, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-}
-
-.restore-schedule-dialog__media > svg:first-child {
-  width: 1.55rem;
-  height: 1.55rem;
-  stroke-width: 2.35;
-}
-
-.restore-schedule-dialog__media > svg:last-child {
-  position: absolute;
-  top: -0.35rem;
-  right: -0.35rem;
-  width: 1.1rem;
-  height: 1.1rem;
-  padding: 0.22rem;
-  border: 2px solid #fff;
-  border-radius: 999px;
-  background: #ffd45e;
-  color: #765000;
-  box-shadow: 0 8px 16px -10px rgba(118, 80, 0, 0.65);
-}
-
-.restore-schedule-dialog__heading-copy {
-  display: grid;
-  min-width: 0;
-  gap: 0.2rem;
-}
-
-.restore-schedule-dialog__eyebrow {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.6rem;
-}
-
-.restore-schedule-dialog__eyebrow span {
-  color: #5268d7;
-  font-size: 0.56rem;
-  font-weight: 950;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
-}
-
-.restore-schedule-dialog__eyebrow span:last-child {
-  margin-left: auto;
-  padding: 0.22rem 0.48rem;
-  border: 1px solid rgba(78, 103, 223, 0.14);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  letter-spacing: 0.04em;
-}
-
-.restore-schedule-dialog__heading-copy [data-slot="alert-dialog-title"] {
-  grid-column: 1 / -1;
-  color: #1b3152;
-  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
-  font-size: clamp(1.35rem, 4.5vw, 1.65rem);
-  font-weight: 800;
+  color: #0b1530;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 1.45rem;
+  font-weight: 850;
   letter-spacing: -0.025em;
-  line-height: 1.05;
-}
-
-.restore-schedule-dialog__heading-copy [data-slot="alert-dialog-description"] {
-  grid-column: 1 / -1;
-  max-width: 26rem;
-  color: #72809a;
-  font-size: 0.7rem;
-  font-weight: 680;
-  line-height: 1.45;
+  line-height: 1.2;
 }
 
 .restore-schedule-dialog__task {
-  display: block;
-  max-width: 100%;
-  grid-column: 1 / -1;
-  overflow: hidden;
-  padding: 0.58rem 0.78rem;
-  border: 1px solid rgba(78, 103, 223, 0.12);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.78);
-  color: #344eb8;
-  font-size: 0.72rem;
-  font-weight: 900;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  box-shadow: 0 8px 18px -18px rgba(34, 55, 118, 0.72);
-}
-
-.restore-schedule-dialog__task::before {
-  margin-right: 0.45rem;
-  color: #7d8ddf;
-  content: "Task ·";
-  font-size: 0.58rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.restore-schedule-dialog__fields {
-  position: relative;
-  display: grid;
-  grid-template-rows: repeat(2, minmax(8.75rem, 1fr)) auto;
-  gap: 0.68rem;
-  align-content: start;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.95rem 1.2rem 1rem;
-  border-top: 1px solid rgba(78, 103, 223, 0.08);
-  background: rgba(245, 247, 253, 0.76);
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.restore-schedule-dialog__fields::-webkit-scrollbar {
-  display: none;
-}
-
-.restore-schedule-dialog__moment {
-  display: grid;
-  grid-template-columns: 2.35rem minmax(0, 1fr);
-  align-items: center;
-  gap: 0.7rem;
-  padding: 0.78rem;
-  border: 1px solid rgba(78, 103, 223, 0.11);
-  border-radius: 17px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow:
-    0 12px 28px -26px rgba(30, 64, 140, 0.62),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
-}
-
-.restore-schedule-dialog__moment[data-kind="due"] {
-  border-color: rgba(111, 83, 224, 0.12);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), #fbf9ff);
-}
-
-.restore-schedule-dialog__marker {
-  display: grid;
-  width: 2.35rem;
-  height: 2.35rem;
-  align-self: start;
-  place-items: center;
-  border: 1px solid rgba(78, 103, 223, 0.17);
-  border-radius: 12px;
-  background: linear-gradient(145deg, #eef2ff, #e5eaff);
-  color: #5268df;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
-}
-
-.restore-schedule-dialog__moment[data-kind="due"]
-  .restore-schedule-dialog__marker {
-  border-color: rgba(118, 95, 240, 0.17);
-  background: linear-gradient(145deg, #f3efff, #e9e5ff);
-  color: #7259dd;
-}
-
-.restore-schedule-dialog__marker svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.restore-schedule-dialog__connector {
-  display: none;
-}
-
-.restore-schedule-dialog__field {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.restore-schedule-dialog__field-heading {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.65rem;
-}
-
-.restore-schedule-dialog__field-title {
-  display: flex;
-  align-items: center;
-  gap: 0.42rem;
-}
-
-.restore-schedule-dialog__field-title > span {
-  display: inline-grid;
-  min-width: 1.35rem;
-  height: 1.35rem;
-  place-items: center;
-  border-radius: 7px;
-  background: #ebf0ff;
-  color: #4f67cc;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.48rem;
-  font-weight: 900;
-}
-
-.restore-schedule-dialog__moment[data-kind="due"]
-  .restore-schedule-dialog__field-title
-  > span {
-  background: #f0ebff;
-  color: #7259d8;
-}
-
-.restore-schedule-dialog__field-title > strong {
-  color: #263b5b;
-  font-size: 0.7rem;
-  font-weight: 950;
-}
-
-.restore-schedule-dialog__field-heading > span {
-  color: #8a96a9;
-  font-size: 0.55rem;
-  font-weight: 700;
-}
-
-.restore-schedule-dialog__controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 0.42rem;
-}
-
-.restore-schedule-dialog__controls > div {
-  display: grid;
   min-width: 0;
-  gap: 0.3rem;
-}
-
-.restore-schedule-dialog__controls > div > label {
-  color: #8290a6;
-  font-size: 0.55rem;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.restore-schedule-dialog__controls .quest-date-trigger,
-.restore-schedule-dialog__controls .quest-time-trigger {
-  height: 2.55rem;
-  border-radius: 12px;
-  background: #f7f9fe;
-}
-
-.restore-schedule-dialog__note {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.5rem;
   margin: 0;
-  padding: 0.64rem 0.72rem;
-  border: 1px solid rgba(78, 103, 223, 0.1);
-  border-radius: 11px;
-  background: rgba(235, 239, 252, 0.72);
-  color: #677691;
-  font-size: 0.64rem;
-  font-weight: 720;
-  line-height: 1.45;
+  color: #1b2a52;
+  font-size: 0.95rem;
+  font-weight: 750;
 }
 
-.restore-schedule-dialog__note[data-error="true"] {
-  border-color: rgba(220, 91, 103, 0.2);
-  background: rgba(255, 236, 239, 0.8);
-  color: #ad4350;
+/* The task's marker, as on the timeline: an orange ring when missed. */
+.restore-schedule-dialog__task-mark {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid #d97706;
+  border-radius: 50%;
+}
+
+.restore-schedule-dialog[data-mode="restore"] {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background: var(--task-sheet-background);
+  box-shadow: 0 -12px 30px -18px rgba(11, 21, 48, 0.25);
+}
+
+.restore-schedule-dialog[data-mode="restore"]::before {
+  background: #bbc9e3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .restore-schedule-dialog[data-restoring="true"] {
+    animation: restore-sheet-exit 0.32s ease-in both;
+  }
+}
+
+@keyframes restore-sheet-exit {
+  to {
+    bottom: -3rem;
+    opacity: 0;
+  }
+}
+
+.restore-schedule-dialog[data-mode="restore"] .restore-schedule-dialog__header {
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: 0.1rem 0.625rem;
+  padding-top: 0.75rem;
+}
+
+.restore-schedule-dialog[data-mode="restore"] [data-slot="alert-dialog-title"] {
+  grid-column: 1 / -1;
+  margin-bottom: 0.5rem;
+}
+
+.restore-schedule-dialog[data-mode="restore"] .restore-schedule-dialog__task {
+  display: contents;
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__task-name {
+  align-self: center;
+  font-size: 1rem;
+  font-weight: 850;
+  overflow-wrap: anywhere;
+}
+
+.restore-schedule-dialog__task-mark[data-mode="restore"] {
+  display: grid;
+  grid-row: 2;
+  place-items: center;
+  align-self: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #ffffffcf;
+  color: #306afa;
+}
+
+.restore-schedule-dialog__header:has(.restore-schedule-dialog__was-due)
+  .restore-schedule-dialog__task-mark[data-mode="restore"] {
+  grid-row: 2 / span 2;
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__was-due {
+  grid-column: 2;
+  margin: 0;
+}
+
+.restore-schedule-dialog[data-mode="restore"]
+  .restore-schedule-dialog__note[data-error] {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .restore-schedule-dialog__note svg {
-  width: 0.86rem;
-  height: 0.86rem;
-  flex: 0 0 auto;
-  margin-top: 0.08rem;
-  color: #6376d0;
+  flex: none;
 }
 
-.restore-schedule-dialog__footer {
+.restore-schedule-dialog__fields {
   display: grid;
-  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.5fr);
-  gap: 0.65rem;
+  align-content: start;
+  gap: 0.85rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem 1.1rem;
+}
+
+/* Day: Today · Tomorrow · Pick date, one soft pill track. */
+.restore-schedule-dialog__days {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f1f4f9;
+}
+
+.restore-schedule-dialog__days > button,
+.restore-schedule-dialog__days .quest-date-trigger {
+  min-width: 0;
+  height: 2.4rem;
+  min-height: 2.4rem;
+  justify-content: center;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #5b6782;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 750;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.restore-schedule-dialog__days .quest-date-trigger > svg {
+  display: none;
+}
+
+.restore-schedule-dialog__days .quest-date-trigger > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.restore-schedule-dialog__days[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.restore-schedule-dialog__days > button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.restore-schedule-dialog__was-due {
+  margin: 0.1rem 0 0 1.45rem;
+  color: #64708a;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.restore-schedule-dialog__days[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* "Edit task": a quiet link under the task's name, for the rare change of
+   priority or type while rescheduling. */
+.restore-schedule-dialog__edit {
+  justify-self: start;
+  width: fit-content;
+  margin: 0.15rem 0 0 1.45rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: #2f6bf6;
+  cursor: pointer;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: rgba(47, 107, 246, 0.35);
+  text-underline-offset: 3px;
+}
+
+.restore-schedule-dialog__edit:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid rgba(47, 107, 246, 0.45);
+  outline-offset: 2px;
+}
+
+.restore-schedule-dialog__details {
+  animation: td-rise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .restore-schedule-dialog__details {
+    animation: none;
+  }
+}
+
+.restore-schedule-dialog__days > button[aria-pressed="true"] {
+  background: #fff;
+  color: #0b1530;
+  font-weight: 850;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+}
+
+/* A picked date other than today or tomorrow shows as the chosen one. */
+.restore-schedule-dialog__day-pick {
+  display: grid;
+  min-width: 0;
+}
+
+.restore-schedule-dialog__day-pick[data-selected="true"] .quest-date-trigger {
+  background: #fff;
+  color: #0b1530;
+  font-weight: 850;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+}
+
+.restore-schedule-dialog__days > button:focus-visible,
+.restore-schedule-dialog__days .quest-date-trigger:focus-visible {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 1px;
+}
+
+/* From → To: two big boxes you tap and type into. */
+.restore-schedule-dialog__times {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.restore-schedule-dialog__arrow {
+  color: #a3acbf;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.restore-schedule-dialog__time {
+  display: grid;
+  min-width: 0;
+  gap: 0.2rem;
+  padding: 0.5rem 0.5rem 0.55rem 0.8rem;
+  border: 1px solid #e6ebf3;
+  border-radius: 16px;
+  background: #fff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.restore-schedule-dialog__time:focus-within {
+  border-color: #9fb8f6;
+  box-shadow: 0 0 0 4px rgba(47, 107, 246, 0.12);
+}
+
+.restore-schedule-dialog__time[data-invalid="true"] {
+  border-color: #e5484d;
+  background: #fff7f7;
+}
+
+.restore-schedule-dialog__time-caption {
+  color: #64708a;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.restore-schedule-dialog__time:focus-within
+  .restore-schedule-dialog__time-caption {
+  color: #2f6bf6;
+}
+
+.restore-schedule-dialog__time[data-invalid="true"]
+  .restore-schedule-dialog__time-caption {
+  color: #c2414f;
+}
+
+/* Label and AM/PM on top, the time below at the box's full width, so
+   it never gets squeezed on narrow phones. */
+.restore-schedule-dialog__time-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+}
+
+.restore-schedule-dialog__time-row {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.restore-schedule-dialog__next-day {
+  flex: none;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: #f1f4f9;
+  color: #5b6782;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.restore-schedule-dialog__time-input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #0b1530;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+  line-height: 1.2;
+}
+
+.restore-schedule-dialog__meridiem {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  padding: 2px;
+  border-radius: 8px;
+  background: #f1f4f9;
+}
+
+.restore-schedule-dialog__meridiem > button {
+  min-width: 1.85rem;
+  height: 1.55rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a94a8;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 0.66rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.restore-schedule-dialog__meridiem > button[aria-pressed="true"] {
+  background: #fff;
+  color: #0b1530;
+  font-weight: 850;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12);
+}
+
+.restore-schedule-dialog__meridiem > button:focus-visible {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 1px;
+}
+
+.restore-schedule-dialog__note {
   margin: 0;
-  padding: 0.82rem 1.2rem calc(1rem + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid rgba(78, 103, 223, 0.09);
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.76);
+  padding: 0 0.25rem;
+  color: #64708a;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.restore-schedule-dialog__note[data-error="true"] {
+  color: #c2414f;
+  font-weight: 750;
+}
+
+.restore-schedule-dialog .restore-schedule-dialog__footer {
+  display: grid;
+  margin: 0;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 0.6rem;
+  padding: 0.85rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #eef1f6;
+  background: #fff;
 }
 
 .restore-schedule-dialog__cancel,
 .restore-schedule-dialog__submit {
-  width: 100%;
-  min-height: 2.7rem;
-  border-radius: 12px;
-  font-size: 0.72rem;
-  font-weight: 900;
+  min-height: 3rem;
+  margin: 0;
+  border-radius: 999px;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 0.92rem;
+  font-weight: 800;
 }
 
 .restore-schedule-dialog__cancel {
-  border-color: rgba(95, 112, 145, 0.16);
-  background: #f8faff;
-  color: #52627b;
+  border: 1px solid #e6ebf3;
+  background: #fff;
+  color: #0b1530;
+  box-shadow: none;
+}
+
+.restore-schedule-dialog__cancel:hover {
+  background: #f5f7fb;
+  color: #0b1530;
 }
 
 .restore-schedule-dialog__submit {
-  border-color: rgba(63, 101, 223, 0.14);
-  background: linear-gradient(135deg, #477cf5, #5362dc);
+  gap: 0.45rem;
+  border: 0;
+  background: #2f6bf6;
   color: #fff;
-  box-shadow: 0 14px 26px -16px rgba(63, 91, 211, 0.72);
+  box-shadow: 0 12px 22px -14px rgba(47, 107, 246, 0.85);
+}
+
+.restore-schedule-dialog__submit svg {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .restore-schedule-dialog__submit:hover:not(:disabled) {
-  background: linear-gradient(135deg, #3f72e8, #4858cd);
-  box-shadow: 0 17px 30px -16px rgba(63, 91, 211, 0.82);
-  transform: translateY(-1px);
+  background: #2459dc;
 }
 
-@media (max-width: 480px) {
-  .restore-schedule-dialog__header {
-    grid-template-columns: 3rem minmax(0, 1fr);
-    gap: 0.65rem 0.72rem;
-    padding: calc(1rem + env(safe-area-inset-top, 0px)) 0.9rem 0.8rem;
-  }
+.restore-schedule-dialog__submit:disabled {
+  opacity: 0.5;
+  box-shadow: none;
+}
 
-  .restore-schedule-dialog__media {
-    width: 3rem;
-    height: 3rem;
-    border-radius: 14px;
-  }
-
+@media (max-width: 360px) {
   .restore-schedule-dialog__fields {
-    gap: 0.55rem;
-    padding: 0.78rem 0.9rem 0.85rem;
+    padding-inline: 1rem;
   }
 
-  .restore-schedule-dialog__moment {
-    grid-template-columns: 2.15rem minmax(0, 1fr);
-    gap: 0.55rem;
-    padding: 0.68rem;
+  .restore-schedule-dialog__times {
+    gap: 0.4rem;
   }
 
-  .restore-schedule-dialog__marker {
-    width: 2.15rem;
-    height: 2.15rem;
+  .restore-schedule-dialog__time {
+    padding-left: 0.65rem;
   }
 
-  .restore-schedule-dialog__field-heading > span {
-    max-width: 8.5rem;
-    text-align: right;
-  }
-
-  .restore-schedule-dialog__footer {
-    padding: 0.72rem 0.9rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
-  }
-}
-
-@media (max-width: 350px) {
-  .restore-schedule-dialog__field-heading {
-    display: grid;
-    gap: 0.18rem;
-  }
-
-  .restore-schedule-dialog__field-heading > span {
-    max-width: none;
-    text-align: left;
-  }
-
-  .restore-schedule-dialog__controls,
-  .restore-schedule-dialog__footer {
-    grid-template-columns: 1fr;
-  }
-
-  .restore-schedule-dialog__submit {
-    grid-row: 1;
+  .restore-schedule-dialog__days > button,
+  .restore-schedule-dialog__days .quest-date-trigger {
+    font-size: 0.82rem;
   }
 }
 
@@ -1844,17 +1775,6 @@ Quest studio — creation-first workspace. The page borrows the
     .restore-schedule-dialog__submit
     svg {
     display: none;
-  }
-}
-
-@media (max-width: 420px) {
-  .quest-deleted-card__recovery {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .quest-deleted-card__recovery button {
-    width: 100%;
   }
 }
 
@@ -1973,7 +1893,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: rgba(239, 242, 255, 0.84);
   color: #5462c3;
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1991,9 +1911,9 @@ Quest studio — creation-first workspace. The page borrows the
 .empty-state--trash .empty-state__description {
   max-width: 25rem;
   margin-top: 0.45rem;
-  color: #6e7d96;
+  color: #5f6e88;
   font-family: var(--font-nunito), sans-serif;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-style: normal;
   font-weight: 700;
   line-height: 1.55;
@@ -2006,8 +1926,8 @@ Quest studio — creation-first workspace. The page borrows the
   margin: 1.35rem 0 0;
   padding-top: 0.8rem;
   border-top: 1px solid rgba(91, 109, 175, 0.1);
-  color: #8a96aa;
-  font-size: 0.62rem;
+  color: #616e86;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -2025,220 +1945,6 @@ Quest studio — creation-first workspace. The page borrows the
   }
 }
 
-.quest-card--deleted {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(112, 132, 178, 0.18);
-  border-inline-start: 1px solid rgba(112, 132, 178, 0.18);
-  border-radius: 24px;
-  isolation: isolate;
-  box-shadow:
-    0 1px 1px rgba(35, 55, 96, 0.04),
-    0 18px 50px -28px rgba(41, 68, 130, 0.38);
-}
-
-.quest-card--deleted::before {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: 4px;
-  content: "";
-}
-
-.quest-card--deleted:hover {
-  border-color: rgba(92, 111, 225, 0.27);
-  box-shadow:
-    0 1px 1px rgba(35, 55, 96, 0.04),
-    0 25px 60px -30px rgba(41, 68, 130, 0.5);
-  transform: translateY(-2px);
-}
-
-.quest-deleted-card {
-  position: relative;
-  z-index: 1;
-  gap: 1rem;
-  padding: 1.25rem;
-}
-
-.quest-deleted-card__topline {
-  font-size: 0.6rem;
-  letter-spacing: 0.13em;
-}
-
-.quest-deleted-card__icon {
-  width: 2rem;
-  height: 2rem;
-  border: 0;
-  border-radius: 11px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68);
-}
-
-.quest-deleted-card__heading [data-slot="card-title"] {
-  color: #142946;
-  font-size: clamp(1.22rem, 4vw, 1.48rem);
-  font-weight: 900;
-  letter-spacing: -0.025em;
-}
-
-.quest-deleted-card__heading p {
-  color: #71809a;
-  font-size: 0.76rem;
-}
-
-.quest-deleted-card__heading [data-slot="badge"] {
-  min-height: 1.65rem;
-  border-radius: 999px;
-  background-clip: padding-box;
-  font-size: 0.6rem;
-  font-weight: 850;
-}
-
-.quest-card--deleted {
-  background:
-    radial-gradient(
-      circle at 96% 0%,
-      rgba(255, 171, 74, 0.17),
-      transparent 31%
-    ),
-    radial-gradient(
-      circle at 0% 100%,
-      rgba(116, 103, 245, 0.07),
-      transparent 34%
-    ),
-    linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.99),
-      rgba(250, 248, 245, 0.98)
-    );
-}
-
-.quest-card--deleted::before {
-  background: linear-gradient(90deg, #f0a332, #ff775f 54%, #8b6cf6);
-}
-
-.quest-card--deleted::after {
-  top: -3.7rem;
-  right: -3rem;
-  width: 9.5rem;
-  height: 9.5rem;
-  border: 1px solid rgba(235, 150, 44, 0.12);
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 0 0 1.7rem rgba(239, 173, 63, 0.025);
-}
-
-.quest-deleted-card__topline {
-  color: #a56312;
-}
-
-.quest-deleted-card__icon {
-  background: linear-gradient(145deg, #fff4df, #ffe4bd);
-  color: #c9780b;
-}
-
-.quest-deleted-card__meta {
-  gap: 0.65rem;
-  padding: 0.9rem;
-  border-color: rgba(174, 123, 51, 0.1);
-  border-radius: 16px;
-  background: rgba(255, 250, 242, 0.72);
-}
-
-.quest-deleted-card__recovery {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-  margin: 0 -0.2rem -0.2rem;
-  padding: 0.95rem;
-  border: 1px solid rgba(73, 94, 177, 0.1);
-  border-radius: 17px;
-  background: linear-gradient(
-    135deg,
-    rgba(238, 243, 255, 0.78),
-    rgba(248, 250, 255, 0.84)
-  );
-}
-
-.quest-deleted-card__recovery-copy {
-  display: grid;
-  gap: 0.18rem;
-  min-width: 0;
-}
-
-.quest-deleted-card__recovery strong {
-  color: #243b62;
-  font-size: 0.72rem;
-}
-
-.quest-deleted-card__actions {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.quest-deleted-card__actions button {
-  min-height: 2.75rem;
-  padding-inline: 1rem;
-  border: 0;
-  border-radius: 13px;
-  font-weight: 850;
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease,
-    background-color 160ms ease;
-}
-
-.quest-deleted-card__actions button:first-child:not(:last-child) {
-  background: linear-gradient(135deg, #437eff, #295fe8);
-  color: #fff;
-  box-shadow: 0 13px 26px -14px rgba(38, 91, 224, 0.85);
-}
-
-.quest-deleted-card__actions button:last-child {
-  border: 1px solid rgba(201, 62, 79, 0.2);
-  background: linear-gradient(145deg, #fff7f8, #ffedf0);
-  color: #bd3e4e;
-  box-shadow: 0 12px 24px -18px rgba(178, 42, 61, 0.68);
-}
-
-.quest-deleted-card__actions button:hover {
-  transform: translateY(-1px);
-}
-
-.quest-deleted-card__actions button:first-child:not(:last-child):hover {
-  background: linear-gradient(135deg, #3975f7, #2458d9);
-  box-shadow: 0 15px 28px -14px rgba(38, 91, 224, 0.95);
-}
-
-.quest-deleted-card__actions button:last-child:hover {
-  border-color: rgba(190, 54, 72, 0.3);
-  background: linear-gradient(145deg, #fff1f3, #ffe4e8);
-  color: #a92f40;
-}
-
-@media (max-width: 420px) {
-  .quest-deleted-card {
-    padding: 1.05rem;
-  }
-
-  .quest-deleted-card__recovery {
-    grid-template-columns: 1fr;
-  }
-
-  .quest-deleted-card__actions {
-    grid-auto-flow: initial;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .quest-deleted-card__actions button {
-    width: 100%;
-    padding-inline: 0.75rem;
-  }
-}
-
 @media (max-width: 380px) {
   .quest-fields__planning {
     gap: 0.85rem;
@@ -2253,7 +1959,7 @@ Quest studio — creation-first workspace. The page borrows the
   .quest-priority__options span,
   .quest-classification__options span {
     min-height: 2.1rem;
-    font-size: 0.6rem;
+    font-size: var(--text-xs);
   }
 
   .quest-schedule {
@@ -2265,7 +1971,7 @@ Quest studio — creation-first workspace. The page borrows the
   }
 
   .quest-schedule__heading p {
-    font-size: 0.58rem;
+    font-size: var(--text-xs);
   }
 
   .quest-schedule__timezone {
@@ -2283,7 +1989,7 @@ Quest studio — creation-first workspace. The page borrows the
     min-width: 0;
     justify-content: center;
     padding-inline: 0.3rem;
-    font-size: 0.52rem;
+    font-size: var(--text-xs);
     white-space: nowrap;
   }
 
@@ -2300,403 +2006,7 @@ Quest studio — creation-first workspace. The page borrows the
   .quest-time-trigger {
     gap: 0.28rem;
     padding-inline: 0.42rem;
-    font-size: 0.62rem;
-  }
-
-  .quest-deleted-card__actions {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Isolated Trash task card. These classes intentionally avoid the legacy
-   deleted-card cascade so the recovery controls cannot squeeze their copy. */
-.trash-task-card {
-  position: relative;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid rgba(95, 109, 164, 0.16);
-  border-inline-start: 1px solid rgba(95, 109, 164, 0.16);
-  border-radius: 22px;
-  background:
-    radial-gradient(
-      circle at 96% -8%,
-      rgba(255, 179, 77, 0.15),
-      transparent 30%
-    ),
-    linear-gradient(145deg, #ffffff 0%, #fffdf9 58%, #f8f9ff 100%);
-  box-shadow:
-    0 1px 2px rgba(31, 48, 84, 0.04),
-    0 22px 50px -32px rgba(42, 61, 112, 0.48);
-  isolation: isolate;
-  transition:
-    border-color 180ms var(--ease-system),
-    box-shadow 180ms var(--ease-system),
-    transform 180ms var(--ease-system);
-}
-
-.trash-task-card::before {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 2;
-  height: 4px;
-  background: linear-gradient(
-    90deg,
-    #f0a536,
-    var(--quest-priority-accent) 52%,
-    #7969ee
-  );
-  content: "";
-}
-
-.trash-task-card::after {
-  position: absolute;
-  top: -4.8rem;
-  right: -4rem;
-  z-index: -1;
-  width: 11rem;
-  height: 11rem;
-  border: 1px solid rgba(221, 147, 47, 0.1);
-  border-radius: 999px;
-  box-shadow: 0 0 0 1.8rem rgba(240, 165, 54, 0.025);
-  content: "";
-}
-
-.trash-task-card:hover {
-  border-color: rgba(92, 105, 170, 0.26);
-  box-shadow:
-    0 2px 3px rgba(31, 48, 84, 0.04),
-    0 26px 58px -32px rgba(42, 61, 112, 0.58);
-  transform: translateY(-2px);
-}
-
-.trash-task-card__body {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 0.9rem;
-  padding: 1.2rem;
-}
-
-.trash-task-card__header,
-.trash-task-card__identity,
-.trash-task-card__tags {
-  display: flex;
-  align-items: center;
-}
-
-.trash-task-card__header {
-  justify-content: space-between;
-  gap: 0.85rem;
-}
-
-.trash-task-card__identity {
-  gap: 0.65rem;
-  min-width: 0;
-}
-
-.trash-task-card__identity > div {
-  display: grid;
-  gap: 0.05rem;
-}
-
-.trash-task-card__icon {
-  display: grid;
-  flex: 0 0 auto;
-  width: 2.25rem;
-  height: 2.25rem;
-  place-items: center;
-  border: 1px solid rgba(222, 141, 33, 0.14);
-  border-radius: 12px;
-  background: linear-gradient(145deg, #fff4df, #ffe7c1);
-  color: #c8780d;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-.trash-task-card__icon svg {
-  width: 1rem;
-  height: 1rem;
-}
-
-.trash-task-card__eyebrow {
-  color: #b07828;
-  font-size: 0.54rem;
-  font-weight: 900;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-}
-
-.trash-task-card__identity strong {
-  color: #334866;
-  font-size: 0.68rem;
-  font-weight: 900;
-}
-
-.trash-task-card__tags {
-  flex: 0 0 auto;
-  gap: 0.45rem;
-}
-
-.trash-task-card__tags [data-slot="badge"] {
-  min-height: 1.65rem;
-  border-radius: 999px;
-  font-size: 0.6rem;
-  font-weight: 850;
-  text-transform: capitalize;
-}
-
-.trash-task-card__version {
-  display: inline-grid;
-  min-width: 1.8rem;
-  min-height: 1.65rem;
-  place-items: center;
-  border: 1px solid rgba(91, 107, 157, 0.1);
-  border-radius: 999px;
-  background: rgba(246, 248, 253, 0.84);
-  color: #8793a7;
-  font-family: var(--font-mono), monospace;
-  font-size: 0.55rem;
-  font-weight: 750;
-}
-
-.trash-task-card__summary {
-  min-width: 0;
-  padding: 0.15rem 0.1rem 0.05rem;
-}
-
-.trash-task-card__summary [data-slot="card-title"] {
-  overflow: hidden;
-  color: #142a48;
-  font-size: clamp(1.18rem, 4vw, 1.48rem);
-  font-weight: 950;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trash-task-card__summary p {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0.38rem 0 0;
-  color: #71809a;
-  font-size: 0.72rem;
-  font-weight: 650;
-  line-height: 1.45;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.trash-task-card__meta {
-  display: grid;
-  gap: 0.65rem;
-  padding: 0.8rem;
-  border: 1px solid rgba(187, 135, 58, 0.1);
-  border-radius: 16px;
-  background: rgba(255, 250, 242, 0.72);
-}
-
-.trash-task-card__moved {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid rgba(187, 135, 58, 0.1);
-}
-
-.trash-task-card__moved > span {
-  display: grid;
-  flex: 0 0 auto;
-  width: 1.8rem;
-  height: 1.8rem;
-  place-items: center;
-  border-radius: 9px;
-  background: rgba(239, 165, 54, 0.11);
-  color: #d98a16;
-}
-
-.trash-task-card__moved svg {
-  width: 0.85rem;
-  height: 0.85rem;
-}
-
-.trash-task-card__moved > div {
-  display: grid;
-  gap: 0.05rem;
-  min-width: 0;
-}
-
-.trash-task-card__moved strong {
-  color: #8b6326;
-  font-size: 0.62rem;
-  font-weight: 900;
-}
-
-.trash-task-card__moved time {
-  overflow: hidden;
-  color: #9a8667;
-  font-size: 0.57rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trash-task-card__meta dl {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.45rem;
-  color: #728099;
-  font-size: 0.58rem;
-}
-
-.trash-task-card__meta dl > div {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.35rem;
-  min-width: 0;
-  padding: 0.48rem 0.55rem;
-  border: 1px solid rgba(102, 119, 163, 0.08);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.trash-task-card__meta dt {
-  color: #9aa3b2;
-  font-weight: 750;
-}
-
-.trash-task-card__meta dd {
-  overflow: hidden;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.trash-task-card__recovery {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0.85rem;
-  border: 1px solid rgba(73, 94, 177, 0.11);
-  border-radius: 16px;
-  background: linear-gradient(
-    135deg,
-    rgba(237, 242, 255, 0.88),
-    rgba(249, 250, 255, 0.92)
-  );
-}
-
-.trash-task-card__recovery-copy {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.55rem;
-  min-width: 0;
-}
-
-.trash-task-card__recovery-copy > div {
-  display: grid;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
-.trash-task-card__status {
-  flex: 0 0 auto;
-  width: 0.48rem;
-  height: 0.48rem;
-  margin-top: 0.3rem;
-  border-radius: 999px;
-  background: #5776eb;
-  box-shadow: 0 0 0 4px rgba(87, 118, 235, 0.1);
-}
-
-.trash-task-card__recovery-copy strong {
-  color: #2a4164;
-  font-size: 0.68rem;
-  font-weight: 900;
-}
-
-.trash-task-card__recovery-copy span:last-child {
-  color: #7e8ba1;
-  font-size: 0.58rem;
-  font-weight: 650;
-  line-height: 1.4;
-}
-
-.trash-task-card__actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
-  width: 100%;
-}
-
-.trash-task-card__actions[data-layout="single"] {
-  grid-template-columns: 1fr;
-}
-
-.trash-task-card__actions button {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.7rem;
-  justify-content: center;
-  padding-inline: 0.8rem;
-  border-radius: 12px;
-  font-size: 0.67rem;
-  font-weight: 900;
-  white-space: nowrap;
-  transition:
-    transform 160ms ease,
-    box-shadow 160ms ease,
-    background 160ms ease;
-}
-
-.trash-task-card__actions button:first-child:not(:last-child) {
-  border-color: transparent;
-  background: linear-gradient(135deg, #477fff, #2f62e9);
-  color: #fff;
-  box-shadow: 0 12px 24px -15px rgba(38, 91, 224, 0.9);
-}
-
-.trash-task-card__actions button:last-child {
-  border: 1px solid rgba(194, 55, 72, 0.19);
-  background: rgba(255, 246, 247, 0.94);
-  color: #bb3c4d;
-  box-shadow: none;
-}
-
-.trash-task-card__actions button:hover {
-  transform: translateY(-1px);
-}
-
-.trash-task-card__actions button:first-child:not(:last-child):hover {
-  background: linear-gradient(135deg, #3e75f5, #2858db);
-  box-shadow: 0 14px 27px -15px rgba(38, 91, 224, 1);
-}
-
-.trash-task-card__actions button:last-child:hover {
-  border-color: rgba(184, 48, 66, 0.3);
-  background: #fff0f2;
-  color: #a92f40;
-}
-
-@media (max-width: 520px) {
-  .trash-task-card__body {
-    padding: 1rem;
-  }
-
-  .trash-task-card__header {
-    align-items: flex-start;
-  }
-
-  .trash-task-card__meta dl {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 360px) {
-  .trash-task-card__header {
-    flex-direction: column;
-  }
-
-  .trash-task-card__actions {
-    grid-template-columns: 1fr;
+    font-size: var(--text-xs);
   }
 }
 
@@ -2713,7 +2023,7 @@ Quest studio — creation-first workspace. The page borrows the
   gap: 0.08rem;
   padding: 0.65rem 2.4rem 0.65rem 0.8rem;
   color: #314461;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   list-style: none;
   cursor: pointer;
@@ -2736,7 +2046,7 @@ Quest studio — creation-first workspace. The page borrows the
   transform: translateY(-50%);
   background: #e9edff;
   color: #5362cd;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
 }
 
 .quest-fields__advanced[open] summary::after {
@@ -2744,8 +2054,8 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-fields__advanced summary small {
-  color: #7a879c;
-  font-size: 0.64rem;
+  color: #606e86;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
@@ -2786,7 +2096,7 @@ Quest studio — creation-first workspace. The page borrows the
   background: #fff;
   color: #2f405e;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 750;
   outline: none;
 }
@@ -2798,8 +2108,8 @@ Quest studio — creation-first workspace. The page borrows the
 
 .quest-repeat__preview {
   margin: 0;
-  color: #718097;
-  font-size: 0.7rem;
+  color: #5f6e87;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -2842,7 +2152,7 @@ Quest studio — creation-first workspace. The page borrows the
   align-items: center;
   gap: 0.45rem;
   color: #3e5278;
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.035em;
 }
@@ -2854,8 +2164,8 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .quest-search-tools__topline small {
-  color: #8492ae;
-  font-size: 0.65rem;
+  color: #5f6e8b;
+  font-size: var(--text-xs);
   font-weight: 800;
 }
 
@@ -2867,7 +2177,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-search-tools__query label,
 .quest-search-tools__field label {
   color: #596b8d;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 850;
 }
 
@@ -2877,7 +2187,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 16px;
   background: rgba(242, 246, 255, 0.88);
   color: #203452;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
@@ -2906,7 +2216,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 13px;
   background-color: rgba(242, 246, 253, 0.9);
   color: #2e4264;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   cursor: pointer;
   transition:
@@ -3328,6 +2638,17 @@ Quest studio — creation-first workspace. The page borrows the
   animation-delay: 0.55s;
 }
 
+.task-created-popup__fox {
+  position: absolute;
+  scale: 0.7;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .task-created-popup__fox {
+    animation: task-success-icon 0.82s 0.12s var(--ease-emphasized) both;
+  }
+}
+
 .task-created-popup__icon {
   position: relative;
   display: grid;
@@ -3377,7 +2698,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.55);
   color: var(--accent-blue);
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.15em;
   text-transform: uppercase;
@@ -3397,7 +2718,7 @@ Quest studio — creation-first workspace. The page borrows the
 .task-created-popup__copy p {
   max-width: 28rem;
   margin: 0.85rem 0 0;
-  color: #637391;
+  color: #5e6e8c;
   font-size: clamp(0.86rem, 2.6vw, 1rem);
   font-weight: 700;
   line-height: 1.5;
@@ -3414,7 +2735,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.66);
   color: #20375f;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   font-weight: 900;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3443,7 +2764,7 @@ Quest studio — creation-first workspace. The page borrows the
   padding: 0.7rem 1rem;
   border-radius: 16px;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   white-space: nowrap;
   cursor: pointer;
@@ -3496,7 +2817,7 @@ Quest studio — creation-first workspace. The page borrows the
 .task-created-popup__hint {
   margin: 1rem 0 0;
   color: rgba(82, 102, 139, 0.68);
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   animation: task-copy-rise 0.3s 0.2s var(--ease-emphasized) both;
 }
@@ -3600,7 +2921,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.52);
   color: #5d54b8;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.04em;
   animation: task-copy-rise 0.54s 0.64s var(--ease-emphasized) both;
@@ -3619,120 +2940,6 @@ Quest studio — creation-first workspace. The page borrows the
 .timer-session-popup .task-created-popup__timer {
   background: linear-gradient(90deg, #3476ff, #755ff0, #65c8ff);
   animation-duration: 6s;
-}
-
-.task-created-popup__stage--completed {
-  background:
-    radial-gradient(
-      circle at 18% 16%,
-      rgba(52, 204, 145, 0.28),
-      transparent 32%
-    ),
-    radial-gradient(
-      circle at 82% 80%,
-      rgba(62, 155, 255, 0.18),
-      transparent 35%
-    ),
-    linear-gradient(
-      145deg,
-      rgba(239, 253, 248, 0.97),
-      rgba(224, 246, 239, 0.96)
-    );
-}
-
-.task-created-popup__stage--completed::before {
-  border-color: rgba(27, 168, 116, 0.1);
-  box-shadow:
-    0 0 0 2.6rem rgba(27, 168, 116, 0.035),
-    0 0 0 7rem rgba(27, 168, 116, 0.025);
-}
-
-.task-created-popup__stage--completed::after {
-  border-color: rgba(47, 107, 246, 0.09);
-}
-
-.task-created-popup__stage--completed
-  .task-created-popup__ambient
-  span:nth-child(1),
-.task-created-popup__stage--completed
-  .task-created-popup__ambient
-  span:nth-child(4) {
-  --particle-color: #24b77f;
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__icon {
-  background: linear-gradient(145deg, #33c892, #16865e);
-  box-shadow:
-    0 26px 45px -20px rgba(22, 134, 94, 0.66),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__ring {
-  border-color: rgba(27, 168, 116, 0.2);
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__ring--inner {
-  border-color: rgba(27, 168, 116, 0.14);
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__copy > span {
-  border-color: rgba(27, 168, 116, 0.13);
-  color: #16865e;
-}
-
-.task-created-popup__summary {
-  display: flex;
-  max-width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  margin-top: 1rem;
-  animation: task-copy-rise 0.54s 0.58s var(--ease-emphasized) both;
-}
-
-.task-created-popup__summary .task-created-popup__task {
-  min-width: 0;
-  margin-top: 0;
-  animation: none;
-}
-
-.task-created-popup__reward {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.6rem 0.78rem;
-  border: 1px solid rgba(27, 168, 116, 0.15);
-  border-radius: 16px;
-  background: rgba(219, 250, 238, 0.82);
-  color: #147b58;
-  font-size: 0.78rem;
-  font-weight: 900;
-  box-shadow: 0 12px 24px -22px rgba(20, 123, 88, 0.65);
-}
-
-.task-created-popup__reward svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  fill: #47d49f;
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__undo {
-  border-color: rgba(27, 168, 116, 0.16);
-  padding-inline: 0.7rem;
-  color: #147b58;
-  font-size: 0.72rem;
-  box-shadow: 0 12px 22px -18px rgba(20, 123, 88, 0.65);
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__continue {
-  border-color: rgba(22, 134, 94, 0.16);
-  background: linear-gradient(135deg, #2fc58e, #16865e);
-  box-shadow: 0 16px 28px -16px rgba(20, 123, 88, 0.68);
-}
-
-.task-created-popup[data-kind="completed"] .task-created-popup__timer {
-  background: linear-gradient(90deg, #24b77f, #58d6a8, #4ea2ff);
 }
 
 .task-created-popup__stage--restored,
@@ -3849,177 +3056,6 @@ Quest studio — creation-first workspace. The page borrows the
 
 .task-created-popup[data-kind="deleted"] .task-created-popup__timer {
   background: linear-gradient(90deg, #ef835e, #dd5d67, #ffc45e);
-}
-
-/* Streak celebration — warm firelight, shared by the Home streak button and
-   the first completion that grows a streak on a new local day. */
-.task-created-popup__stage--streak {
-  background:
-    radial-gradient(
-      circle at 50% 18%,
-      rgba(255, 185, 57, 0.34),
-      transparent 31%
-    ),
-    radial-gradient(
-      circle at 12% 76%,
-      rgba(255, 111, 53, 0.2),
-      transparent 37%
-    ),
-    radial-gradient(
-      circle at 91% 80%,
-      rgba(113, 78, 225, 0.16),
-      transparent 34%
-    ),
-    linear-gradient(155deg, #fff9e9 0%, #fff0da 48%, #f4ecff 100%);
-}
-
-.task-created-popup__stage--streak::before {
-  border-color: rgba(237, 122, 28, 0.13);
-  box-shadow:
-    0 0 0 2.6rem rgba(255, 170, 38, 0.045),
-    0 0 0 7rem rgba(255, 119, 33, 0.025);
-}
-
-.task-created-popup__stage--streak::after {
-  border-color: rgba(112, 77, 221, 0.11);
-}
-
-.streak-celebration__embers span {
-  --particle-color: #ff9f1a;
-  border-radius: 999px;
-  box-shadow: 0 0 1rem rgba(255, 119, 24, 0.52);
-}
-
-.streak-celebration__embers span:nth-child(2),
-.streak-celebration__embers span:nth-child(5) {
-  --particle-color: #ff5c35;
-}
-
-.streak-celebration__embers span:nth-child(3),
-.streak-celebration__embers span:nth-child(6) {
-  --particle-color: #ffd84f;
-}
-
-.streak-celebration .task-created-popup__visual {
-  margin-bottom: clamp(1.7rem, 4vh, 2.6rem);
-}
-
-.streak-celebration .task-created-popup__ring {
-  border-color: rgba(242, 130, 25, 0.26);
-  box-shadow: inset 0 0 2.5rem rgba(255, 180, 48, 0.06);
-}
-
-.streak-celebration .task-created-popup__ring--inner {
-  border-color: rgba(255, 87, 35, 0.17);
-}
-
-.streak-celebration__icon {
-  overflow: visible;
-  background: linear-gradient(145deg, #ffbd2f 4%, #ff7b20 54%, #e84427 100%);
-  box-shadow:
-    0 28px 48px -20px rgba(219, 72, 24, 0.7),
-    0 0 0 0.7rem rgba(255, 184, 42, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.46);
-  animation:
-    task-success-icon 0.82s 0.12s var(--ease-emphasized) both,
-    streak-icon-glow 2.4s 1s ease-in-out infinite;
-}
-
-.streak-celebration__icon > svg:first-child {
-  width: 58%;
-  height: 58%;
-  fill: rgba(255, 247, 195, 0.94);
-  stroke: #fff8cd;
-  filter: drop-shadow(0 0.3rem 0.55rem rgba(134, 42, 10, 0.28));
-}
-
-.streak-celebration__icon > strong {
-  position: absolute;
-  bottom: -0.72rem;
-  display: grid;
-  min-width: 2.6rem;
-  height: 2.2rem;
-  place-items: center;
-  padding-inline: 0.58rem;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  border-radius: 999px;
-  background: #17243f;
-  color: #fff8dc;
-  font:
-    900 1rem/1 var(--font-nunito),
-    sans-serif;
-  box-shadow: 0 12px 24px -12px rgba(42, 30, 61, 0.72);
-}
-
-.streak-celebration .task-created-popup__sparkle {
-  background: #fff1a8;
-  color: #c84a18;
-}
-
-.streak-celebration .task-created-popup__copy > span {
-  border-color: rgba(224, 103, 24, 0.16);
-  background: rgba(255, 250, 231, 0.72);
-  color: #c8521a;
-}
-
-.streak-celebration .task-created-popup__copy h2 {
-  color: #17243f;
-  text-wrap: balance;
-}
-
-.streak-celebration .task-created-popup__copy p {
-  color: #745f5e;
-}
-
-.streak-celebration .task-created-popup__task {
-  border-color: rgba(255, 255, 255, 0.88);
-  background: rgba(255, 251, 238, 0.78);
-  color: #54372f;
-}
-
-.streak-celebration .task-created-popup__reward {
-  border-color: rgba(231, 112, 24, 0.18);
-  background: rgba(255, 225, 154, 0.72);
-  color: #a63d12;
-}
-
-.streak-celebration .task-created-popup__reward svg {
-  fill: #ff9c1a;
-}
-
-.streak-celebration .task-created-popup__undo {
-  border-color: rgba(212, 91, 24, 0.16);
-  background: rgba(255, 251, 238, 0.76);
-  color: #a9461a;
-  box-shadow: 0 12px 22px -18px rgba(171, 64, 20, 0.58);
-}
-
-.streak-celebration .task-created-popup__continue {
-  border-color: rgba(205, 70, 24, 0.12);
-  background: linear-gradient(135deg, #ffad20, #ef6522 62%, #dc4326);
-  box-shadow: 0 18px 30px -15px rgba(205, 69, 23, 0.7);
-}
-
-.streak-celebration .task-created-popup__continue:hover:not(:disabled) {
-  box-shadow: 0 22px 35px -14px rgba(205, 69, 23, 0.78);
-}
-
-.streak-celebration .task-created-popup__hint {
-  color: rgba(119, 79, 67, 0.66);
-}
-
-.streak-celebration .task-created-popup__timer {
-  background: linear-gradient(90deg, #ffd443, #ff9422, #eb4c28, #7752d9);
-}
-
-@keyframes streak-icon-glow {
-  0%,
-  100% {
-    filter: saturate(1) brightness(1);
-  }
-  50% {
-    filter: saturate(1.12) brightness(1.06);
-  }
 }
 
 .task-created-popup[data-phase="undone"] .task-created-popup__icon {
@@ -4191,7 +3227,7 @@ Quest studio — creation-first workspace. The page borrows the
 .quest-search-empty h3 {
   margin: 0;
   color: var(--app-text);
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 900;
 }
 
@@ -4199,7 +3235,7 @@ Quest studio — creation-first workspace. The page borrows the
   max-width: 28rem;
   margin: 0.25rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -4213,7 +3249,7 @@ Quest studio — creation-first workspace. The page borrows the
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.75);
   color: #5268d7;
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   cursor: pointer;
 }
@@ -4243,4 +3279,1004 @@ Quest studio — creation-first workspace. The page borrows the
   .quest-create-card__content {
     padding: 1.3rem;
   }
+}
+
+/* ============================================================
+   Tasks page, redesigned in Today's look: a plain title, one tabs track,
+   a flat New task form (no boxes inside boxes) and Trash as rows. The
+   form rules below also style the New task sheet on Today.
+   ============================================================ */
+.quest-studio {
+  gap: 1rem;
+  color: #0b1530;
+}
+
+/* The header, as on Today: the date over "New task", and Trash as a round
+   button with its count where Today keeps the bell and streak. Trash opens
+   in place, with a back button. */
+.quest-studio .quest-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0 0.15rem;
+}
+
+.quest-studio .quest-overview[data-view="trash"] {
+  justify-content: flex-start;
+}
+
+.quest-overview__copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* Trash keeps its place however long the line under the title is. */
+.quest-overview__trash {
+  flex: none;
+}
+
+.quest-studio .quest-overview {
+  min-width: 0;
+}
+
+.quest-studio .quest-overview .quest-overview__sub {
+  margin: 0;
+  color: #64708a;
+  font-weight: 700;
+}
+
+/* Under "New task": what has been added today, and the latest one. */
+.quest-studio .quest-overview .quest-overview__added {
+  display: flex;
+  min-width: 0;
+  gap: 0.25rem;
+  margin: 0.1rem 0 0;
+  overflow: hidden;
+  color: #64708a;
+  font-size: 0.84rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.quest-overview__added-count {
+  flex: none;
+}
+
+.quest-overview__added-title {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  color: #0b1530;
+  font-weight: 850;
+  text-overflow: ellipsis;
+}
+
+/* A task just added: its name glows softly blue for a moment. */
+.quest-overview__added-title[data-fresh="true"] {
+  animation: quest-added-glow 1.6s ease-out;
+}
+
+@keyframes quest-added-glow {
+  0%,
+  35% {
+    background: #e2ebfe;
+    color: #2f6bf6;
+    box-shadow: 0 0 0 3px #e2ebfe;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-overview__added-title[data-fresh="true"] {
+    animation: none;
+  }
+}
+
+.quest-studio .quest-overview .quest-overview__sub {
+  margin-top: 0.05rem;
+  font-size: 0.82rem;
+}
+
+.quest-studio .quest-overview h1 {
+  margin: 0.1rem 0 0;
+  color: #0b1530;
+  font-size: 1.65rem;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  outline: none;
+}
+
+.quest-overview__trash,
+.quest-overview__back {
+  position: relative;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #e6ebf3;
+  border-radius: 50%;
+  background: #fff;
+  color: #0b1530;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.quest-overview__trash:hover,
+.quest-overview__back:hover {
+  background: #f5f7fb;
+}
+
+.quest-overview__trash:focus-visible,
+.quest-overview__back:focus-visible {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 2px;
+}
+
+.quest-overview__trash svg,
+.quest-overview__back svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.quest-overview__count {
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  display: grid;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  box-sizing: border-box;
+  padding: 0 0.3rem;
+  place-items: center;
+  border: 2px solid #f1f5fe;
+  border-radius: 999px;
+  background: #e6ebf3;
+  color: #0b1530;
+  font-size: 0.66rem;
+  font-weight: 850;
+  line-height: 1;
+}
+
+/* ---- The New task form: flat ------------------------------------------ */
+.quest-create-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #0b1530;
+}
+
+.quest-create-card > form.grid,
+.quest-create-card .quest-fields,
+.quest-create-card .quest-fields__planning {
+  gap: 1.15rem;
+}
+
+.quest-create-card .quest-fields__planning {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* The title and notes speak through their placeholders; their labels stay
+   for screen readers. */
+.quest-create-card .quest-fields__title > label,
+.quest-create-card .quest-fields__description > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.quest-create-card .quest-fields__title input,
+.quest-create-card .quest-fields__description textarea {
+  border: 1px solid #e6ebf3;
+  border-radius: 16px;
+  background: #f6f8fc;
+  color: #0b1530;
+}
+
+.quest-create-card .quest-fields__title input {
+  min-height: 3.35rem;
+  padding-inline: 1rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.quest-create-card .quest-fields__description textarea {
+  min-height: 4.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.quest-create-card .quest-fields__title input::placeholder,
+.quest-create-card .quest-fields__description textarea::placeholder {
+  color: #8a94a8;
+  font-weight: 650;
+}
+
+/* Focus in the create form: one quiet cue everywhere, a soft blue edge
+   and a faint halo, with the field turning white while it is typed in.
+   It replaces the page-wide outline, which drew a second ring around the
+   field's own border. */
+.quest-create-card .quest-fields__title input,
+.quest-create-card .quest-fields__description textarea {
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.quest-create-card .quest-fields__title input:focus-visible,
+.quest-create-card .quest-fields__description textarea:focus-visible,
+.quest-create-card .quest-classification__custom-input-wrap input:focus {
+  border-color: #9fb8f6;
+  outline: none;
+  background-color: #fff;
+  box-shadow: 0 0 0 4px rgba(47, 107, 246, 0.1);
+}
+
+.quest-create-card .quest-select:focus-within,
+.quest-create-card .restore-schedule-dialog__time:focus-within {
+  border-color: #9fb8f6;
+  box-shadow: 0 0 0 4px rgba(47, 107, 246, 0.1);
+}
+
+/* The box around a select carries its focus, so the select draws none. */
+.quest-create-card .quest-select select:focus-visible {
+  outline: none;
+}
+
+/* Day choices and the More options row: a thin ring hugging the shape,
+   not one floating apart from it. */
+.quest-create-card .quest-when__days button:focus-visible,
+.quest-create-card .restore-schedule-dialog__meridiem button:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.45);
+  outline-offset: 1px;
+}
+
+/* More options clips its edges, so its ring sits just inside the row. */
+.quest-create-card .quest-fields__advanced summary:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid rgba(47, 107, 246, 0.45);
+  outline-offset: -2px;
+}
+
+/* Section labels: Priority, Type, When. */
+.quest-create-card .quest-priority legend,
+.quest-create-card .quest-classification-field legend,
+.quest-create-card .quest-when__label {
+  margin-bottom: 0.45rem;
+  padding: 0;
+  color: #64708a;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.quest-create-card .quest-priority,
+.quest-create-card .quest-classification-field {
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+/* Priority: one pill track, as on Today's tabs. */
+.quest-create-card .quest-priority__options {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f1f4f9;
+}
+
+.quest-create-card .quest-priority__options label {
+  flex: 1;
+}
+
+.quest-create-card .quest-priority__options span,
+.quest-create-card
+  .quest-priority__options
+  input:checked
+  + span[data-priority] {
+  min-height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #64708a;
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.quest-create-card
+  .quest-priority__options
+  input:checked
+  + span[data-priority] {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(11, 21, 48, 0.08),
+    0 6px 14px -8px rgba(11, 21, 48, 0.25);
+  color: #0b1530;
+  font-weight: 850;
+}
+
+.quest-create-card .quest-priority__options input:focus-visible + span {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 1px;
+}
+
+/* Type: the same pill track as Priority, each with its soft colour dot. */
+.quest-create-card .quest-classification__options--type {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f1f4f9;
+}
+
+.quest-create-card .quest-classification__options--type label {
+  min-width: 0;
+  flex: 1;
+}
+
+.quest-create-card .quest-classification__options span,
+.quest-create-card
+  .quest-classification__options
+  input:checked
+  + span[data-type] {
+  display: flex;
+  min-width: 0;
+  min-height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: #64708a;
+  font-size: 0.85rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-create-card .quest-classification__options span::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: #9a92d8;
+  content: "";
+}
+
+.quest-create-card
+  .quest-classification__options
+  span[data-type="work"]::before {
+  background: #7aa3cf;
+}
+
+.quest-create-card
+  .quest-classification__options
+  span[data-type="study"]::before {
+  background: #7fb397;
+}
+
+.quest-create-card
+  .quest-classification__options
+  span[data-type="custom"]::before {
+  background: #6fb0b5;
+}
+
+.quest-create-card
+  .quest-classification__options
+  input:checked
+  + span[data-type] {
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(11, 21, 48, 0.08),
+    0 6px 14px -8px rgba(11, 21, 48, 0.25);
+  color: #0b1530;
+  font-weight: 850;
+}
+
+.quest-create-card .quest-classification__options input:focus-visible + span {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 1px;
+}
+
+/* High and Critical picked: the same white pill, the word in coral. */
+.quest-create-card
+  .quest-priority__options
+  input:checked
+  + span[data-priority="high"],
+.quest-create-card
+  .quest-priority__options
+  input:checked
+  + span[data-priority="critical"] {
+  color: #c4492f;
+}
+
+/* Small phones: the dots step aside and the words shrink a touch, so all
+   four fit in each track. */
+@media (max-width: 360px) {
+  .quest-create-card .quest-classification__options span::before {
+    display: none;
+  }
+
+  .quest-create-card .quest-classification__options span,
+  .quest-create-card .quest-priority__options span {
+    font-size: 0.78rem;
+  }
+}
+
+/* Names used before, one tap away under the custom type field. */
+.quest-custom-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+.quest-custom-suggestions > span {
+  color: #64708a;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.quest-custom-suggestions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid #e6ebf3;
+  border-radius: 999px;
+  background: #fff;
+  color: #0b1530;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.quest-custom-suggestions button::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #6fb0b5;
+  content: "";
+}
+
+.quest-custom-suggestions button[aria-pressed="true"] {
+  border-color: #2f6bf6;
+  background: #eaf0fe;
+  color: #2f6bf6;
+}
+
+.quest-create-card .quest-classification__custom-input-wrap input {
+  min-height: 2.6rem;
+  border: 1px solid #e6ebf3;
+  border-radius: 12px;
+  background: #f6f8fc;
+}
+
+/* Priority and Type: two compact selects side by side under When. The
+   label sits over the value; the native select lies invisibly on top. */
+.quest-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.quest-select {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.75rem 0 0.9rem;
+  border: 1px solid #e6ebf3;
+  border-radius: 16px;
+  background: #fff;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.quest-select:focus-within {
+  border-color: #2f6bf6;
+  box-shadow: 0 0 0 3px rgba(47, 107, 246, 0.16);
+}
+
+.quest-select__text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.05rem;
+  pointer-events: none;
+}
+
+.quest-create-card .quest-select__label {
+  color: #64708a;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.quest-select__value {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  color: #0b1530;
+  font-size: 0.97rem;
+  font-weight: 850;
+}
+
+.quest-select__value > span {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quest-select__value [data-priority="high"] {
+  color: #b4560f;
+}
+
+.quest-select__value [data-priority="critical"] {
+  color: #b4262e;
+}
+
+.quest-select__value [data-type]::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: #9a92d8;
+  content: "";
+}
+
+.quest-select__value [data-type="work"]::before {
+  background: #7aa3cf;
+}
+
+.quest-select__value [data-type="study"]::before {
+  background: #7fb397;
+}
+
+.quest-select__value [data-type="custom"]::before {
+  background: #6fb0b5;
+}
+
+.quest-select__value [data-empty] {
+  color: #8a94a8;
+  font-weight: 750;
+}
+
+.quest-select__chevron {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: #8a94a8;
+  pointer-events: none;
+}
+
+.quest-select__native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0;
+}
+
+.quest-create-card .quest-classification__custom-input-wrap {
+  margin-top: -0.4rem;
+}
+
+/* When: the reschedule sheet's Day + From → To. */
+.quest-when {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.quest-when .quest-when__label {
+  margin-bottom: -0.15rem;
+}
+
+.quest-when__days.restore-schedule-dialog__days {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.quest-when__note.restore-schedule-dialog__note {
+  margin: 0;
+  padding-inline: 0.25rem;
+}
+
+/* More options: a quiet row, not another box. */
+.quest-create-card .quest-fields__advanced {
+  border: 0;
+  border-block: 1px solid #e6ebf3;
+  border-radius: 0;
+  background: transparent;
+}
+
+.quest-create-card .quest-fields__advanced summary {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0 2rem 0 0.15rem;
+  color: #0b1530;
+  font-size: 0.92rem;
+}
+
+.quest-create-card .quest-fields__advanced summary small {
+  color: #64708a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* A drawn chevron, so it sits on the text's centre line in any font. */
+.quest-create-card .quest-fields__advanced summary::after {
+  right: 0.45rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid #a3acbf;
+  border-bottom: 2px solid #a3acbf;
+  border-radius: 0 0 2px 0;
+  background: transparent;
+  content: "";
+  transform: translateY(-50%) rotate(-45deg);
+  transition: transform 0.18s ease;
+}
+
+.quest-create-card .quest-fields__advanced[open] summary::after {
+  content: "";
+  transform: translateY(-75%) rotate(45deg);
+}
+
+.quest-create-card .quest-fields__advanced-body {
+  padding: 0 0.15rem 0.9rem;
+  border-top: 0;
+}
+
+.quest-create-card .quest-composer__submit {
+  min-height: 3.25rem;
+  border-radius: 999px;
+  font-size: 0.97rem;
+  font-weight: 850;
+}
+
+@media (max-width: 360px) {
+  .quest-when__days.restore-schedule-dialog__days > button,
+  .quest-when__days .quest-date-trigger {
+    font-size: 0.78rem;
+  }
+}
+
+/* ---- Trash: rows in two groups ---------------------------------------- */
+.device-main-viewport:has(.trash-page) {
+  background:
+    radial-gradient(ellipse at 95% 0%, #ffeaef, transparent 34%),
+    linear-gradient(#e2e7ff, #f2f5ff 38%, #f8faff);
+}
+
+.quest-studio.trash-page {
+  gap: 1.4rem;
+}
+
+.trash-page .quest-overview__copy {
+  display: grid;
+  gap: 2px;
+}
+.trash-page .trash-delete-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 6px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #f6d6df;
+  background: #fff8fa;
+  color: #b5243e;
+  font:
+    820 0.825rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+}
+.trash-page .trash-delete-all:hover {
+  background: #ffe9ee;
+}
+.trash-page .trash-delete-all:focus-visible {
+  outline: 2px solid #b5243e;
+  outline-offset: 2px;
+}
+@media (max-width: 360px) {
+  .trash-page .trash-delete-all {
+    padding-inline: 9px;
+    gap: 4px;
+    font-size: 0.78rem;
+  }
+}
+
+.trash-page .quest-overview[data-view="trash"] h1 {
+  margin: 0;
+  font-size: 1.6875rem;
+  letter-spacing: -0.035em;
+}
+
+.trash-page .quest-overview .quest-overview__sub {
+  margin: 0;
+  color: #606f8c;
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.trash-page .quest-overview__back {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: #ffffffd9;
+  box-shadow: 0 2px 6px #34456812;
+}
+
+.trash-groups,
+.trash-group,
+.trash-group__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.trash-groups {
+  gap: 1.4rem;
+}
+
+.trash-group__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  padding-inline: 0.18rem;
+}
+
+.trash-group__title {
+  margin: 0;
+  color: #101d40;
+  font-size: 1.0625rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.trash-group__count {
+  min-width: 1.32rem;
+  border-radius: 999px;
+  padding-inline: 0.35rem;
+  background: #dce8ff;
+  color: #2459da;
+  font-size: 0.75rem;
+  line-height: 1.32rem;
+  font-weight: 850;
+  text-align: center;
+}
+
+.trash-group__note,
+.trash-groups__retention {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 0 auto;
+  color: #606f8c;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.trash-groups__retention {
+  justify-content: center;
+  margin: 0;
+  gap: 0.4rem;
+}
+
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.875rem 0.5rem 0.875rem 1rem;
+  border: 1px solid #e5eaf5;
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow:
+    0 3px 10px #152e7107,
+    0 1px 2px #142f6c04;
+  color: #101d40;
+}
+
+.trash-row__main {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.3rem;
+}
+
+.trash-row__heading {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.45rem;
+}
+
+.trash-row__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.97rem;
+  line-height: 1.3;
+  font-weight: 880;
+  letter-spacing: -0.015em;
+}
+
+.trash-row[data-restorable="false"] {
+  background: #ffffffaf;
+  color: #455270;
+}
+
+.trash-row__priority {
+  flex: none;
+  color: #b4560f;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.trash-row[data-priority="critical"] .trash-row__priority {
+  color: #b4262e;
+}
+
+.trash-row__meta {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0;
+  overflow: hidden;
+  color: #64708a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.trash-row__type {
+  margin-top: 0.4em;
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: #9a92d8;
+}
+
+.trash-row__type[data-type="work"] {
+  background: #7aa3cf;
+}
+
+.trash-row__type[data-type="study"] {
+  background: #7fb397;
+}
+
+.trash-row__type[data-type="custom"] {
+  background: #6fb0b5;
+}
+
+.trash-row .trash-row__restore {
+  flex: none;
+  gap: 0.3rem;
+  min-height: 2.5rem;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: #eaf0fe;
+  background-image: none;
+  box-shadow: none;
+  color: #2359db;
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.trash-row .trash-row__restore svg {
+  color: currentColor;
+  opacity: 1;
+  width: 1rem;
+  height: 1rem;
+}
+
+.trash-row__meta-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trash-row .trash-row__restore:hover:not(:disabled) {
+  background: #dfe8fd;
+}
+
+.trash-row__delete {
+  display: grid;
+  width: 2.25rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #ce455a;
+  cursor: pointer;
+}
+
+.trash-row__delete svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.trash-row__delete:hover:not(:disabled) {
+  background: #fff5f0;
+}
+
+@media (max-width: 340px) {
+  .device-main:has(.trash-page) {
+    padding-inline: 0.75rem;
+  }
+
+  .trash-group__note {
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .trash-group__header {
+    column-gap: 0.25rem;
+    padding: 0;
+  }
+
+  .trash-group__title {
+    font-size: 0.95rem;
+  }
+
+  .trash-row {
+    padding-inline: 0.7rem 0.25rem;
+  }
+
+  .trash-row .trash-row__restore {
+    padding-inline: 0.6rem;
+  }
+}
+
+.trash-row__delete:focus-visible,
+.trash-row .trash-row__restore:focus-visible {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 2px;
 }

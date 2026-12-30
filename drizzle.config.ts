@@ -1,6 +1,23 @@
+import { existsSync, readFileSync } from "node:fs"
+import { parseEnv } from "node:util"
+
 import { defineConfig } from "drizzle-kit"
 
 const production = process.env.NODE_ENV === "production"
+
+// drizzle-kit loads .env by itself. In development, let .env.local win over it
+// for the database URLs, the same precedence Next.js uses, so migrations target
+// the same database `pnpm dev` talks to. A URL passed explicitly on the command
+// line (one that differs from .env) is still respected.
+if (!production && existsSync(".env.local")) {
+  const local = parseEnv(readFileSync(".env.local", "utf8"))
+  const base = existsSync(".env") ? parseEnv(readFileSync(".env", "utf8")) : {}
+  for (const key of ["DATABASE_URL", "MIGRATION_DATABASE_URL"] as const) {
+    const fromEnvFile =
+      process.env[key] === undefined || process.env[key] === base[key]
+    if (local[key] && fromEnvFile) process.env[key] = local[key]
+  }
+}
 const migrationDatabaseUrl = production
   ? (process.env.MIGRATION_DATABASE_URL ?? "")
   : (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL ?? "")
@@ -29,7 +46,7 @@ export default defineConfig({
   out: "./drizzle",
   dbCredentials: {
     url: migrationDatabaseUrl,
-    ...(production ? { ssl: "require" as const } : {}),
+    ...(production ? { ssl: "verify-full" as const } : {}),
   },
   migrations: {
     table: "__drizzle_migrations",

@@ -3,8 +3,17 @@
 import { getDatabase } from "@/db/client"
 import { requireWorkspaceAccess } from "@/features/authentication/server/authorization"
 import { LabelServiceError } from "@/features/labels/domain/errors"
-import { assignQuestLabels } from "@/features/labels/mutations/label-mutation-service"
-import { setQuestLabelsSchema } from "@/features/labels/validation/label-validation"
+import {
+  assignQuestLabels,
+  createLabel,
+  softDeleteLabel,
+  type LabelMutationSummary,
+} from "@/features/labels/mutations/label-mutation-service"
+import {
+  createLabelSchema,
+  labelTransitionSchema,
+  setQuestLabelsSchema,
+} from "@/features/labels/validation/label-validation"
 import {
   runActionMutation,
   validationFailure,
@@ -46,4 +55,41 @@ export async function setQuestLabelsAction(
 
     return { assigned: parsed.data.labelIds.length }
   })
+}
+
+export async function createLabelAction(
+  formData: FormData,
+): Promise<ActionResult<LabelMutationSummary>> {
+  const access = await requireWorkspaceAccess()
+  const parsed = createLabelSchema.safeParse({
+    colorToken: formData.get("colorToken"),
+    name: formData.get("name"),
+  })
+
+  if (!parsed.success) {
+    return validationFailure(
+      "Review the Label name and color and try again.",
+      parsed.error.flatten().fieldErrors,
+    )
+  }
+
+  return runLabelMutation(access.userId, () =>
+    createLabel(getDatabase(), access, parsed.data),
+  )
+}
+
+export async function deleteLabelAction(input: {
+  expectedVersion: number
+  labelId: string
+}): Promise<ActionResult<LabelMutationSummary>> {
+  const access = await requireWorkspaceAccess()
+  const parsed = labelTransitionSchema.safeParse(input)
+
+  if (!parsed.success) {
+    return validationFailure("That Label could not be identified.", {})
+  }
+
+  return runLabelMutation(access.userId, () =>
+    softDeleteLabel(getDatabase(), access, parsed.data),
+  )
 }

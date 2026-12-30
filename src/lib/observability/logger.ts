@@ -52,9 +52,11 @@ export const logger = {
         timestamp: new Date().toISOString(),
         error: error
           ? {
-              message: error.message,
+              // Database drivers embed query parameters in the message and stack.
               name: error.name,
-              stack: error.stack,
+              ...(process.env.NODE_ENV === "development"
+                ? { message: error.message, stack: error.stack }
+                : {}),
             }
           : undefined,
         ...context,

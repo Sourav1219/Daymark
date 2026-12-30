@@ -72,6 +72,40 @@ const questXpByPriority: Readonly<Record<QuestPriority, number>> = {
   medium: 20,
 }
 
+/**
+ * Most XP one account can earn from completing tasks in a single local day.
+ * Without a ceiling, creating and completing tasks in a loop is unbounded XP.
+ */
+export const dailyXpCap = 200
+
+/**
+ * A task must exist this long before completing it can award XP, so a task
+ * created purely to be ticked off earns nothing. Tasks created offline are
+ * exempt because they are only written to the server when the device syncs.
+ */
+export const minimumXpTaskAgeMs = 5 * 60_000
+
+/**
+ * XP actually granted for one completion.
+ *
+ * @param baseXp Value of the task's priority.
+ * @param earnedToday Net task XP already earned on the same local day.
+ * @param taskAgeMs Age of the task at completion, or null to skip the age rule.
+ */
+export function limitAwardableXp(
+  input: Readonly<{
+    baseXp: number
+    earnedToday: number
+    taskAgeMs: number | null
+  }>,
+): number {
+  if (input.taskAgeMs !== null && input.taskAgeMs < minimumXpTaskAgeMs) {
+    return 0
+  }
+  const remaining = dailyXpCap - Math.max(0, input.earnedToday)
+  return Math.max(0, Math.min(input.baseXp, remaining))
+}
+
 /** XP is based only on server-loaded Quest state; no client value is accepted. */
 export function calculateQuestXp(priority: QuestPriority): number {
   return questXpByPriority[priority]

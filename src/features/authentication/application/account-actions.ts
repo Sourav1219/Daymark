@@ -15,7 +15,7 @@ import { requireUser } from "@/features/authentication/server/authorization"
 import type { ActionResult } from "@/lib/actions/action-result"
 import { logSecurityEvent } from "@/lib/observability/logger"
 import { validationFailure } from "@/lib/actions/action-helpers"
-import { enforceRateLimit } from "@/lib/rate-limit/rate-limiter"
+import { accountRateLimitFailure } from "@/features/authentication/server/account-rate-limit"
 
 export type ProfileNameActionState = ActionResult<{ name: string }> | null
 export type EmailChangeRequestActionState = ActionResult<{
@@ -24,23 +24,6 @@ export type EmailChangeRequestActionState = ActionResult<{
 export type EmailChangeVerificationActionState = ActionResult<{
   email: string
 }> | null
-
-async function accountRateLimitFailure(userId: string) {
-  const limit = await enforceRateLimit({
-    headers: await headers(),
-    policy: "account",
-    userId,
-  })
-  return limit && !limit.success
-    ? ({
-        error: {
-          code: "RATE_LIMITED",
-          message: "Too many account requests. Please wait and try again.",
-        },
-        ok: false,
-      } as const)
-    : null
-}
 
 export async function updateProfileNameAction(
   _previousState: ProfileNameActionState,

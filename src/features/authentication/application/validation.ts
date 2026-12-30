@@ -143,6 +143,7 @@ const protectedRedirectRoots = [
   "/cleared",
   "/progress",
   "/profile",
+  "/trash",
   "/settings",
 ] as const
 

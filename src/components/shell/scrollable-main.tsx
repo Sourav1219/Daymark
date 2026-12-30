@@ -31,9 +31,11 @@ export function ScrollableMain({
     if (!bfcacheId) return
 
     const main = mainRef.current
-    const savedPosition = scrollPositions.get(bfcacheId)
+    // Back and Forward return to where you were; a new page starts at the
+    // top instead of inheriting the last page's scroll.
+    const savedPosition = scrollPositions.get(bfcacheId) ?? 0
 
-    if (main && savedPosition !== undefined) {
+    if (main) {
       main.scrollTop = savedPosition
       scrollPosition.current = savedPosition
     }

@@ -14,7 +14,11 @@ describe("TodayLoadingState", () => {
       screen.getByRole("status", { name: "Loading your day" }),
     ).toBeInTheDocument()
     expect(container.querySelectorAll(".today-day")).toHaveLength(7)
-    expect(container.querySelectorAll(".today-loading__card")).toHaveLength(3)
+    // The real page's own pieces, so the content lands where they stand.
+    expect(container.querySelector(".today-topbar")).not.toBeNull()
+    expect(container.querySelector(".today-summary")).not.toBeNull()
+    expect(container.querySelectorAll(".today-timeline__row")).toHaveLength(2)
+    expect(container.querySelector(".today-focus")).not.toBeNull()
   })
 
   it("provides an independent fallback for streamed study history", () => {

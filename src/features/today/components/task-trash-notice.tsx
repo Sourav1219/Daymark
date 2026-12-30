@@ -2,21 +2,20 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Check, Undo2 } from "lucide-react"
+import { Check } from "lucide-react"
 import { todayTaskElementId } from "@/features/quests/domain/quest-links"
 import type { DeletedTaskNotice } from "@/features/quests/components/task-deleted-popup"
+import {
+  cardFace,
+  foldDuration,
+  foldPaper,
+  motionEnabled,
+} from "./task-paper-motion"
 import styles from "./task-trash-notice.module.css"
 
 export type TodayDeletion = DeletedTaskNotice & {
   fold?: ReturnType<typeof captureFold>
-  restore?: () => Promise<boolean>
-}
-
-function motionEnabled() {
-  return (
-    typeof Element.prototype.animate === "function" &&
-    !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  )
+  restore: () => Promise<boolean>
 }
 
 export function captureFold(
@@ -75,31 +74,12 @@ function closeTimelineGap(card: HTMLElement) {
   }
 }
 
-function cardFace(card: HTMLElement) {
-  const face = card.cloneNode(true) as HTMLElement
-  face.removeAttribute("id")
-  face.removeAttribute("aria-label")
-  face.removeAttribute("style")
-  face.querySelector(".today-card__back")?.remove()
-  face.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"))
-  face.inert = true
-  face.querySelector(".today-card__time")?.remove()
-  if (!face.querySelector(".today-card__date, .today-card__steps")) {
-    face.querySelector(".today-card__meta")?.remove()
-  }
-  const style = getComputedStyle(card)
-  face.style.background = style.background
-  face.style.borderColor = style.borderColor
-  return face
-}
-
 const ease = "cubic-bezier(.22,.72,.25,1)"
-const foldDuration = 570
 const flightDuration = 420
 const landing = foldDuration + flightDuration
 const settle = 490
 const intro = landing + settle
-const hold = 8000
+const hold = 5_000
 
 // Close the checkbox side first and leave the title readable until the
 // second crease turns. Undo plays the same hinges and lift in reverse.
@@ -116,58 +96,177 @@ const foldLift = [
   },
   { transform: "translate(0,-10px) rotate(-7deg) scale(.51)", offset: 1 },
 ]
-const stagger = 194
 
-function foldPaper(paper: HTMLElement, face: HTMLElement, reverse = false) {
-  const direction = reverse ? "reverse" : "normal"
-  const animations: Animation[] = []
-  for (const index of [-1, 0, 1]) {
-    const panel = document.createElement("div")
-    panel.className = styles.panel!
-    panel.style.left = ((index + 1) * 100) / 3 + "%"
-    const front = document.createElement("div")
-    front.className = styles.front!
-    const slice = face.cloneNode(true) as HTMLElement
-    slice.style.left = -(index + 1) * 100 + "%"
-    front.append(slice)
-    panel.append(front)
-    paper.append(panel)
-    // Fade the ink across all slices together so letters don't split
-    // across the crease when the paper rotates.
-    const ink = slice.querySelector(".today-card__flipper")
-    if (ink)
-      animations.push(
-        ink.animate(
-          [
-            { opacity: 1 },
-            { opacity: 1, offset: 0.2 },
-            { opacity: 0, offset: 0.48 },
-            { opacity: 0 },
-          ],
-          { duration: foldDuration, fill: "both", direction },
-        ),
-      )
-    if (!index) continue
-    panel.style.transformOrigin = index < 0 ? "right" : "left"
-    const delay = index < 0 ? stagger : 0
-    const duration = foldDuration - stagger
-    animations.push(
-      panel.animate(
-        [
-          { transform: "rotateY(0deg)" },
-          { transform: "rotateY(" + -index * 179.8 + "deg)" },
-        ],
-        {
-          duration,
-          delay: reverse ? stagger - delay : delay,
-          easing: "cubic-bezier(.38,.02,.29,1)",
-          fill: "both",
-          direction,
-        },
-      ),
-    )
+// Undo heads straight for the stationary pill, lifting as the folds close.
+function returnFlight(dx: number, dy: number) {
+  return Array.from({ length: 41 }, (_, index) => {
+    const ms = (landing * index) / 40
+    const progress = (start: number, end: number) =>
+      Math.min(1, Math.max(0, (ms - start) / (end - start)))
+    const smooth = (t: number) => t * t * (3 - 2 * t)
+    const t = progress(430, landing)
+    const glide = t * t * (2 - t)
+    const arc = Math.sin(Math.PI * t)
+    const x = dx * glide - 14 * arc
+    const y =
+      dy * glide - 11 * smooth(progress(0, 420)) * (1 - glide) - 28 * arc
+    const scale = (1 - 0.42 * smooth(progress(30, 550))) * (1 - 0.91 * glide)
+    const tilt = -6 * smooth(progress(0, 510)) + 12 * arc + 6 * glide
+    return {
+      transform: `translate(${x}px,${y}px) rotate(${tilt}deg) scale(${scale})`,
+      opacity: 1 - smooth(progress(900, landing)),
+    }
+  })
+}
+
+function swipeFlight(dx: number, dy: number, arc: number) {
+  // Sample a parabola once, then let the compositor run the entire flight.
+  const flight = Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20
+    const tx = dx * t * (1.6 - 0.6 * t)
+    const ty = dy * t - 10 * (1 - t) - 4 * arc * t * (1 - t)
+    const tilt = -7 * (1 - t) + 15 * Math.sin(Math.PI * t)
+    return {
+      offset: (foldDuration + t * flightDuration) / landing,
+      transform: `translate(${tx}px,${ty}px) rotate(${tilt}deg) scale(${0.51 - 0.42 * t * t})`,
+      opacity: Math.min(1, (1 - t) * 6),
+    }
+  })
+  return [
+    ...foldLift.slice(0, -1).map((frame) => ({
+      ...frame,
+      offset: (frame.offset * foldDuration) / landing,
+      opacity: 1,
+    })),
+    ...flight,
+  ]
+}
+
+function flyToBin(
+  paper: HTMLElement,
+  rect: DOMRect,
+  bin: DOMRect,
+  face: HTMLElement,
+  destination: "swipe" | "pill",
+) {
+  const stage = paper.parentElement!.getBoundingClientRect()
+  const x = bin.left + bin.width / 2
+  const y = bin.top + bin.height / 2
+  const dx = x - rect.left - rect.width / 2
+  const dy = y - rect.top - rect.height / 2
+  const arc = Math.min(58, Math.max(10, rect.top - stage.top + 4))
+  Object.assign(paper.style, {
+    left: rect.left - stage.left + "px",
+    top: rect.top - stage.top + "px",
+    width: rect.width + "px",
+    height: rect.height + "px",
+  })
+  const animations = foldPaper(paper, face)
+  const travel = paper.animate(
+    destination === "pill" ? returnFlight(dx, dy) : swipeFlight(dx, dy, arc),
+    { duration: landing, fill: "forwards" },
+  )
+  travel.onfinish = () => paper.replaceChildren()
+  return [...animations, travel]
+}
+
+// Capture before the server refresh removes the row. Only play on success.
+export function prepareRestoreUndo(id: string) {
+  const card = document.getElementById(todayTaskElementId(id))
+  const main = document.getElementById("main-content")
+  if (!card || !main || !motionEnabled() || document.hidden) return
+  const rect = card.getBoundingClientRect()
+  const view = main.getBoundingClientRect()
+  if (!rect.width || rect.bottom <= view.top || rect.top >= view.bottom) return
+  const face = cardFace(card)
+  const scroll = main.scrollTop
+  return () => {
+    if (document.hidden || !main.isConnected || main.scrollTop !== scroll)
+      return
+    if (card.isConnected) closeTimelineGap(card)
+    return { face, rect }
   }
-  return animations
+}
+
+function BinIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M5 6l1 13q.1 2 2 2h8q1.9 0 2-2l1-13M10 10v7M14 10v7" />
+      <path d="M3 6h18M9 6V4q0-1.5 1.5-1.5h3Q15 2.5 15 4v2" />
+    </svg>
+  )
+}
+
+type Snapshot = { face: HTMLElement; rect: DOMRect }
+
+export function BackInTrash({ snapshot }: { snapshot: Snapshot | undefined }) {
+  const paper = useRef<HTMLDivElement>(null)
+  const bin = useRef<HTMLSpanElement>(null)
+  const frame = document.getElementById("app-device-viewport")
+  const [arrived, setArrived] = useState(!snapshot || !frame)
+  useLayoutEffect(() => {
+    const slip = paper.current
+    const icon = bin.current
+    if (!snapshot || !slip || !icon) return
+    const animations = flyToBin(
+      slip,
+      snapshot.rect,
+      icon.getBoundingClientRect(),
+      snapshot.face,
+      "pill",
+    )
+    animations.push(
+      icon
+        .querySelector("path:last-child")!
+        .animate(
+          [
+            { transform: "rotate(0)" },
+            { transform: "rotate(-42deg)", offset: 0.48 },
+            { transform: "rotate(-40deg)", offset: 0.76 },
+            { transform: "rotate(0)" },
+          ],
+          { delay: 510, duration: 570, easing: "ease-in-out" },
+        ),
+      icon.animate([{ scale: 1 }, { scale: 1.15 }, { scale: 1 }], {
+        delay: 940,
+        duration: 245,
+        easing: "ease-out",
+      }),
+    )
+    const timeout = window.setTimeout(() => setArrived(true), landing)
+    return () => {
+      window.clearTimeout(timeout)
+      animations.forEach((animation) => animation.cancel())
+      slip.replaceChildren()
+    }
+  }, [snapshot])
+  return (
+    <>
+      {snapshot &&
+        frame &&
+        createPortal(
+          <div className={styles.stage} aria-hidden="true" inert>
+            <div className={`today-page ${styles.paper}`} ref={paper} />
+          </div>,
+          frame,
+        )}
+      <div role="status" className={`restore-home-confirmation ${styles.pill}`}>
+        <span ref={bin} className={styles.returnBin} aria-hidden="true">
+          <BinIcon />
+        </span>
+        <span className={styles.returnLabel}>
+          {arrived ? "Back in Trash" : "Returning…"}
+        </span>
+      </div>
+    </>
+  )
 }
 
 export function unfoldRestoredTask(card: HTMLElement) {
@@ -177,7 +276,7 @@ export function unfoldRestoredTask(card: HTMLElement) {
   paper.setAttribute("aria-hidden", "true")
   paper.inert = true
   card.parentElement.append(paper)
-  const animations = foldPaper(paper, cardFace(card), true)
+  const animations = foldPaper(paper, cardFace(card), { reverse: true })
   animations.push(
     paper.animate(foldLift, { duration: foldDuration, direction: "reverse" }),
     paper.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -222,7 +321,7 @@ export function TaskTrashNotice({
   )
   const restored = phase === "restored"
   async function undo() {
-    if (phase !== "deleted" || !task.restore) return
+    if (phase !== "deleted") return
     setPhase("pending")
     if (await task.restore()) setPhase("restored")
     else onDismiss(task)
@@ -240,8 +339,7 @@ export function TaskTrashNotice({
     if (!restored || !dock) return
     const bounds = dock.getBoundingClientRect()
     const center = bounds.top + bounds.height / 2
-    const half =
-      parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.625
+    const half = bounds.height / 2
     const limit =
       (document.querySelector(".tab-new__button")?.getBoundingClientRect()
         .top ?? bounds.bottom + 12) -
@@ -285,47 +383,10 @@ export function TaskTrashNotice({
     const toast = toastRef.current
     if (!task.fold || !paper || !icon || !toast || !motionEnabled()) return
     const { rect, bin, face } = task.fold
-    const stage = paper.parentElement!.getBoundingClientRect()
     const target = icon.getBoundingClientRect()
-    const x = bin.left + bin.width / 2
-    const y = bin.top + bin.height / 2
-    const dx = x - rect.left - rect.width / 2
-    const dy = y - rect.top - rect.height / 2
-    const start = `translate(${x - target.left - target.width / 2}px,${y - target.top - target.height / 2}px)`
-    const arc = Math.min(58, Math.max(10, rect.top - stage.top + 4))
-    Object.assign(paper.style, {
-      left: rect.left - stage.left + "px",
-      top: rect.top - stage.top + "px",
-      width: rect.width + "px",
-      height: rect.height + "px",
-    })
-    const animations = foldPaper(paper, face)
-    // Sample a parabola once, then let the compositor run the entire flight.
-    const flight = Array.from({ length: 21 }, (_, i) => {
-      const t = i / 20
-      const tx = dx * t * (1.6 - 0.6 * t)
-      const ty = dy * t - 10 * (1 - t) - 4 * arc * t * (1 - t)
-      const tilt = -7 * (1 - t) + 15 * Math.sin(Math.PI * t)
-      return {
-        offset: (foldDuration + t * flightDuration) / landing,
-        transform: `translate(${tx}px,${ty}px) rotate(${tilt}deg) scale(${0.51 - 0.42 * t * t})`,
-        opacity: Math.min(1, (1 - t) * 6),
-      }
-    })
-    const travel = paper.animate(
-      [
-        ...foldLift.slice(0, -1).map((frame) => ({
-          ...frame,
-          offset: (frame.offset * foldDuration) / landing,
-          opacity: 1,
-        })),
-        ...flight,
-      ],
-      { duration: landing, fill: "forwards" },
-    )
-    travel.onfinish = () => paper.replaceChildren()
+    const start = `translate(${bin.left + bin.width / 2 - target.left - target.width / 2}px,${bin.top + bin.height / 2 - target.top - target.height / 2}px)`
+    const animations = flyToBin(paper, rect, bin, face, "swipe")
     animations.push(
-      travel,
       icon.animate(
         [
           { transform: start + " scale(1.08)" },
@@ -407,36 +468,33 @@ export function TaskTrashNotice({
         inert
       />
       <div className={styles.dock} ref={dockRef} data-phase={phase}>
-        <div className={styles.toast} ref={toastRef} aria-hidden={restored}>
+        <div
+          className={`${styles.pill} ${styles.toast}`}
+          ref={toastRef}
+          aria-hidden={restored}
+          title={task.title}
+        >
           <div
             role="status"
             aria-label="Moved to Trash"
             className={styles.copy}
+            hidden={phase === "pending"}
           >
-            <div>
-              <strong>{task.title}</strong> moved to Trash
-            </div>
-            <small>Restore by the end of today.</small>
+            <span className="sr-only">{task.title}</span>
+            Moved to Trash
+            <small>
+              {task.kind === "missed" ? "Penalty stays" : "Restore today"}
+            </small>
           </div>
           <button type="button" disabled={phase !== "deleted"} onClick={undo}>
-            <Undo2 aria-hidden="true" size={16} />
             {phase === "pending" ? "Restoring…" : "Undo"}
           </button>
         </div>
         <div className={styles.bin} ref={binRef} aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M5 6l1 13q.1 2 2 2h8q1.9 0 2-2l1-13M10 10v7M14 10v7" />
-            <path d="M3 6h18M9 6V4q0-1.5 1.5-1.5h3Q15 2.5 15 4v2" />
-          </svg>
+          <BinIcon />
           <svg viewBox="0 0 48 48">
             <circle
+              style={{ animationDuration: `${hold}ms` }}
               cx="24"
               cy="24"
               r="23"
@@ -451,7 +509,7 @@ export function TaskTrashNotice({
           <div
             role="status"
             aria-label="Task restored"
-            className={styles.confirmation}
+            className={`${styles.pill} ${styles.confirmation}`}
           >
             <span aria-hidden="true">
               <Check size={17} strokeWidth={3} />

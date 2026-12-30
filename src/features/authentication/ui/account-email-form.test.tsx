@@ -27,6 +27,10 @@ describe("AccountEmailForm password recovery", () => {
 
     render(<AccountEmailForm mode="password-reset" />)
 
+    expect(
+      screen.getByRole("link", { name: "Back to sign in" }),
+    ).toHaveAttribute("href", "/sign-in?mode=login")
+    expect(screen.queryByText(/spam folder/i)).not.toBeInTheDocument()
     await user.type(
       screen.getByRole("textbox", { name: "Email" }),
       "person@example.test",
@@ -38,6 +42,7 @@ describe("AccountEmailForm password recovery", () => {
         screen.getByRole("dialog", { name: "Check your inbox" }),
       ).toBeVisible()
     })
+    expect(screen.getByText(/spam folder/i)).toBeInTheDocument()
     expect(
       screen.queryByText(
         "If an eligible account exists, a password-reset link has been sent.",

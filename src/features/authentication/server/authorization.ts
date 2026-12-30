@@ -1,6 +1,7 @@
 import "server-only"
 
 import { cache } from "react"
+import { pendingLogoutCookie } from "@/features/authentication/config"
 import { headers } from "next/headers"
 import { forbidden, unauthorized } from "next/navigation"
 import { z } from "zod"
@@ -15,18 +16,29 @@ import {
 } from "@/features/workspaces/infrastructure/workspace-access-repository"
 import { observeAuthorizationDenial } from "@/lib/observability/metrics"
 
-const getServerSession = cache(async () =>
-  getAuth().api.getSession({ headers: await headers() }),
-)
+const getServerSession = cache(async (disableRefresh = false) => {
+  const requestHeaders = await headers()
+  if (
+    requestHeaders
+      .get("cookie")
+      ?.split(/;\s*/u)
+      .includes(pendingLogoutCookie + "=1")
+  )
+    return null
+  return getAuth().api.getSession({
+    headers: requestHeaders,
+    query: { disableCookieCache: true, disableRefresh },
+  })
+})
 
-export async function getCurrentUser() {
-  const session = await getServerSession()
+export async function getCurrentUser(disableRefresh = false) {
+  const session = await getServerSession(disableRefresh)
 
   return session?.user ?? null
 }
 
-export async function requireUser() {
-  const user = await getCurrentUser()
+export async function requireUser(disableRefresh = false) {
+  const user = await getCurrentUser(disableRefresh)
 
   if (!user) {
     observeAuthorizationDenial("unauthenticated")
@@ -38,7 +50,7 @@ export async function requireUser() {
 
 /** The Better Auth session id for the current request, if any. */
 export async function getCurrentSessionId(): Promise<string | null> {
-  const session = await getServerSession()
+  const session = await getServerSession(false)
 
   return session?.session.id ?? null
 }
@@ -54,8 +66,9 @@ export async function getCurrentSessionId(): Promise<string | null> {
 const getRequiredWorkspaceAccess = cache(
   async function getRequiredWorkspaceAccess(
     workspaceId?: string,
+    disableRefresh = false,
   ): Promise<AccessContext> {
-    const user = await requireUser()
+    const user = await requireUser(disableRefresh)
     const database = getDatabase()
 
     if (workspaceId && !z.uuid().safeParse(workspaceId).success) {
@@ -98,4 +111,9 @@ export function requireWorkspaceAccess(
   workspaceId?: string,
 ): Promise<AccessContext> {
   return getRequiredWorkspaceAccess(workspaceId)
+}
+
+// Rewriting the session cookie on a dashboard read invalidates the route that requested it.
+export function requirePersonalWorkspaceReadAccess() {
+  return getRequiredWorkspaceAccess(undefined, true)
 }

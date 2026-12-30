@@ -13,6 +13,8 @@ import {
   Inbox,
 } from "lucide-react"
 
+import { toast } from "sonner"
+import { markNotificationReadAction } from "@/features/reminders/application/actions"
 import { Button } from "@/components/ui/button"
 import {
   Popover,
@@ -41,8 +43,13 @@ import { cn } from "@/lib/utils"
 const readDeadlineStorageEvent = "questly:read-deadline-alerts-changed"
 const deadlineWindowMs = 30 * 60_000
 
+type InboxAlert = DueSoonQuestView & {
+  scheduled?: boolean
+  notificationIds?: string[]
+}
+
 type InboxController = Readonly<{
-  dueSoonQuests: readonly DueSoonQuestView[]
+  dueSoonQuests: readonly InboxAlert[]
   markAllRead: () => void
   markDeadlineRead: (id: string) => void
   now: number
@@ -55,7 +62,8 @@ type ReminderInboxProps = Readonly<{
   timezone: string
 }>
 
-function deadlineAlertId(quest: DueSoonQuestView): string {
+function deadlineAlertId(quest: InboxAlert): string {
+  if (quest.scheduled) return `notification:${quest.notificationIds?.[0]}`
   return `${quest.id}:${quest.dueAt}`
 }
 
@@ -146,30 +154,69 @@ function useReminderInbox({
     }
   }, [router])
 
+  useEffect(() => {
+    const at = inbox.refreshAt
+    if (!at) return
+    const delay = at - Date.now()
+    if (delay > 2147483647) return
+    const timer = window.setTimeout(
+      () => {
+        if (document.visibilityState === "visible") {
+          setNow(Date.now())
+          router.refresh()
+        }
+      },
+      Math.max(0, delay),
+    )
+    return () => window.clearTimeout(timer)
+  }, [inbox.refreshAt, router])
+
   const activeDueSoonQuests = inbox.dueSoonQuests.filter((quest) => {
     const remaining = new Date(quest.dueAt).getTime() - now
     return remaining > 0 && remaining < deadlineWindowMs
   })
-  const dueSoonQuests = activeDueSoonQuests.filter(
-    (quest) => !readDeadlineIds.has(deadlineAlertId(quest)),
-  )
-
-  function rememberDeadlineIds(ids: readonly string[]) {
+  const alerts = new Map<string, InboxAlert>()
+  for (const task of activeDueSoonQuests) {
+    if (!readDeadlineIds.has(deadlineAlertId(task))) alerts.set(task.id, task)
+  }
+  for (const item of inbox.notifications ?? []) {
+    const alert = alerts.get(item.questId) ?? {
+      id: item.questId,
+      title: item.questTitle,
+      dueAt: item.createdAt,
+      scheduled: true,
+    }
+    alerts.set(item.questId, {
+      ...alert,
+      notificationIds: [...(alert.notificationIds ?? []), item.id],
+    })
+  }
+  const dueSoonQuests = [...alerts.values()]
+  async function markRead(items: InboxAlert[]) {
+    const ids = items.flatMap((item) => item.notificationIds ?? [])
+    if (ids.length) {
+      try {
+        const result = await markNotificationReadAction({ notificationId: ids })
+        if (!result.ok) throw new Error(result.error.message)
+      } catch {
+        toast.error("Could not mark reminders read. Please retry.")
+        return
+      }
+    }
     const next = new Set(readDeadlineIds)
-    for (const id of ids) next.add(id)
+    for (const item of items)
+      if (!item.scheduled) next.add(deadlineAlertId(item))
     setSessionReadDeadlineIds(next)
     storeReadDeadlineIds(next)
   }
 
-  function markAllRead() {
-    const deadlineIds = dueSoonQuests.map(deadlineAlertId)
-    if (deadlineIds.length) rememberDeadlineIds(deadlineIds)
-  }
-
   return {
     dueSoonQuests,
-    markAllRead,
-    markDeadlineRead: (id) => rememberDeadlineIds([id]),
+    markAllRead: () => void markRead(dueSoonQuests),
+    markDeadlineRead: (id) =>
+      void markRead(
+        dueSoonQuests.filter((task) => deadlineAlertId(task) === id),
+      ),
     now,
     unreadCount: dueSoonQuests.length,
   }
@@ -191,12 +238,12 @@ function InboxList({
   if (!dueSoonQuests.length) {
     if (compact) {
       return (
-        <div className="notification-empty notification-empty--compact">
-          <span className="notification-empty__icon">
-            <Inbox aria-hidden="true" />
+        <div className="notification-quiet">
+          <span aria-hidden="true" className="notification-quiet__icon">
+            <Bell />
           </span>
-          <p>You&apos;re all caught up</p>
-          <small>Nothing needs your attention right now.</small>
+          <p>No alerts right now</p>
+          <small>Tasks ending within 30 minutes show up here.</small>
         </div>
       )
     }
@@ -211,6 +258,91 @@ function InboxList({
           Open tasks with less than 30 minutes remaining will appear here.
         </small>
       </div>
+    )
+  }
+
+  if (compact) {
+    const timeOfDay = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: timezone,
+    })
+
+    return (
+      <ul aria-label="Reminder inbox" className="notification-rows">
+        {dueSoonQuests.map((quest) => {
+          const alertId = deadlineAlertId(quest)
+          const minutesLeft = Math.ceil(
+            (new Date(quest.dueAt).getTime() - now) / 60_000,
+          )
+
+          return (
+            <li key={alertId}>
+              <article
+                aria-label={`${quest.title} ${quest.scheduled ? "reminder" : "deadline alert"}`}
+                className="notification-row"
+              >
+                {/* The whole row opens the task on its day, scrolled to
+                    and focused; the tick beside it only marks it read. */}
+                <Link
+                  aria-label={`Open task: ${quest.title}`}
+                  className="notification-row__link"
+                  href={questHomeHref(
+                    quest.id,
+                    quest.scheduled
+                      ? undefined
+                      : localDateForInstant(new Date(quest.dueAt), timezone),
+                  )}
+                  onClick={() => onOpenTask?.(quest.id)}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="notification-row__left"
+                    data-urgent={
+                      (!quest.scheduled && minutesLeft <= 10) || undefined
+                    }
+                  >
+                    {quest.scheduled ? (
+                      <Bell aria-hidden="true" size={16} />
+                    ) : minutesLeft < 1 ? (
+                      "Now"
+                    ) : (
+                      `${minutesLeft}m`
+                    )}
+                  </span>
+                  <span className="notification-row__text">
+                    <span className="notification-row__title">
+                      {quest.title}
+                      <span className="notification-row__dot">
+                        <span className="sr-only">Unread</span>
+                      </span>
+                    </span>
+                    <span className="notification-row__due">
+                      {quest.scheduled ? "Reminded" : "Due"}{" "}
+                      <time dateTime={quest.dueAt}>
+                        {timeOfDay.format(new Date(quest.dueAt))}
+                      </time>
+                    </span>
+                    <span className="sr-only">
+                      {quest.scheduled
+                        ? "Task reminder"
+                        : deadlineMessage(quest.dueAt, now)}
+                    </span>
+                  </span>
+                </Link>
+                <button
+                  aria-label="Mark read"
+                  className="notification-row__read"
+                  onClick={() => markDeadlineRead(alertId)}
+                  type="button"
+                >
+                  <Check aria-hidden="true" />
+                </button>
+              </article>
+            </li>
+          )
+        })}
+      </ul>
     )
   }
 
@@ -233,7 +365,9 @@ function InboxList({
             )}
             key={alertId}
           >
-            <article aria-label={`${quest.title} deadline alert`}>
+            <article
+              aria-label={`${quest.title} ${quest.scheduled ? "reminder" : "deadline alert"}`}
+            >
               <div className="notification-item__body">
                 <span aria-hidden="true" className="notification-item__clock">
                   <Clock3 />
@@ -246,10 +380,12 @@ function InboxList({
                     </span>
                   </div>
                   <p className="notification-item__deadline">
-                    {deadlineMessage(quest.dueAt, now)}
+                    {quest.scheduled
+                      ? "Task reminder"
+                      : deadlineMessage(quest.dueAt, now)}
                   </p>
                   <p className="notification-item__due">
-                    Due{" "}
+                    {quest.scheduled ? "Reminded" : "Due"}{" "}
                     <time dateTime={quest.dueAt}>
                       {formatZonedDateTime(new Date(quest.dueAt), timezone)}
                     </time>
@@ -271,7 +407,9 @@ function InboxList({
                   <Link
                     href={questHomeHref(
                       quest.id,
-                      localDateForInstant(new Date(quest.dueAt), timezone),
+                      quest.scheduled
+                        ? undefined
+                        : localDateForInstant(new Date(quest.dueAt), timezone),
                     )}
                     onClick={() => onOpenTask?.(quest.id)}
                   >
@@ -345,6 +483,7 @@ export function ReminderInboxPanel(props: ReminderInboxProps) {
 export function NotificationMenu(props: ReminderInboxProps) {
   const controller = useReminderInbox(props)
   const [open, setOpen] = useState(false)
+  const router = useRouter()
 
   function closeAndFocusTask(questId: string) {
     flushSync(() => setOpen(false))
@@ -366,7 +505,13 @@ export function NotificationMenu(props: ReminderInboxProps) {
   }
 
   return (
-    <Popover onOpenChange={setOpen} open={open}>
+    <Popover
+      onOpenChange={(value) => {
+        setOpen(value)
+        if (value && navigator.onLine) router.refresh()
+      }}
+      open={open}
+    >
       <PopoverTrigger asChild>
         <Button
           aria-label={`Open notifications${controller.unreadCount ? `, ${controller.unreadCount} unread` : ""}`}
@@ -377,7 +522,7 @@ export function NotificationMenu(props: ReminderInboxProps) {
         >
           <Bell aria-hidden="true" />
           {controller.unreadCount ? (
-            <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-[0.65rem] font-bold text-white">
+            <span className="absolute -top-1 -right-1 grid min-w-5 place-items-center rounded-full bg-danger px-1 text-xs font-bold text-white">
               {Math.min(controller.unreadCount, 9)}
               {controller.unreadCount > 9 ? "+" : null}
             </span>
@@ -393,26 +538,21 @@ export function NotificationMenu(props: ReminderInboxProps) {
         sideOffset={10}
       >
         <div className="notification-popover__header">
-          <span
-            className="notification-popover__header-icon"
-            aria-hidden="true"
-          >
-            <Bell />
-          </span>
-          <div className="notification-popover__heading">
-            <div>
-              <h2 id="notification-popover-title">Notifications</h2>
-              <p id="notification-popover-description">Tasks ending soon</p>
-            </div>
-            <span className="notification-popover__status">
-              {controller.unreadCount
-                ? `${controller.unreadCount} new`
-                : "All clear"}
-            </span>
-          </div>
+          <h2 id="notification-popover-title">Notifications</h2>
+          <p className="sr-only" id="notification-popover-description">
+            Tasks ending within 30 minutes
+          </p>
+          {controller.unreadCount ? (
+            <button
+              className="notification-popover__mark-all"
+              onClick={controller.markAllRead}
+              type="button"
+            >
+              Mark all read
+            </button>
+          ) : null}
         </div>
         <div className="notification-popover__content">
-          <InboxToolbar compact controller={controller} />
           <InboxList
             compact
             controller={controller}

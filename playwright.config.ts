@@ -5,6 +5,8 @@ const baseURL = `http://127.0.0.1:${port}`
 
 export default defineConfig({
   testDir: "./e2e",
+  // Screenshot comparisons have their own command (pnpm test:visual).
+  testIgnore: "**/visual/**",
   expect: { timeout: 15_000 },
   timeout: 60_000,
   fullyParallel: true,

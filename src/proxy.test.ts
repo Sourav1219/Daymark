@@ -40,6 +40,19 @@ describe("protected route proxy", () => {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false)
   })
 
+  it("keeps private pages closed while offline sign-out awaits revocation", () => {
+    const response = proxy(
+      new NextRequest("https://questly.test/today", {
+        headers: {
+          cookie: "questly.session_token=fake; traketo_logout_pending=1",
+        },
+      }),
+    )
+    expect(response.headers.get("location")).toBe(
+      "https://questly.test/sign-out",
+    )
+  })
+
   it("redirects a request without a session cookie", () => {
     const response = proxy(
       new NextRequest("https://questly.test/app/workspaces/example?q=1"),
@@ -75,6 +88,18 @@ describe("protected route proxy", () => {
       "https://questly.test/sign-in?next=%2Ftoday%3Fview%3Dcompact",
     )
   })
+
+  it.each(["/trash", "/profile/data"])(
+    "sends signed-out visitors from %s to sign-in",
+    (pathname) => {
+      const response = proxy(new NextRequest(`https://questly.test${pathname}`))
+
+      expect(response.status).toBe(307)
+      expect(response.headers.get("location")).toBe(
+        `https://questly.test/sign-in?next=${encodeURIComponent(pathname)}`,
+      )
+    },
+  )
 
   it("allows unauthenticated visitors to reach the contact support page", () => {
     const response = proxy(

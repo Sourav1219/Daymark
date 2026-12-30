@@ -2,29 +2,24 @@ import * as Sentry from "@sentry/nextjs"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import {
-  ReportProblemButton,
-  SentryFeedbackWidget,
-  openFeedbackModal,
-} from "./sentry-feedback-widget"
+import { ReportProblemForm } from "./sentry-feedback-widget"
 
 vi.mock("@sentry/nextjs", () => ({
   captureFeedback: vi.fn().mockResolvedValue("feedback-event"),
+  init: vi.fn(),
 }))
 
-describe("SentryFeedbackWidget", () => {
+describe("ReportProblemForm", () => {
   afterEach(() => {
     cleanup()
     vi.clearAllMocks()
   })
 
-  it("opens the branded report dialog and sends feedback to Sentry", async () => {
-    render(<SentryFeedbackWidget />)
-
-    openFeedbackModal()
+  it("renders the report page and sends feedback to Sentry", async () => {
+    render(<ReportProblemForm />)
 
     expect(
-      await screen.findByRole("dialog", { name: "Report a problem" }),
+      await screen.findByRole("heading", { name: "Report a problem" }),
     ).toBeVisible()
 
     fireEvent.change(screen.getByLabelText(/Email/), {
@@ -50,14 +45,41 @@ describe("SentryFeedbackWidget", () => {
     ).toBeVisible()
   })
 
-  it("ReportProblemButton dispatches open feedback trigger", () => {
-    const listener = vi.fn()
-    window.addEventListener("traketo:open-feedback", listener)
+  it("keeps a draft after failure and retries with the selected category", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      vi.mocked(Sentry.captureFeedback).mockImplementationOnce(() => {
+        throw new Error("Offline")
+      })
+      render(<ReportProblemForm />)
 
-    render(<ReportProblemButton>Need help?</ReportProblemButton>)
-    fireEvent.click(screen.getByRole("button", { name: "Need help?" }))
-
-    expect(listener).toHaveBeenCalledOnce()
-    window.removeEventListener("traketo:open-feedback", listener)
+      const send = await screen.findByRole("button", { name: "Send report" })
+      expect(send).toBeDisabled()
+      fireEvent.click(screen.getByRole("button", { name: "Suggestion" }))
+      const field = screen.getByLabelText("Your idea")
+      fireEvent.change(field, { target: { value: "  " } })
+      expect(send).toBeDisabled()
+      fireEvent.change(field, { target: { value: "Add a shortcut" } })
+      fireEvent.click(send)
+      expect(await screen.findByRole("alert")).toBeVisible()
+      expect(field).toHaveValue("Add a shortcut")
+      fireEvent.click(send)
+      expect(await screen.findByRole("link", { name: "Done" })).toBeVisible()
+      expect(Sentry.captureFeedback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: "Add a shortcut",
+          tags: expect.objectContaining({ category: "idea" }),
+        }),
+      )
+    } finally {
+      log.mockRestore()
+    }
+  })
+  it("is a page with a direct return link to Profile", () => {
+    render(<ReportProblemForm />)
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(
+      screen.getByRole("link", { name: "Back to Profile" }),
+    ).toHaveAttribute("href", "/profile")
   })
 })

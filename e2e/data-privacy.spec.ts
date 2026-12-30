@@ -61,9 +61,12 @@ test.describe("Phase 7 — Database, Data Isolation & Privacy Audit", () => {
     await expect(pageB).toHaveURL(/\/today$/u)
 
     // User B navigates to /quests and searches for User A's task
-    await pageB.goto("/quests")
+    await pageB.goto("/quests?view=all")
     await pageB.waitForLoadState("networkidle")
 
+    await expect(
+      pageB.getByRole("heading", { name: "All tasks", exact: true }),
+    ).toBeVisible()
     // User A's task MUST NOT be visible in User B's workspace
     await expect(pageB.getByText(confidentialTitle)).toHaveCount(0)
 
@@ -102,8 +105,8 @@ test.describe("Phase 7 — Database, Data Isolation & Privacy Audit", () => {
       .click()
     await page.waitForURL("**/today*")
 
-    // Go to /quests and locate active task
-    await page.goto("/quests")
+    // The default /quests view is the creation form.
+    await page.goto("/quests?view=all")
     await page.waitForLoadState("networkidle")
 
     const questCard = page.getByRole("article", { name: taskTitle })
@@ -124,10 +127,7 @@ test.describe("Phase 7 — Database, Data Isolation & Privacy Audit", () => {
     await page.waitForLoadState("networkidle")
     await expect(page.getByText(taskTitle)).toHaveCount(0)
 
-    // Task is ONLY visible under the dedicated Trash tab on /quests
-    await page.goto("/quests")
-    await page.waitForLoadState("networkidle")
-    await page.locator("#quest-trash-tab").click()
+    await page.goto("/trash")
     const trashedCard = page.getByRole("article", { name: taskTitle })
     await expect(trashedCard).toBeVisible({ timeout: 15_000 })
   })

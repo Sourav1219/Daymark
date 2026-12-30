@@ -1,41 +1,97 @@
 import "server-only"
 
-import { and, eq, isNotNull, isNull, lte, notExists, sql } from "drizzle-orm"
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  sql,
+} from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
 import type { DatabaseExecutor } from "@/db/client"
 import {
+  activityEvents,
   attachments,
+  questLabels,
   inAppNotifications,
   reminders,
   tasks,
   xpLedger,
 } from "@/db/schema"
 
+import { queueAttachmentErasures } from "@/features/attachments/mutations/attachment-erasure-service"
+
 const childTasks = alias(tasks, "child_tasks")
 
-/**
- * Stamps purged_at on trash rows past the retention window, mirroring the
- * user-facing permanent-delete flow (purgeQuestRecord) which keeps a
- * tombstone row instead of hard deleting.
- */
+// Keep ledger identities and recurrence links, never the deleted content.
+export async function erasePurgedQuestContent(
+  tx: DatabaseExecutor,
+  ids: readonly string[],
+  now: Date,
+) {
+  for (let offset = 0; offset < ids.length; offset += 500) {
+    const batch = ids.slice(offset, offset + 500)
+    await tx
+      .update(tasks)
+      .set({
+        title: "Deleted task",
+        pendingSchedule: null,
+        description: "",
+        customType: null,
+        projectId: null,
+      })
+      .where(and(inArray(tasks.id, batch), isNotNull(tasks.purgedAt)))
+    await tx
+      .update(activityEvents)
+      .set({
+        payload: sql`jsonb_set(${activityEvents.payload}, '{questTitle}', to_jsonb('Deleted task'::text))`,
+      })
+      .where(
+        and(
+          eq(activityEvents.subjectType, "quest"),
+          inArray(activityEvents.subjectId, batch),
+        ),
+      )
+    await tx.delete(questLabels).where(inArray(questLabels.questId, batch))
+    const removed = await tx
+      .delete(attachments)
+      .where(inArray(attachments.questId, batch))
+      .returning({
+        storageKey: attachments.storageKey,
+        uploadExpiresAt: attachments.uploadExpiresAt,
+      })
+    await queueAttachmentErasures(tx, removed, now)
+  }
+}
+
 export function purgeStaleDeletedTasks(
   database: DatabaseExecutor,
   cutoff: Date,
   purgedAt: Date,
 ): Promise<number> {
-  return database
-    .update(tasks)
-    .set({ purgedAt })
-    .where(
-      and(
-        isNotNull(tasks.deletedAt),
-        isNull(tasks.purgedAt),
-        lte(tasks.deletedAt, cutoff),
-      ),
+  return database.transaction(async (tx) => {
+    const rows = await tx
+      .update(tasks)
+      .set({ purgedAt })
+      .where(
+        and(
+          isNotNull(tasks.deletedAt),
+          isNull(tasks.purgedAt),
+          lte(tasks.deletedAt, cutoff),
+        ),
+      )
+      .returning({ id: tasks.id })
+    await erasePurgedQuestContent(
+      tx,
+      rows.map((row) => row.id),
+      purgedAt,
     )
-    .returning({ id: tasks.id })
-    .then((rows) => rows.length)
+    return rows.length
+  })
 }
 
 /**

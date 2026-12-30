@@ -18,9 +18,7 @@ describe("UnauthorizedClient", () => {
       screen.getByRole("heading", { name: /Sign in to continue/i }),
     ).toBeInTheDocument()
     expect(screen.getByText("Auth Required")).toBeInTheDocument()
-    expect(
-      screen.getByText("401 · Authentication Required"),
-    ).toBeInTheDocument()
+    expect(screen.getByText("Sign in required")).toBeInTheDocument()
     expect(
       screen.getByText("Your data is safe — nothing was lost or deleted."),
     ).toBeInTheDocument()

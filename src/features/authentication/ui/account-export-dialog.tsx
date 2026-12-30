@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { type ReactElement, useEffect, useRef, useState } from "react"
 import {
   Check,
   Download,
@@ -46,6 +46,17 @@ function downloadBase64File(file: {
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
+function downloadJson(scope: string) {
+  // Native downloads write to disk progressively, even on browsers without
+  // the File System Access API. Completion belongs to the download manager.
+  const form = document.createElement("form")
+  form.method = "post"
+  form.action = `/api/account/export?scope=${encodeURIComponent(scope)}`
+  document.body.append(form)
+  form.submit()
+  form.remove()
+}
+
 function progressLabel(progress: number) {
   if (progress < 32) return "Collecting account and consent records"
   if (progress < 58) return "Gathering tasks, sessions, and workspaces"
@@ -53,7 +64,7 @@ function progressLabel(progress: number) {
   return "Packaging your private archive"
 }
 
-export function AccountExportDialog() {
+export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<ExportPhase>("confirm")
   const [includePdf, setIncludePdf] = useState(false)
@@ -135,14 +146,16 @@ export function AccountExportDialog() {
   return (
     <Dialog onOpenChange={changeOpen} open={open}>
       <DialogTrigger asChild>
-        <Button
-          className="security-action-card__button"
-          type="button"
-          variant="outline"
-        >
-          <Download aria-hidden="true" />
-          Request export
-        </Button>
+        {trigger ?? (
+          <Button
+            className="security-action-card__button"
+            type="button"
+            variant="outline"
+          >
+            <Download aria-hidden="true" />
+            Request export
+          </Button>
+        )}
       </DialogTrigger>
 
       <DialogContent
@@ -324,7 +337,9 @@ export function AccountExportDialog() {
                 </span>
                 <DialogTitle>Your private archive is ready</DialogTitle>
                 <DialogDescription id="account-export-description">
-                  Your files were prepared securely and are ready to save.
+                  {result.summary.partial
+                    ? "The PDF summarizes part of your data. Download JSON for all records."
+                    : "Your JSON archive will be generated when you download it."}
                 </DialogDescription>
               </div>
 
@@ -408,7 +423,7 @@ export function AccountExportDialog() {
                 Done
               </Button>
               <Button
-                onClick={() => downloadBase64File(result.json)}
+                onClick={() => downloadJson(result.json.scope)}
                 type="button"
               >
                 <Download aria-hidden="true" />

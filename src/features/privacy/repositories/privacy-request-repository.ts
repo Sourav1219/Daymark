@@ -1,6 +1,6 @@
 import "server-only"
 
-import { desc, eq } from "drizzle-orm"
+import { and, desc, eq, isNull } from "drizzle-orm"
 
 import type { DatabaseExecutor } from "@/db/client"
 import { privacyRequests } from "@/db/schema"
@@ -26,6 +26,7 @@ function toView(
 export async function createPrivacyRequest(
   database: DatabaseExecutor,
   input: Readonly<{
+    browserReceiptHash?: string
     details: string
     requesterEmail: string
     ticketNumber: string
@@ -50,6 +51,24 @@ export async function listPrivacyRequestsForUser(
     .select()
     .from(privacyRequests)
     .where(eq(privacyRequests.userId, userId))
+    .orderBy(desc(privacyRequests.createdAt))
+
+  return rows.map(toView)
+}
+
+export async function listPrivacyRequestsForBrowser(
+  database: DatabaseExecutor,
+  browserReceiptHash: string,
+): Promise<readonly PrivacyRequestView[]> {
+  const rows = await database
+    .select()
+    .from(privacyRequests)
+    .where(
+      and(
+        isNull(privacyRequests.userId),
+        eq(privacyRequests.browserReceiptHash, browserReceiptHash),
+      ),
+    )
     .orderBy(desc(privacyRequests.createdAt))
 
   return rows.map(toView)

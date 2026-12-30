@@ -13,6 +13,7 @@ export async function getOnboardingStatus(
   return {
     timezone: settings.timezone,
     timezoneConfirmed: Boolean(settings.timezoneConfirmedAt),
+    timezoneManual: Boolean(settings.timezoneSetManuallyAt),
     version: settings.version,
   } as const
 }

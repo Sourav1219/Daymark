@@ -29,6 +29,7 @@ import {
 } from "@/db/schema"
 import type { GroupStudyActivityAction } from "@/features/timer/domain/types"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
+import { closeTimerFocusInterval } from "@/features/timer/repositories/timer-repository"
 
 const sessionSelection = {
   createdAt: groupStudySessions.createdAt,
@@ -187,23 +188,26 @@ export async function findGroupStudyPollSnapshot(
   access: AccessContext,
   groupSessionId: string,
 ) {
+  // Bind the same room id in each subquery. In a single-table selection
+  // Drizzle can strip the outer qualifier, making "id" refer to the inner row.
+  // Only the host dashboard includes pending requests.
   const [record] = await database
     .select({
       activityCount: sql<number>`(
         select count(*)::integer
         from ${groupStudyActivities}
-        where ${groupStudyActivities.groupSessionId} = ${groupStudySessions.id}
+        where ${groupStudyActivities.groupSessionId} = ${groupSessionId}
       )`,
-      joinRequestCount: sql<number>`(
+      joinRequestCount: sql<number>`case when ${groupStudySessions.hostUserId} = ${access.userId} then (
         select count(*)::integer
         from ${groupStudyJoinRequests}
-        where ${groupStudyJoinRequests.groupSessionId} = ${groupStudySessions.id}
+        where ${groupStudyJoinRequests.groupSessionId} = ${groupSessionId}
           and ${groupStudyJoinRequests.status} = 'pending'
-      )`,
+      ) else 0 end`,
       participantCount: sql<number>`(
         select count(*)::integer
         from ${groupStudyParticipants}
-        where ${groupStudyParticipants.groupSessionId} = ${groupStudySessions.id}
+        where ${groupStudyParticipants.groupSessionId} = ${groupSessionId}
           and ${groupStudyParticipants.leftAt} is null
       )`,
       status: groupStudySessions.status,
@@ -662,8 +666,10 @@ export async function completeGroupStudyParticipantTimer(
     .set({
       accumulatedMs: input.accumulatedMs,
       endedAt: input.now,
+      focusIntervals: closeTimerFocusInterval(input.now),
       lastStartedAt: null,
       status: "completed",
+      suspendedAt: null,
       updatedAt: input.now,
       version: input.expectedVersion + 1,
     })
@@ -890,73 +896,6 @@ export async function listGroupStudyParticipantSummariesForRooms(
     .orderBy(groupStudyParticipants.joinedAt)
 }
 
-export async function listGroupStudyParticipantSummaries(
-  database: DatabaseExecutor,
-  workspaceId: string,
-  groupSessionId: string,
-) {
-  return database
-    .select({
-      joinedAt: groupStudyParticipants.joinedAt,
-      leftAt: groupStudyParticipants.leftAt,
-      name: users.name,
-      totalMs: timerSessions.accumulatedMs,
-      userId: users.id,
-    })
-    .from(groupStudyParticipants)
-    .innerJoin(users, eq(users.id, groupStudyParticipants.userId))
-    .innerJoin(
-      timerSessions,
-      eq(timerSessions.id, groupStudyParticipants.timerSessionId),
-    )
-    .innerJoin(
-      groupStudySessions,
-      eq(groupStudySessions.id, groupStudyParticipants.groupSessionId),
-    )
-    .where(
-      and(
-        eq(groupStudyParticipants.groupSessionId, groupSessionId),
-        eq(groupStudySessions.workspaceId, workspaceId),
-      ),
-    )
-    .orderBy(groupStudyParticipants.joinedAt)
-}
-
-/**
- * Updates the lastHeartbeatAt timestamp for an active participant, signalling
- * that their browser tab is still alive.
- */
-export async function updateParticipantHeartbeat(
-  database: DatabaseExecutor,
-  access: AccessContext,
-  participantId: string,
-) {
-  await database
-    .update(groupStudyParticipants)
-    .set({
-      lastHeartbeatAt: new Date(),
-      updatedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(groupStudyParticipants.id, participantId),
-        eq(groupStudyParticipants.userId, access.userId),
-        isNull(groupStudyParticipants.leftAt),
-        exists(
-          database
-            .select({ id: timerSessions.id })
-            .from(timerSessions)
-            .where(
-              and(
-                eq(timerSessions.id, groupStudyParticipants.timerSessionId),
-                eq(timerSessions.workspaceId, access.workspaceId),
-              ),
-            ),
-        ),
-      ),
-    )
-}
-
 /** Touches the caller's active room membership without a preceding lookup. */
 export async function updateActiveParticipantHeartbeat(
   database: DatabaseExecutor,
@@ -1001,6 +940,29 @@ export async function updateActiveParticipantHeartbeat(
     )
 }
 
+function staleHeartbeat(cutoff: Date) {
+  return sql`coalesce(${groupStudyParticipants.lastHeartbeatAt}, ${groupStudyParticipants.joinedAt}) < ${cutoff.toISOString()}::timestamptz`
+}
+
+export async function lockStaleParticipant(
+  tx: DatabaseExecutor,
+  id: string,
+  cutoff: Date,
+) {
+  const [row] = await tx
+    .select({ id: groupStudyParticipants.id })
+    .from(groupStudyParticipants)
+    .where(
+      and(
+        eq(groupStudyParticipants.id, id),
+        isNull(groupStudyParticipants.leftAt),
+        staleHeartbeat(cutoff),
+      ),
+    )
+    .for("update")
+  return Boolean(row)
+}
+
 /**
  * Finds active participants whose lastHeartbeatAt is older than the given
  * cutoff (or is NULL, meaning they never sent a heartbeat and their record
@@ -1039,15 +1001,7 @@ export async function findStaleParticipants(
         isNull(groupStudyParticipants.leftAt),
         eq(groupStudySessions.status, "active"),
         ne(timerSessions.status, "completed"),
-        // Stale if lastHeartbeatAt is before the cutoff, OR if it is NULL and
-        // the participant joined before the cutoff (pre-heartbeat records).
-        sql`(
-          ${groupStudyParticipants.lastHeartbeatAt} < ${cutoff.toISOString()}
-          OR (
-            ${groupStudyParticipants.lastHeartbeatAt} IS NULL
-            AND ${groupStudyParticipants.joinedAt} < ${cutoff.toISOString()}
-          )
-        )`,
+        staleHeartbeat(cutoff),
       ),
     )
     .orderBy(asc(groupStudyParticipants.lastHeartbeatAt))
@@ -1139,15 +1093,24 @@ export async function createGroupStudyJoinRequestRecord(
 export async function updateGroupStudyJoinRequestStatus(
   database: DatabaseExecutor,
   input: Readonly<{
+    groupSessionId: string
     now: Date
     requestId: string
     status: "approved" | "rejected"
   }>,
 ) {
+  // Only a pending request of this room can be answered; an already answered or
+  // foreign request id matches nothing and surfaces as "not found".
   const [record] = await database
     .update(groupStudyJoinRequests)
     .set({ status: input.status, updatedAt: input.now })
-    .where(eq(groupStudyJoinRequests.id, input.requestId))
+    .where(
+      and(
+        eq(groupStudyJoinRequests.id, input.requestId),
+        eq(groupStudyJoinRequests.groupSessionId, input.groupSessionId),
+        eq(groupStudyJoinRequests.status, "pending"),
+      ),
+    )
     .returning()
   return record ?? null
 }
@@ -1172,4 +1135,24 @@ export async function findPendingJoinRequestsForRoom(
       ),
     )
     .orderBy(desc(groupStudyJoinRequests.createdAt))
+}
+
+/** Withdraws a person's own pending request; answered ones stay as they are.
+ * Returns the room it was for, or null when there was nothing to withdraw. */
+export async function deletePendingJoinRequestForUser(
+  database: DatabaseExecutor,
+  input: Readonly<{ requestId: string; userId: string }>,
+) {
+  const [record] = await database
+    .delete(groupStudyJoinRequests)
+    .where(
+      and(
+        eq(groupStudyJoinRequests.id, input.requestId),
+        eq(groupStudyJoinRequests.userId, input.userId),
+        eq(groupStudyJoinRequests.status, "pending"),
+      ),
+    )
+    .returning({ groupSessionId: groupStudyJoinRequests.groupSessionId })
+
+  return record?.groupSessionId ?? null
 }

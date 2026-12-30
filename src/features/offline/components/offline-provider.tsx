@@ -1,6 +1,12 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { postOfflineMutation } from "@/features/offline/client/post-offline-mutation"
+import {
+  mutationQuestId,
+  replayableOfflineMutations,
+  withExpectedVersion,
+} from "@/features/offline/domain/replay-queue"
 import { suggestClassification } from "@/features/quests/domain/classification"
 import type { ClassifyQuestCommand } from "@/features/quests/validation/classification-validation"
 import {
@@ -13,7 +19,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Dialog } from "radix-ui"
 import {
   CloudOff,
@@ -34,7 +40,6 @@ import type { QuestView } from "@/features/quests/domain/types"
 import type {
   OfflineCreatePayload,
   OfflineMutation,
-  OfflineMutationResult,
   OfflineScope,
   UserProfileSnapshot,
 } from "@/features/offline/domain/types"
@@ -43,11 +48,13 @@ import {
   cacheOfflineLabels,
   cacheOfflineProfile,
   cacheOfflineQuests,
-  clearPrivateOfflineData,
+  protectOfflineChanges,
   listOfflineMutations,
   markOfflineMutationConflict,
+  offlineStorageChangedEvent,
   queueOfflineMutation,
   removeOfflineMutation,
+  advancePendingOfflineMutationVersion,
   retryOfflineMutationWithVersion,
   setActiveOfflineScope,
   getOfflineStorageStatus,
@@ -58,6 +65,7 @@ type OfflineContextValue = Readonly<{
   conflicts: readonly OfflineMutation[]
   isOffline: boolean
   pendingCount: number
+  offlineCompletedIds: ReadonlySet<string>
   queueCompletion: (quest: QuestView) => Promise<void>
   queueClassification: (
     input: ClassifyQuestCommand & { title: string },
@@ -69,11 +77,13 @@ type OfflineContextValue = Readonly<{
     type: "delete" | "reopen",
   ) => Promise<void>
   refreshQueue: () => Promise<void>
+  syncBeforeLogout: () => Promise<void>
+  resumeAfterLogoutFailure: () => void
   scope: OfflineScope
   snapshotGates: (gates: readonly GateView[]) => Promise<void>
   snapshotLabels: (labels: readonly LabelView[]) => Promise<void>
   snapshotProfile: (profile: UserProfileSnapshot) => Promise<void>
-  snapshotQuests: (quests: readonly QuestView[]) => Promise<void>
+  snapshotQuests: (quests: readonly QuestView[], day?: string) => Promise<void>
 }>
 
 const OfflineContext = createContext<OfflineContextValue | null>(null)
@@ -148,63 +158,6 @@ function optimisticQuest(id: string, payload: OfflineCreatePayload): QuestView {
   }
 }
 
-function requestBackgroundSync() {
-  // Encrypted mutations are replayed by this authenticated client after
-  // unlock. The service worker never receives the local decryption key.
-  return Promise.resolve()
-}
-
-async function postMutation(mutation: OfflineMutation) {
-  const response = await fetch("/api/offline/mutations", {
-    body: JSON.stringify({
-      id: mutation.id,
-      payload: mutation.payload,
-      type: mutation.type,
-      workspaceId: mutation.workspaceId,
-    }),
-    cache: "no-store",
-    credentials: "same-origin",
-    headers: { "content-type": "application/json" },
-    method: "POST",
-  })
-
-  if (response.status === 401 || response.status === 403) {
-    throw new Error("AUTHORIZATION_REQUIRED")
-  }
-
-  if (!response.ok) {
-    // Without this guard an error page is handed to response.json(), which
-    // throws a SyntaxError. That was indistinguishable from a network blip,
-    // so a permanent rejection retried forever with nothing in the logs.
-    logger.warn("offline.replay_rejected_by_server", {
-      status: response.status,
-    })
-    throw new Error(
-      response.status >= 500 ? "SYNC_FAILED" : "SYNC_REJECTED_PERMANENTLY",
-    )
-  }
-
-  let result: OfflineMutationResult
-  try {
-    result = (await response.json()) as OfflineMutationResult
-  } catch {
-    logger.warn("offline.replay_unreadable_response", {
-      status: response.status,
-    })
-    throw new Error("SYNC_FAILED")
-  }
-
-  if (
-    result.status === "applied" ||
-    result.status === "conflict" ||
-    result.status === "rejected"
-  ) {
-    return result
-  }
-
-  throw new Error("SYNC_FAILED")
-}
-
 /**
  * Fire-and-forget offline work must still report failures. An unhandled
  * rejection here silently leaves the queue stale with no UI indication.
@@ -213,39 +166,6 @@ function logOfflineFailure(message: string) {
   return (error: unknown) => {
     logger.error(message, error instanceof Error ? error : undefined)
   }
-}
-
-function compareOfflineMutations(
-  left: OfflineMutation,
-  right: OfflineMutation,
-) {
-  const rightQuestId =
-    right.type === "create" ? null : String(right.payload.questId)
-  const leftQuestId =
-    left.type === "create" ? null : String(left.payload.questId)
-
-  if (left.type === "create" && rightQuestId === left.id) return -1
-  if (right.type === "create" && leftQuestId === right.id) return 1
-
-  const createdOrder = left.createdAt.localeCompare(right.createdAt)
-  return createdOrder === 0 ? left.id.localeCompare(right.id) : createdOrder
-}
-
-function mutationQuestId(mutation: OfflineMutation): string | null {
-  return mutation.type === "create" ? mutation.id : mutation.payload.questId
-}
-
-function withExpectedVersion(
-  mutation: OfflineMutation,
-  expectedVersion: number | undefined,
-): OfflineMutation {
-  if (mutation.type === "create" || expectedVersion === undefined) {
-    return mutation
-  }
-  return {
-    ...mutation,
-    payload: { ...mutation.payload, expectedVersion },
-  } as OfflineMutation
 }
 
 export function OfflineProvider({
@@ -264,14 +184,9 @@ export function OfflineProvider({
     serverOnlineSnapshot,
   )
 
-  useEffect(() => {
-    if (userProfile) {
-      void cacheOfflineProfile(scope, userProfile)
-    }
-  }, [scope, userProfile])
-
   const [mutations, setMutations] = useState<readonly OfflineMutation[]>([])
-  const replaying = useRef(false)
+  const inFlight = useRef<Promise<void> | null>(null)
+  const signingOut = useRef(false)
   const replayAttempts = useRef(0)
   const replayTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -279,111 +194,179 @@ export function OfflineProvider({
     setMutations(await listOfflineMutations(scope.key))
   }, [scope.key])
 
+  // Replay stays in the unlocked client. The service worker never gets the key.
   const replay = useCallback(
-    async function replayPendingMutations() {
-      if (!navigator.onLine || replaying.current) return
-      replaying.current = true
-      let applied = 0
-      let retryTransientFailure = false
-      const latestVersions = new Map<string, number>()
+    function startReplay() {
+      if (inFlight.current) return inFlight.current
+      async function replayPendingMutations() {
+        if (
+          !navigator.onLine ||
+          signingOut.current ||
+          replayTimer.current ||
+          replayAttempts.current > 5
+        )
+          return
 
-      try {
-        const pending = (await listOfflineMutations(scope.key))
-          .filter(({ status }) => status === "pending")
-          .sort(compareOfflineMutations)
+        let applied = 0
+        let retryTransientFailure = false
+        let rateLimitDelay: number | undefined
+        const latestVersions = new Map<
+          string,
+          { id: string; version: number }
+        >()
+        const blocked = new Set<string>()
 
-        for (const mutation of pending) {
-          try {
-            const questId = mutationQuestId(mutation)
-            const replayMutation = withExpectedVersion(
-              mutation,
-              questId ? latestVersions.get(questId) : undefined,
-            )
-            const result = await postMutation(replayMutation)
-            if (result.status === "applied") {
-              await removeOfflineMutation(mutation.id)
-              latestVersions.set(result.quest.id, result.quest.version)
-              // Persist the authoritative version into every queued follow-up
-              // before replaying it. If the browser closes between mutations,
-              // the next replay still resumes with the correct version.
-              await Promise.all(
-                pending
-                  .filter(
-                    (candidate) =>
-                      candidate.id !== mutation.id &&
-                      candidate.type !== "create" &&
-                      candidate.payload.questId === result.quest.id,
-                  )
-                  .map((candidate) =>
-                    retryOfflineMutationWithVersion(
-                      candidate.id,
-                      result.quest.version,
-                    ),
-                  ),
-              )
-              applied += 1
-            } else if (result.status === "conflict") {
-              await markOfflineMutationConflict(mutation.id, result.conflict)
-            } else {
-              await markOfflineMutationConflict(mutation.id, {
-                message: result.message,
-                serverQuest: null,
-              })
-            }
-          } catch (error) {
-            const reason =
-              error instanceof Error ? error.message : "SYNC_FAILED"
-
-            if (reason === "AUTHORIZATION_REQUIRED") {
-              await clearPrivateOfflineData()
-              toast.error(
-                "Your session ended. Private offline data was cleared.",
-              )
-            } else if (reason === "SYNC_REJECTED_PERMANENTLY") {
-              // The server refused this change for good. Retrying cannot
-              // succeed, so surface it as a conflict the user can resolve
-              // instead of burning the backoff budget on it.
-              await markOfflineMutationConflict(mutation.id, {
-                message:
-                  "This change was rejected by the server and will not be retried.",
-                serverQuest: null,
-              })
-            } else {
-              retryTransientFailure = navigator.onLine
-            }
-            break
-          }
-        }
-      } finally {
-        replaying.current = false
-        await refreshQueue()
-        if (applied > 0) {
-          replayAttempts.current = 0
-          toast.success(
-            `${applied} offline change${applied === 1 ? "" : "s"} synchronized`,
+        try {
+          const pending = replayableOfflineMutations(
+            await listOfflineMutations(scope.key),
           )
-          router.refresh()
-        }
-        if (retryTransientFailure && replayAttempts.current < 5) {
-          const delay = 500 * 2 ** replayAttempts.current
-          replayAttempts.current += 1
-          replayTimer.current = setTimeout(() => {
-            replayTimer.current = null
-            void replayPendingMutations().catch(
-              logOfflineFailure("Offline replay failed"),
+
+          for (const [index, mutation] of pending.entries()) {
+            if (signingOut.current) break
+            const questId = mutationQuestId(mutation)
+            if (blocked.has(questId)) continue
+            try {
+              const replayMutation = withExpectedVersion(
+                mutation,
+                latestVersions.get(questId),
+              )
+              const result = await postOfflineMutation(replayMutation)
+              if (result.status === "rate-limited") {
+                rateLimitDelay = result.retryAfterMs
+                break
+              } else if (result.status === "applied") {
+                const prior = { id: mutation.id, version: result.quest.version }
+                latestVersions.set(result.quest.id, prior)
+                // Persist the authoritative version into every queued follow-up
+                // before replaying it. If the browser closes between mutations,
+                // the next replay still resumes with the correct version.
+                await Promise.all(
+                  pending
+                    .slice(index + 1)
+                    .filter(
+                      (candidate) =>
+                        candidate.type !== "create" &&
+                        candidate.payload.questId === result.quest.id,
+                    )
+                    .map((candidate) =>
+                      advancePendingOfflineMutationVersion(candidate.id, prior),
+                    ),
+                )
+                await removeOfflineMutation(mutation.id)
+                applied += 1
+              } else if (result.status === "conflict") {
+                await markOfflineMutationConflict(mutation.id, result.conflict)
+                blocked.add(questId)
+              } else {
+                await markOfflineMutationConflict(mutation.id, {
+                  message: result.message,
+                  serverQuest: null,
+                })
+                blocked.add(questId)
+              }
+            } catch (error) {
+              const reason =
+                error instanceof Error ? error.message : "SYNC_FAILED"
+
+              if (reason === "AUTHORIZATION_REQUIRED") {
+                await protectOfflineChanges()
+                toast.error(
+                  "Your session ended. Sign in again to sync your changes.",
+                )
+              } else if (reason === "SYNC_REJECTED_PERMANENTLY") {
+                // The server refused this change for good. Retrying cannot
+                // succeed, so surface it as a conflict the user can resolve
+                // instead of burning the backoff budget on it.
+                await markOfflineMutationConflict(mutation.id, {
+                  message:
+                    "This change was rejected by the server and will not be retried.",
+                  serverQuest: null,
+                })
+                blocked.add(questId)
+                continue
+              } else {
+                retryTransientFailure = navigator.onLine
+              }
+              break
+            }
+          }
+        } finally {
+          if (applied > 0) {
+            replayAttempts.current = 0
+            toast.success(
+              `${applied} offline change${applied === 1 ? "" : "s"} synchronized`,
             )
-          }, delay)
+            router.refresh()
+          }
+          let retryDelay = rateLimitDelay
+          if (retryTransientFailure) {
+            const attempt = replayAttempts.current++
+            if (attempt < 5) retryDelay = 500 * 2 ** attempt
+          }
+          if (
+            !signingOut.current &&
+            navigator.onLine &&
+            retryDelay !== undefined
+          ) {
+            replayTimer.current = setTimeout(() => {
+              replayTimer.current = null
+              void startReplay().catch(
+                logOfflineFailure("Offline replay failed"),
+              )
+            }, retryDelay)
+          }
+          if (!signingOut.current) await refreshQueue()
         }
       }
+      const active = replayPendingMutations().finally(() => {
+        inFlight.current = null
+      })
+      inFlight.current = active
+      return active
     },
     [refreshQueue, router, scope.key],
   )
 
+  const syncBeforeLogout = useCallback(async () => {
+    // Reuse a running replay. A network stall must not trap someone in a session.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      if (replayTimer.current) {
+        clearTimeout(replayTimer.current)
+        replayTimer.current = null
+      }
+      replayAttempts.current = 0
+      if (navigator.onLine)
+        await Promise.race([
+          replay(),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, 5000)
+          }),
+        ])
+    } finally {
+      if (timer) clearTimeout(timer)
+      signingOut.current = true
+      if (replayTimer.current) clearTimeout(replayTimer.current)
+    }
+  }, [replay])
+
   useEffect(() => {
-    void setActiveOfflineScope(scope)
-      .then(refreshQueue)
-      .catch(logOfflineFailure("Offline scope could not be activated"))
-  }, [refreshQueue, scope])
+    function synchronizeStorage() {
+      if (signingOut.current) return
+      void setActiveOfflineScope(scope)
+        .then(() =>
+          Promise.all([
+            refreshQueue(),
+            userProfile ? cacheOfflineProfile(scope, userProfile) : undefined,
+          ]),
+        )
+        .catch(logOfflineFailure("Offline scope could not be activated"))
+    }
+    synchronizeStorage()
+    window.addEventListener(offlineStorageChangedEvent, synchronizeStorage)
+    return () =>
+      window.removeEventListener(offlineStorageChangedEvent, synchronizeStorage)
+  }, [refreshQueue, scope, userProfile])
 
   useEffect(() => {
     if (online) {
@@ -398,10 +381,10 @@ export function OfflineProvider({
   // Replay pending mutations that become visible after an unlock while
   // already online. The main online-effect above only fires when `online`
   // toggles, but mutations can appear later when the encryption key is
-  // provided. The `replaying` guard prevents concurrent execution.
+  // provided. Concurrent callers share the same replay promise.
   useEffect(() => {
     if (!online) return
-    if (mutations.some(({ status }) => status === "pending")) {
+    if (replayableOfflineMutations(mutations).length > 0) {
       void replay().catch(logOfflineFailure("Offline replay failed"))
     }
   }, [mutations, online, replay])
@@ -432,6 +415,13 @@ export function OfflineProvider({
 
   const value = useMemo<OfflineContextValue>(
     () => ({
+      offlineCompletedIds: new Set(
+        mutations.flatMap((mutation) =>
+          mutation.type === "complete" && mutation.status === "pending"
+            ? [mutation.payload.questId]
+            : [],
+        ),
+      ),
       conflicts: mutations.filter(({ status }) => status === "conflict"),
       isOffline: !online,
       pendingCount: mutations.filter(({ status }) => status === "pending")
@@ -452,7 +442,6 @@ export function OfflineProvider({
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()
-        await requestBackgroundSync()
       },
       queueCreate: async (formData) => {
         const id = crypto.randomUUID()
@@ -470,7 +459,6 @@ export function OfflineProvider({
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()
-        await requestBackgroundSync()
         return quest
       },
       queueEdit: async (quest, formData) => {
@@ -489,7 +477,6 @@ export function OfflineProvider({
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()
-        await requestBackgroundSync()
       },
       queueTransition: async (quest, type) => {
         await queueOfflineMutation({
@@ -507,9 +494,16 @@ export function OfflineProvider({
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()
-        await requestBackgroundSync()
       },
       refreshQueue,
+      syncBeforeLogout,
+      resumeAfterLogoutFailure: () => {
+        signingOut.current = false
+        replayTimer.current = null
+        void refreshQueue().catch(
+          logOfflineFailure("Offline queue refresh failed"),
+        )
+      },
       queueClassification: async (payload) => {
         await queueOfflineMutation({
           conflict: null,
@@ -522,15 +516,15 @@ export function OfflineProvider({
           workspaceId: scope.workspaceId,
         })
         await refreshQueue()
-        await requestBackgroundSync()
       },
       scope,
       snapshotGates: (gates) => cacheOfflineGates(scope, gates),
       snapshotLabels: (labels) => cacheOfflineLabels(scope, labels),
       snapshotProfile: (profile) => cacheOfflineProfile(scope, profile),
-      snapshotQuests: (quests) => cacheOfflineQuests(scope, quests),
+      snapshotQuests: (quests, day) =>
+        cacheOfflineQuests(scope, quests, undefined, day),
     }),
-    [mutations, online, refreshQueue, scope],
+    [mutations, online, refreshQueue, scope, syncBeforeLogout],
   )
 
   return (
@@ -552,29 +546,33 @@ export function useOptionalOffline() {
 }
 
 export function OfflineStatusBar() {
-  const { conflicts, isOffline, pendingCount, refreshQueue, scope } =
-    useOffline()
+  const { conflicts, isOffline, pendingCount, scope } = useOffline()
+  const pathname = usePathname()
   const [locked, setLocked] = useState(false)
   const [passcode, setPasscode] = useState("")
   const [unlocking, setUnlocking] = useState(false)
   const [unlockError, setUnlockError] = useState<string | null>(null)
 
   useEffect(() => {
-    void getOfflineStorageStatus()
-      .then((status) => setLocked(status.locked))
-      .catch(logOfflineFailure("Offline lock status could not be read"))
+    function updateLockStatus() {
+      void getOfflineStorageStatus()
+        .then((status) => setLocked(status.locked))
+        .catch(logOfflineFailure("Offline lock status could not be read"))
+    }
+    updateLockStatus()
+    window.addEventListener(offlineStorageChangedEvent, updateLockStatus)
+    return () =>
+      window.removeEventListener(offlineStorageChangedEvent, updateLockStatus)
   }, [])
 
   async function unlock() {
     setUnlocking(true)
     setUnlockError(null)
     try {
-      if (!(await unlockPrivateOfflineData(passcode))) {
+      if (!(await unlockPrivateOfflineData(passcode, scope.key))) {
         setUnlockError("The offline passcode is incorrect.")
         return
       }
-      await setActiveOfflineScope(scope)
-      await refreshQueue()
       setLocked(false)
       setPasscode("")
       toast.success("Offline data unlocked")
@@ -586,6 +584,7 @@ export function OfflineStatusBar() {
     }
   }
 
+  if (locked && pathname === "/settings") return null
   if (locked) {
     return (
       <div

@@ -467,7 +467,7 @@ integrationDescribe(
         database,
         fixture.first,
         { expectedVersion: early.version, questId: early.id },
-        now,
+        new Date("2026-08-07T12:00:00Z"), // Complete at the deadline, then filter the next day.
       )
       await expect(
         getQuestList(fixture.first, "active", {

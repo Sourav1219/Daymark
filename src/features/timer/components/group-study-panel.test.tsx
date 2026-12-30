@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { GroupStudySessionView } from "@/features/timer/domain/types"
@@ -9,6 +9,23 @@ const mocks = vi.hoisted(() => ({ refresh: vi.fn() }))
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+}))
+
+const actions = vi.hoisted(() => ({
+  cancelJoinRequestAction: vi.fn(async () => ({
+    data: { roomId: "r" },
+    ok: true,
+  })),
+  joinGroupStudyAction: vi.fn(async () => ({
+    data: { status: "joined", subject: "Review" },
+    ok: true,
+  })),
+  moderateGroupStudyParticipantAction: vi.fn(async () => ({ ok: true })),
+}))
+
+vi.mock("@/features/timer/application/actions", async (original) => ({
+  ...(await original<object>()),
+  ...actions,
 }))
 
 class EventSourceStub {
@@ -57,6 +74,19 @@ const sharedSession: GroupStudySessionView = {
       timerSessionId: "01991f54-a6d7-7000-8000-000000000003",
       userId: "01991f54-a6d7-7000-8000-000000000004",
     },
+    {
+      accumulatedMs: 0,
+      id: "01991f54-a6d7-7000-8000-000000000005",
+      isCurrentUser: false,
+      isHost: false,
+      joinedAt: "2026-09-09T10:00:00.000Z",
+      lastStartedAt: "2026-09-09T10:00:00.000Z",
+      name: "Asha Kumar",
+      status: "running",
+      subject: "Algebra",
+      timerSessionId: "01991f54-a6d7-7000-8000-000000000006",
+      userId: "01991f54-a6d7-7000-8000-000000000007",
+    },
   ],
   subject: "Review",
   version: 1,
@@ -95,7 +125,7 @@ describe("GroupStudyPanel realtime fallback", () => {
           ? Response.json({
               activityCount: 0,
               joinRequestCount: 0,
-              participantCount: 1,
+              participantCount: 2,
               status: "active",
               version: 1,
             })
@@ -136,9 +166,14 @@ describe("GroupStudyPanel realtime fallback", () => {
     expect(groupPollCalls()).toHaveLength(1)
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(5_000)
     })
     expect(groupPollCalls()).toHaveLength(2)
+    // A second participant can still pause while room settings remain stable.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000)
+    })
+    expect(groupPollCalls()).toHaveLength(3)
   })
 
   it("falls back after three seconds when realtime never opens", async () => {
@@ -222,5 +257,185 @@ describe("GroupStudyPanel realtime fallback", () => {
       dismissDisabledButton.click()
     })
     expect(queryByRole("dialog")).toBeNull()
+  })
+})
+
+describe("GroupStudyPanel, outside a room", () => {
+  beforeEach(() => {
+    vi.stubGlobal("EventSource", EventSourceStub)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    )
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    window.history.replaceState(null, "", "/")
+  })
+
+  function lobby(props: Partial<Parameters<typeof GroupStudyPanel>[0]> = {}) {
+    return render(
+      <div id="app-device-viewport">
+        <GroupStudyPanel
+          hasActiveTimer={false}
+          nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
+          onTimerStarted={vi.fn()}
+          pendingJoinRequest={null}
+          sharedHistory={[]}
+          sharedSession={null}
+          timezone="UTC"
+          viewerName="Asha Kumar"
+          {...props}
+        />
+      </div>,
+    )
+  }
+
+  it("opens Start in a sheet with a name suggested, and Join waits for a full code", async () => {
+    lobby({ suggestions: ["Physics revision"] })
+    fireEvent.click(screen.getByRole("button", { name: /^Study together/u }))
+    const sheet = await screen.findByRole("dialog", { name: "Study together" })
+
+    expect(within(sheet).getByLabelText("Room name")).toHaveValue("Asha's room")
+    fireEvent.click(
+      within(sheet).getByRole("button", { name: "Physics revision" }),
+    )
+    expect(within(sheet).getByLabelText("What you'll study")).toHaveValue(
+      "Physics revision",
+    )
+
+    fireEvent.click(
+      within(sheet).getByRole("tab", { name: "Join with a code" }),
+    )
+    const join = within(sheet).getByRole("button", { name: "Join room" })
+    fireEvent.change(within(sheet).getByLabelText("Room code"), {
+      target: { value: "k7m4" },
+    })
+    expect(within(sheet).getByLabelText("Room code")).toHaveValue("K7M4")
+    expect(join).toBeDisabled()
+    fireEvent.change(within(sheet).getByLabelText("Room code"), {
+      target: { value: "k7m4qx2p" },
+    })
+    expect(join).toBeEnabled()
+  })
+
+  it("opens Join with the code from an invite link", async () => {
+    window.history.replaceState(null, "", "/timer?join=K7M4QX2P")
+    lobby()
+    const sheet = await screen.findByRole("dialog", { name: "Study together" })
+    expect(within(sheet).getByLabelText("Room code")).toHaveValue("K7M4QX2P")
+    expect(window.location.search).toBe("")
+  })
+
+  it("lets you withdraw a request while waiting", async () => {
+    lobby({
+      pendingJoinRequest: {
+        createdAt: "2026-09-09T10:00:00.000Z",
+        id: "01991f54-a6d7-7000-8000-0000000000aa",
+        name: "",
+        roomName: "Systems room",
+        userId: "me",
+      },
+    })
+    expect(screen.getByText("Systems room")).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Cancel request" }))
+    })
+    expect(actions.cancelJoinRequestAction).toHaveBeenCalledWith({
+      requestId: "01991f54-a6d7-7000-8000-0000000000aa",
+    })
+  })
+})
+
+describe("GroupStudyPanel, in a room", () => {
+  beforeEach(() => {
+    vi.stubGlobal("EventSource", EventSourceStub)
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 204 })),
+    )
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("leads with the code when you're alone", () => {
+    render(
+      <GroupStudyPanel
+        hasActiveTimer
+        nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
+        onTimerStarted={vi.fn()}
+        pendingJoinRequest={null}
+        sharedHistory={[]}
+        sharedSession={{
+          ...sharedSession,
+          participants: sharedSession.participants.slice(0, 1),
+        }}
+        timezone="UTC"
+      />,
+    )
+    expect(screen.getByText(/Live · just you/u)).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Share link" }),
+    ).toBeInTheDocument()
+  })
+
+  it("asks before leaving, then leaves", async () => {
+    const onLeave = vi.fn()
+    render(
+      <div id="app-device-viewport">
+        <GroupStudyPanel
+          hasActiveTimer
+          nowMs={Date.parse("2026-09-09T10:43:00.000Z")}
+          onLeave={onLeave}
+          onTimerStarted={vi.fn()}
+          pendingJoinRequest={null}
+          sharedHistory={[]}
+          sharedSession={sharedSession}
+          timezone="UTC"
+        />
+      </div>,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Leave room" }))
+    const sheet = await screen.findByRole("dialog", {
+      name: "Leave Focus room?",
+    })
+    expect(sheet).toHaveTextContent("43m is saved to today")
+    expect(onLeave).not.toHaveBeenCalled()
+    fireEvent.click(within(sheet).getByRole("button", { name: "Leave room" }))
+    expect(onLeave).toHaveBeenCalledOnce()
+  })
+
+  it("gives the host a person's options from the bottom", async () => {
+    render(
+      <div id="app-device-viewport">
+        <GroupStudyPanel
+          hasActiveTimer
+          nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
+          onTimerStarted={vi.fn()}
+          pendingJoinRequest={null}
+          sharedHistory={[]}
+          sharedSession={sharedSession}
+          timezone="UTC"
+        />
+      </div>,
+    )
+    expect(
+      screen.queryByRole("button", { name: "Options for Test User" }),
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Options for Asha Kumar" }),
+    )
+    const sheet = await screen.findByRole("dialog", { name: "Asha Kumar" })
+    await act(async () => {
+      fireEvent.click(
+        within(sheet).getByRole("button", { name: /^Remove from room/u }),
+      )
+    })
+    expect(actions.moderateGroupStudyParticipantAction).toHaveBeenCalledWith({
+      action: "removed",
+      participantId: "01991f54-a6d7-7000-8000-000000000005",
+      roomId: sharedSession.id,
+    })
   })
 })

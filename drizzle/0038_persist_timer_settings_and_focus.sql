@@ -1,0 +1,6 @@
+ALTER TABLE "timer_sessions" ADD COLUMN "mode" varchar(16);--> statement-breakpoint
+ALTER TABLE "timer_sessions" ADD COLUMN "duration_minutes" integer;--> statement-breakpoint
+ALTER TABLE "timer_sessions" ADD COLUMN "focus_intervals" jsonb;--> statement-breakpoint
+ALTER TABLE "timer_sessions" ADD COLUMN "suspended_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "timer_sessions" ADD CONSTRAINT "timer_sessions_settings_check" CHECK (("timer_sessions"."mode" is null and "timer_sessions"."duration_minutes" is null) or ("timer_sessions"."mode" is not null and "timer_sessions"."duration_minutes" is not null and (("timer_sessions"."mode" = 'stopwatch' and "timer_sessions"."duration_minutes" = 0) or ("timer_sessions"."mode" = 'short-break' and "timer_sessions"."duration_minutes" between 1 and 30) or ("timer_sessions"."mode" in ('pomodoro', 'deep-work') and "timer_sessions"."duration_minutes" between 5 and 180))));--> statement-breakpoint
+ALTER TABLE "timer_sessions" ADD CONSTRAINT "timer_sessions_suspended_at_check" CHECK ("timer_sessions"."suspended_at" is null or "timer_sessions"."status" = 'paused');

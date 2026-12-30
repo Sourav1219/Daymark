@@ -25,11 +25,18 @@ export function canRestoreTrashedTask(
 }
 
 export function canUseRestorationTimeline(
-  startAt: Date,
+  startAt: Date | null,
   dueAt: Date,
   restoredAt: Date,
   timezone: string,
 ): boolean {
+  // "Anytime today": no start, still due later today.
+  if (!startAt) {
+    return (
+      dueAt.getTime() > restoredAt.getTime() &&
+      isSameZonedDate(dueAt, restoredAt, timezone)
+    )
+  }
   return (
     startAt.getTime() > restoredAt.getTime() &&
     dueAt.getTime() > startAt.getTime() &&

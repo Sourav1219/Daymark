@@ -10,9 +10,9 @@ test.beforeEach(async ({ context, page }) => {
 test("offers equal consent choices to a first-time visitor", async ({
   page,
 }) => {
-  await page.goto("/")
+  await page.goto("/login")
 
-  await expect(page).toHaveURL(/\/sign-in$/)
+  await expect(page).toHaveURL(/\/login$/)
   const consentDialog = page.getByRole("dialog", {
     name: "Cookies & privacy",
   })
@@ -37,7 +37,8 @@ test("allows opening cookie preferences on demand from the privacy page", async 
   await initialDialog.getByRole("button", { name: "Essential only" }).click()
   await expect(initialDialog).toBeHidden()
 
-  await page.getByRole("button", { name: "Consent & Ledger" }).click()
+  await page.getByRole("link", { name: "Consent & Record" }).click()
+  await expect(page).toHaveURL(/\/privacy\/consent$/u)
   await page.getByRole("button", { name: "Cookie Preferences" }).click()
   const consentDialog = page.getByRole("dialog", {
     name: "Manage cookie choices",

@@ -88,7 +88,7 @@ function ProfileNamePanel({
         </span>
         <div>
           <small>Personal information</small>
-          <h3>Identity details</h3>
+          <h3>Name</h3>
           <p>Control how your name appears across Traketo.</p>
         </div>
       </header>
@@ -128,7 +128,7 @@ function ProfileNamePanel({
             value={draftName}
           />
           <p className="profile-edit-help" id="profile-display-name-help">
-            Use the name you want to see in your workspace and activity.
+            This name appears across Traketo.
           </p>
           <FieldError
             id="profile-display-name-error"
@@ -143,10 +143,9 @@ function ProfileNamePanel({
         ) : null}
 
         <footer className="profile-edit-actions">
-          <span>Your updated name appears immediately.</span>
           <MutationSubmitButton
             className="profile-edit-submit"
-            idleLabel="Save identity"
+            idleLabel="Save name"
             pendingLabel="Saving identity"
           />
         </footer>
@@ -322,7 +321,7 @@ function EmailChangePanel({
               type="email"
             />
             <p className="profile-edit-help" id="profile-new-email-help">
-              We will send a verification code before changing your sign-in.
+              We’ll send a code to your new email to confirm the change.
             </p>
             <FieldError
               id="profile-new-email-error"
@@ -337,17 +336,17 @@ function EmailChangePanel({
             </p>
           ) : null}
           <footer className="profile-edit-actions">
+            <MutationSubmitButton
+              className="profile-edit-submit profile-edit-submit--email"
+              idleLabel="Send verification code"
+              pendingLabel="Sending code"
+            />
             <Link
               className="profile-email-correction-link"
               href="/privacy?tab=rights&request=correction"
             >
               Request another correction <ArrowRight aria-hidden="true" />
             </Link>
-            <MutationSubmitButton
-              className="profile-edit-submit profile-edit-submit--email"
-              idleLabel="Send verification code"
-              pendingLabel="Sending code"
-            />
           </footer>
         </form>
       )}

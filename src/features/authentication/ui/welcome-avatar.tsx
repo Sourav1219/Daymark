@@ -1,4 +1,5 @@
-import Image from "next/image"
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
+import { cn } from "@/lib/utils"
 
 type WelcomeAvatarProps = {
   alt?: string
@@ -6,21 +7,19 @@ type WelcomeAvatarProps = {
 }
 
 export function WelcomeAvatar({
-  alt = "Traketo guide mascot illustration",
+  alt = "Traketo fox illustration",
   className,
 }: WelcomeAvatarProps) {
   return (
-    <Image
-      alt={alt}
-      className={className}
-      decoding="async"
-      fetchPriority="high"
-      height={478}
-      loading="eager"
-      preload
-      sizes="(max-width: 640px) 240px, 260px"
-      src="/mascots/traketo-guide-blue-transparent.png"
-      width={606}
-    />
+    <div
+      aria-hidden={alt ? undefined : true}
+      aria-label={alt || undefined}
+      className={cn("grid w-full max-w-[5.6rem] place-items-center", className)}
+      role={alt ? "img" : undefined}
+    >
+      <div className="[zoom:0.5]">
+        <CompanionFigure />
+      </div>
+    </div>
   )
 }

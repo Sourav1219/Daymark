@@ -6,12 +6,10 @@ import { forbidden } from "next/navigation"
 import "@/app/styles/redesign.css"
 import "@/app/styles/anime-chapter-styling.css"
 import "@/app/styles/prototype-motifs.css"
-import "@/app/styles/today-home-hero.css"
 import "@/app/styles/support-pages.css"
 import "@/app/styles/route-loading.css"
 
 import { AppShell } from "@/components/shell/app-shell"
-import { SentryFeedbackWidget } from "@/components/system/sentry-feedback-widget"
 import {
   requireUser,
   requireWorkspaceAccess,
@@ -63,7 +61,6 @@ export default async function SystemLayout({
 
   return (
     <div className={`${caveat.variable} ${inter.variable}`}>
-      <SentryFeedbackWidget />
       <AppShell
         pushPublicKey={env.VAPID_PUBLIC_KEY ?? null}
         userId={access.userId}

@@ -1,0 +1,222 @@
+/* Keep all poses in the companion's native coordinates. Only the outer
+   stage is scaled, and it never changes the size or hit area of the notice. */
+.stage {
+  position: absolute;
+  bottom: calc(100% - 1px);
+  left: 50%;
+  width: 320px;
+  height: 270px;
+  margin-left: -160px;
+  transform-origin: center bottom;
+  transform: scale(0.6);
+  pointer-events: none;
+  opacity: 0;
+}
+.stage > *,
+.fox {
+  position: absolute;
+}
+.mask {
+  inset: 0;
+  overflow: hidden;
+}
+/* Keep the silhouette readable over a full list without blurring the page. */
+.fox::before {
+  position: absolute;
+  content: "";
+  inset: -40px -90px -48px;
+  background: radial-gradient(
+    ellipse,
+    #f3f7ff 21%,
+    #f3f7ffbd 42%,
+    transparent 71%
+  );
+}
+.fox {
+  left: 72px;
+  bottom: -46px;
+  transform-origin: 50% 74%;
+}
+.shadow {
+  bottom: -4px;
+  left: 112px;
+  width: 96px;
+  height: 9px;
+  border-radius: 50%;
+  background: #a75c4038;
+  filter: blur(3px);
+}
+.leftHand,
+.rightHand {
+  top: 256px;
+  width: 33px;
+  height: 26px;
+  border-radius: 53% 55% 49% 48%;
+  background: linear-gradient(167deg, #ffbe80 1%, #ff9856 55%, #ef773c);
+  box-shadow:
+    inset 0 2px 3px #ffe3ab85,
+    0 4px 6px #87391734;
+}
+.leftHand {
+  left: 100.5px;
+}
+.rightHand {
+  right: 100.5px;
+}
+.leftHand::after,
+.rightHand::after {
+  position: absolute;
+  content: "";
+  left: 11px;
+  top: 2px;
+  width: 8px;
+  height: 5px;
+  border-inline: 1px solid #d76a3e66;
+  border-radius: 3px;
+}
+.heart,
+.leftHeart,
+.rightHeart,
+.star svg {
+  display: block;
+  width: 67px;
+  height: 60px;
+  stroke: none;
+}
+.heart {
+  top: 214px;
+  left: 123px;
+  filter: drop-shadow(0 3px 4px #d5375d47);
+}
+.leftHeart,
+.rightHeart {
+  top: 202px;
+  width: 19px;
+  height: 17px;
+}
+.leftHeart {
+  left: 66px;
+}
+.rightHeart {
+  right: 70px;
+}
+.star {
+  top: 124px;
+  left: 133px;
+  filter: drop-shadow(0 2px 2px #e68e1a50) drop-shadow(0 0 10px #ffcd3a8c);
+}
+.star svg {
+  width: 49px;
+  height: 49px;
+}
+.sparkLeft,
+.sparkRight,
+.star::after {
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: #ffb01f;
+  clip-path: polygon(
+    50% 0,
+    63% 37%,
+    100% 50%,
+    63% 63%,
+    50% 100%,
+    37% 63%,
+    0 50%,
+    37% 37%
+  );
+}
+.star::after {
+  content: "";
+  position: absolute;
+  right: 1px;
+  top: 3px;
+  background: #fff;
+  animation: flash 430ms 1130ms ease-in-out both;
+}
+@keyframes flash {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(0.86) rotate(65deg);
+  }
+}
+.sparkLeft {
+  left: 47px;
+  top: 157px;
+}
+.sparkRight {
+  right: 60px;
+  top: 159px;
+}
+.stage[data-reaction="star"] .sparkLeft {
+  left: 82px;
+  top: 137px;
+}
+.stage[data-reaction="star"] .sparkRight {
+  right: 87px;
+  top: 107px;
+}
+.landing {
+  left: 137px;
+  top: 244px;
+  width: 46px;
+  height: 46px;
+  border: 2px solid #ffb345;
+  border-radius: 50%;
+}
+.raysLeft,
+.raysRight,
+.raysLeft::before,
+.raysRight::before,
+.raysLeft::after,
+.raysRight::after {
+  position: absolute;
+  width: 12px;
+  height: 4px;
+  border-radius: 4px;
+  background: currentColor;
+}
+.raysLeft,
+.raysRight {
+  top: 240px;
+  color: #ffaf24;
+}
+.raysLeft {
+  left: 96px;
+}
+.raysRight {
+  right: 96px;
+}
+.raysLeft::before,
+.raysRight::after,
+.raysLeft::after,
+.raysRight::before {
+  content: "";
+  left: -3px;
+  top: 12px;
+  transform: rotate(32deg);
+}
+.raysLeft::before,
+.raysRight::before {
+  top: -12px;
+  transform: rotate(-32deg);
+}
+.raysLeft {
+  rotate: 180deg;
+}
+.stage[data-reaction="wink"] .raysRight {
+  right: 70px;
+  top: 206px;
+  color: #427bfa;
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    display: none;
+  }
+}

@@ -1,9 +1,13 @@
 import "server-only"
 
-import { eq, lt } from "drizzle-orm"
+import { and, eq, inArray, lt, or, sql } from "drizzle-orm"
 
 import type { DatabaseExecutor } from "@/db/client"
 import { verifications } from "@/db/schema"
+import {
+  hashedPasswordResetIdentifierPrefix,
+  passwordResetIdentifierPrefix,
+} from "@/features/authentication/server/password-reset-identifier"
 
 /**
  * Deletes all verification rows (OTP / email-verification tokens) whose
@@ -28,18 +32,39 @@ export async function deleteExpiredVerificationsBefore(
 }
 
 /**
- * Deletes every verification row whose `identifier` matches the supplied
- * email address.  Called during account deletion so that outstanding
- * (and expired-but-not-yet-swept) OTP rows tied to the user's email are
- * removed atomically within the same transaction.
+ * Remove email OTPs and password reset credentials as part of account erasure.
  */
-export async function deleteVerificationsByIdentifier(
+export async function deleteAccountVerifications(
   database: DatabaseExecutor,
-  identifier: string,
+  userId: string,
+  accountEmail: string,
 ): Promise<number> {
+  const email = accountEmail.toLowerCase()
+  const otpIdentifiers = [
+    "email-verification",
+    "sign-in",
+    "forget-password",
+    "change-email",
+  ].map((kind) => `${kind}-otp-${email}`)
   const deleted = await database
     .delete(verifications)
-    .where(eq(verifications.identifier, identifier))
+    .where(
+      or(
+        inArray(verifications.identifier, [
+          accountEmail,
+          email,
+          ...otpIdentifiers,
+        ]),
+        sql`starts_with(${verifications.identifier}, ${`change-email-otp-${email}-`})`,
+        and(
+          eq(verifications.value, userId),
+          or(
+            sql`starts_with(${verifications.identifier}, ${passwordResetIdentifierPrefix})`,
+            sql`starts_with(${verifications.identifier}, ${hashedPasswordResetIdentifierPrefix})`,
+          ),
+        ),
+      ),
+    )
     .returning({ id: verifications.id })
 
   return deleted.length

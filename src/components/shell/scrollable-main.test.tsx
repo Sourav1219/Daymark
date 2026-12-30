@@ -42,4 +42,18 @@ describe("ScrollableMain", () => {
 
     expect(screen.getByRole("main")).toHaveProperty("scrollTop", 0)
   })
+
+  it("goes back to the top when the same frame moves to a new page", () => {
+    // In the app the frame stays mounted across pages; only the history
+    // entry changes. The new page must not inherit the old scroll.
+    const view = render(<ScrollableMain>Home</ScrollableMain>)
+    const main = screen.getByRole("main")
+    main.scrollTop = 520
+    fireEvent.scroll(main)
+
+    navigation.bfcacheId = `next-${crypto.randomUUID()}`
+    view.rerender(<ScrollableMain>Timer</ScrollableMain>)
+
+    expect(screen.getByRole("main")).toHaveProperty("scrollTop", 0)
+  })
 })

@@ -11,8 +11,13 @@ set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL must point at a disposable PostgreSQL database}"
 
+node --experimental-strip-types --input-type=module -e '
+  import { assertDisposableDatabase } from "./scripts/disposable-database.ts"
+  assertDisposableDatabase(process.env.DATABASE_URL)
+'
+
 workdir="$(mktemp -d)"
-trap 'rm -rf "$workdir"' EXIT
+trap 'echo "Restore incomplete. Backup directory retained at $workdir" >&2' EXIT
 
 count_snapshot() {
   # Exact per-table counts (pg_stat estimates drift across restore).
@@ -56,5 +61,8 @@ if [ "$(list_tables | wc -l | tr -d '[:space:]')" -lt 20 ]; then
   exit 1
 fi
 
+trap - EXIT
+rm "$workdir/backup.dump"
+rmdir "$workdir"
 echo "PASS: backup restored with identical per-table counts."
 echo "$after"

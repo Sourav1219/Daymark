@@ -1,6 +1,7 @@
 "use server"
 
 import { isAPIError } from "better-auth/api"
+import { getSessionCookie } from "better-auth/cookies"
 import { eq } from "drizzle-orm"
 import { createHash } from "node:crypto"
 import { cookies, headers } from "next/headers"
@@ -11,12 +12,9 @@ import {
   registrationAcceptanceHeaderName,
 } from "@/features/authentication/domain/registration-acceptance"
 import { withHealthyAuth } from "@/features/authentication/server/auth"
+import { AUTH_COOKIE_PREFIX } from "@/features/authentication/config"
 import { monitorAuthenticationEmailDelivery } from "@/features/authentication/server/authentication-email-delivery"
-import {
-  createRegistrationAcceptanceToken,
-  readRegistrationAcceptance,
-  registrationAcceptanceUserFields,
-} from "@/features/authentication/server/registration-acceptance"
+import { createRegistrationAcceptanceToken } from "@/features/authentication/server/registration-acceptance"
 import { users } from "@/db/schema"
 import {
   emailVerificationCodeSchema,
@@ -177,17 +175,6 @@ export async function registerAction(
           .limit(1)
 
         if (existingAccount && !existingAccount.emailVerified) {
-          const acceptance = readRegistrationAcceptance(
-            requestHeaders,
-            readServerEnv().BETTER_AUTH_SECRET,
-            "email",
-          )
-          if (acceptance) {
-            await database
-              .update(users)
-              .set(registrationAcceptanceUserFields(acceptance))
-              .where(eq(users.id, existingAccount.id))
-          }
           await auth.api.sendVerificationOTP({
             body: {
               email: parsed.data.email,
@@ -395,12 +382,36 @@ export async function verifyEmailCodeAction(
     )
   }
 
+  const embedded = formData.has("password")
+  const registration = embedded
+    ? registrationSchema.safeParse({
+        email: parsed.data.email,
+        name: formData.get("name"),
+        password: formData.get("password"),
+        termsAccepted: formData.get("termsAccepted"),
+        privacyNoticeAcknowledged: formData.get("privacyNoticeAcknowledged"),
+      })
+    : registrationSchema.pick({ email: true, password: true }).safeParse({
+        email: parsed.data.email,
+        password: formData.get("newPassword") ?? "",
+      })
+  if (!registration.success) {
+    const errors = registration.error.flatten().fieldErrors
+    return validationFailure(
+      embedded
+        ? "Please restart registration."
+        : (errors.password?.[0] ?? "Choose a password to finish verification."),
+      errors,
+    )
+  }
   try {
-    await withHealthyAuth(async (auth) =>
-      auth.api.verifyEmailOTP({
-        body: { email: parsed.data.email, otp: parsed.data.code },
-        headers: await headers(),
-      }),
+    await withHealthyAuth(
+      async (auth) =>
+        auth.api.verifyEmailOTP({
+          body: { email: parsed.data.email, otp: parsed.data.code },
+          headers: await headers(),
+        }),
+      registration.data,
     )
   } catch (error) {
     observeAuthenticationAnomaly("verification_code_rejected", {
@@ -533,9 +544,12 @@ export async function resetPasswordAction(
 }
 
 export async function logoutAction(): Promise<never> {
-  if (await accountRateLimit(undefined)) redirect("/sign-in")
-  await withHealthyAuth(async (auth) =>
-    auth.api.signOut({ headers: await headers() }),
-  )
+  const requestHeaders = await headers()
+  if (getSessionCookie(requestHeaders, { cookiePrefix: AUTH_COOKIE_PREFIX })) {
+    // Ending a session must still work when sign-in is being rate-limited.
+    await withHealthyAuth((auth) =>
+      auth.api.signOut({ headers: requestHeaders }),
+    )
+  }
   redirect("/sign-out?next=%2Ftoday")
 }

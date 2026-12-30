@@ -1,61 +1,67 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, useTransition, type FormEvent } from "react"
 import type { Route } from "next"
 import {
   ArrowLeft,
-  ArrowRight,
   BookOpen,
   Check,
   CheckSquare,
-  Clock3,
+  UserRound,
   Copy,
   HelpCircle,
   KeyRound,
   Mail,
   Send,
   ShieldCheck,
-  Sparkles,
+  Lightbulb,
 } from "lucide-react"
 
 import { BackButton } from "@/components/ui/back-button"
+import { sendContactMessageAction } from "@/features/support/application/contact-actions"
 import { useLegalBackHref } from "@/components/legal/legal-shell-context"
 
 const contactTopics = [
   {
     icon: KeyRound,
     label: "Account & sign-in",
-    summary: "Sign in, password reset, or account settings",
+    short: "Account",
+    prompt: "Share the details of your account or sign-in issue.",
     value: "account",
   },
   {
     icon: CheckSquare,
     label: "Tasks, reminders & focus",
-    summary: "Daily quests, timers, reminders, or tags",
+    short: "Tasks",
+    prompt: "Tell us about your tasks, reminders or focus timer.",
     value: "product",
   },
   {
     icon: BookOpen,
     label: "Shared study",
-    summary: "Study rooms, invites, and member sync",
+    short: "Study",
+    prompt: "What do you need help with in shared study?",
     value: "shared-study",
   },
   {
     icon: ShieldCheck,
     label: "Privacy & my data",
-    summary: "Data export, consent, and account privacy",
+    short: "Privacy",
+    prompt: "What would you like to know or change about your data?",
     value: "privacy",
   },
   {
-    icon: Sparkles,
+    icon: Lightbulb,
     label: "Feedback or suggestion",
-    summary: "Ideas to improve Traketo or feature requests",
+    short: "Feedback",
+    prompt: "What would make Traketo work better for you?",
     value: "feedback",
   },
   {
     icon: HelpCircle,
     label: "Something else",
-    summary: "General inquiries and miscellaneous topics",
+    short: "Other",
+    prompt: "How can we help?",
     value: "other",
   },
 ] as const
@@ -77,6 +83,13 @@ export function ContactExperience({
   const [message, setMessage] = useState("")
   const [topic, setTopic] = useState<ContactTopic>("account")
   const [copied, setCopied] = useState(false)
+  const [website, setWebsite] = useState("")
+  const [sent, setSent] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<
+    Readonly<Record<string, readonly string[]>>
+  >({})
+  const [sending, startSending] = useTransition()
 
   const isPrivacyTopic = topic === "privacy"
   const targetEmail = isPrivacyTopic
@@ -93,257 +106,217 @@ export function ContactExperience({
     }
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-
+  const openMailApp = () => {
     const topicLabel =
       contactTopics.find((option) => option.value === topic)?.label ??
       "General question"
-    const subject = `Traketo: ${topicLabel}`
-    const senderName = name.trim() || initialName?.trim() || "User"
-    const senderEmail = email.trim() || initialEmail?.trim() || "Unspecified"
-
     const body = [
-      `Name: ${senderName}`,
-      `Email: ${senderEmail}`,
+      `Name: ${name.trim() || initialName?.trim() || "User"}`,
+      `Email: ${email.trim() || initialEmail?.trim() || "Unspecified"}`,
       `Topic: ${topicLabel}`,
       "",
       message.trim(),
     ].join("\n")
 
     window.location.assign(
-      `mailto:${targetEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`,
+      `mailto:${targetEmail}?subject=${encodeURIComponent(`Traketo: ${topicLabel}`)}&body=${encodeURIComponent(body)}`,
     )
   }
 
-  const currentTopicLabel =
-    contactTopics.find((option) => option.value === topic)?.label ??
-    "General question"
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (sending || !ready) return
+    setErrorMessage(null)
+    setFieldErrors({})
 
-  const userInitial = (
-    name.trim() ||
-    initialName?.trim() ||
-    email.trim() ||
-    "U"
+    startSending(async () => {
+      const result = await sendContactMessageAction({
+        email: email.trim() || initialEmail?.trim() || "",
+        message,
+        name: name.trim() || initialName?.trim() || "",
+        topic,
+        website,
+      })
+
+      if (result.ok) {
+        setSent(true)
+        setMessage("")
+        return
+      }
+      if (result.error.code === "STORAGE_UNAVAILABLE") {
+        // Email sending is not configured here; hand over to the mail app.
+        openMailApp()
+        return
+      }
+      setFieldErrors(result.error.fieldErrors ?? {})
+      setErrorMessage(result.error.message)
+    })
+  }
+
+  const ready = Boolean(
+    name.trim() && email.trim() && message.trim().length >= 10,
   )
-    .charAt(0)
-    .toUpperCase()
 
   return (
     <div className="app-stage contact-shell">
       <div className="device-frame contact-frame" id="app-device-viewport">
-        <main className="contact-page" id="main-content" tabIndex={0}>
-          {/* Top navigation header: Clean, integrated, native-app top bar */}
-          <header className="contact-nav-header">
+        <main
+          className="report-page contact-page"
+          id="main-content"
+          tabIndex={0}
+        >
+          <header>
             <BackButton
               aria-label="Back"
-              className="contact-back-btn"
+              className="report-page__back"
               fallbackHref={backHref as Route}
             >
-              <ArrowLeft aria-hidden="true" />
+              <ArrowLeft aria-hidden="true" size={20} />
             </BackButton>
-            <div className="contact-nav-title">
-              <span className="contact-nav-wordmark">Traketo Support</span>
-            </div>
-            <div className="contact-status-chip">
-              <span aria-hidden="true" className="contact-status-dot" />
-              <span>Replies in 24h</span>
-            </div>
+            <h1>Contact us</h1>
           </header>
-
-          {/* Hero section */}
-          <section className="contact-hero-banner">
-            <div aria-hidden="true" className="contact-hero-banner__glow" />
-            <div className="contact-hero-banner__content">
-              <div className="contact-hero-banner__badge">
-                <Sparkles aria-hidden="true" />
-                <span>Help &amp; Support</span>
-              </div>
-              <h1 className="contact-hero-banner__title">Contact us</h1>
-              <p className="contact-hero-banner__desc">
-                Have a question, feedback, or need assistance? Select a topic
-                and we’ll get you in touch with the right team.
-              </p>
-            </div>
-          </section>
-
-          {/* Step 1: Interactive Topic Selector */}
-          <section
-            aria-label="Support topics"
-            className="contact-topics-section"
+          <form
+            className="contact-form"
+            onSubmit={handleSubmit}
+            onChange={() => {
+              setSent(false)
+              setErrorMessage(null)
+            }}
           >
-            <div className="contact-section-label">
-              <span className="contact-section-step">Step 1</span>
-              <h2>Choose a topic</h2>
-            </div>
-            <div
-              aria-label="Choose a topic"
-              className="contact-topics-grid"
-              role="radiogroup"
-            >
-              {contactTopics.map((item) => {
-                const isSelected = topic === item.value
-                const Icon = item.icon
-                return (
+            <fieldset disabled={sending}>
+              <legend>Choose a topic</legend>
+              <div className="report-page__topics">
+                {contactTopics.map(({ value, short, label, icon: Icon }) => (
                   <button
-                    aria-checked={isSelected}
-                    className={`contact-topic-card ${
-                      isSelected ? "contact-topic-card--selected" : ""
-                    }`}
-                    key={item.value}
-                    onClick={() => setTopic(item.value)}
-                    role="radio"
+                    key={value}
                     type="button"
+                    aria-label={label}
+                    aria-pressed={topic === value}
+                    onClick={() => {
+                      setTopic(value)
+                      setCopied(false)
+                      setSent(false)
+                      setErrorMessage(null)
+                    }}
                   >
-                    <span className="contact-topic-card__icon">
-                      <Icon aria-hidden="true" />
-                    </span>
-                    <div className="contact-topic-card__text">
-                      <strong>{item.label}</strong>
-                      <small>{item.summary}</small>
-                    </div>
-                    {isSelected ? (
-                      <span
-                        aria-hidden="true"
-                        className="contact-topic-card__check"
-                      >
-                        <Check />
-                      </span>
-                    ) : null}
+                    <Icon size={16} aria-hidden="true" />
+                    {short}
                   </button>
-                )
-              })}
-            </div>
-          </section>
-
-          {/* Step 2: Message Form */}
-          <form className="contact-form" onSubmit={handleSubmit}>
-            <div className="contact-form__heading">
-              <div>
-                <div className="contact-form__meta">
-                  <span className="contact-section-step">Step 2</span>
-                  <span className="contact-form__topic-tag">
-                    Topic: <strong>{currentTopicLabel}</strong>
-                  </span>
-                </div>
-                <h2>Your message details</h2>
+                ))}
               </div>
-              <span className="contact-form__badge-icon">
-                <Mail aria-hidden="true" />
+            </fieldset>
+            <label className="report-page__field">
+              Your name
+              <span className="report-page__email">
+                <UserRound size={18} aria-hidden="true" />
+                <input
+                  disabled={sending}
+                  autoComplete="name"
+                  maxLength={100}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="What should we call you?"
+                  required
+                  type="text"
+                  value={name}
+                />
               </span>
-            </div>
-
-            {/* Hidden accessible select for screen readers and test compatibility */}
-            <select
-              aria-label="What do you need help with?"
-              className="sr-only"
-              onChange={(event) => setTopic(event.target.value as ContactTopic)}
-              tabIndex={-1}
-              value={topic}
-            >
-              {contactTopics.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-
-            {/* If user is signed in, show a clean active profile session pill */}
-            {initialEmail ? (
-              <div className="contact-user-chip">
-                <span className="contact-user-chip__avatar">{userInitial}</span>
-                <div className="contact-user-chip__details">
-                  <span className="contact-user-chip__label">Signed in as</span>
-                  <strong className="contact-user-chip__name">
-                    {initialName || "Traketo User"}
-                  </strong>
-                  <span className="contact-user-chip__email">
-                    {initialEmail}
-                  </span>
-                </div>
+            </label>
+            <label className="report-page__field">
+              Reply email
+              <span className="report-page__email">
+                <Mail size={18} aria-hidden="true" />
+                <input
+                  disabled={sending}
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  maxLength={320}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Where should we reply?"
+                  required
+                  type="email"
+                  value={email}
+                />
+              </span>
+            </label>
+            <div className="report-page__field">
+              <div className="report-page__label">
+                <label htmlFor="contact-message">Message</label>
+                <small>{message.length}/2000</small>
               </div>
-            ) : null}
-
-            <label className="contact-field">
-              <span>Your name</span>
-              <input
-                autoComplete="name"
-                maxLength={100}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="What should we call you?"
-                required
-                type="text"
-                value={name}
-              />
-            </label>
-
-            <label className="contact-field">
-              <span>Your email address</span>
-              <input
-                autoCapitalize="none"
-                autoComplete="email"
-                inputMode="email"
-                maxLength={320}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="Where should we reply?"
-                required
-                type="email"
-                value={email}
-              />
-            </label>
-
-            <label className="contact-field">
-              <span>How can we help?</span>
               <textarea
+                id="contact-message"
+                disabled={sending}
                 maxLength={2000}
                 minLength={10}
                 onChange={(event) => setMessage(event.target.value)}
-                placeholder="Share the details, what you expected, and anything you already tried…"
+                placeholder={
+                  contactTopics.find((item) => item.value === topic)?.prompt
+                }
                 required
-                rows={6}
                 value={message}
               />
-              <small>{message.length}/2000 characters</small>
-            </label>
+              <p>
+                {message.length > 0 && message.trim().length < 10 ? (
+                  "Write at least 10 characters."
+                ) : (
+                  <>
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    Leave out passwords and verification codes.
+                  </>
+                )}
+              </p>
+            </div>
+            {/* Honeypot: hidden from people and assistive tech, bots fill it. */}
+            <div aria-hidden="true" className="sr-only">
+              <label>
+                Leave this field empty
+                <input
+                  autoComplete="off"
+                  name="website"
+                  onChange={(event) => setWebsite(event.target.value)}
+                  tabIndex={-1}
+                  type="text"
+                  value={website}
+                />
+              </label>
+            </div>
 
-            <button className="contact-submit" type="submit">
-              <Send aria-hidden="true" />
-              <span>Continue in email</span>
-              <ArrowRight aria-hidden="true" />
+            {errorMessage ? (
+              <p role="alert">
+                {errorMessage}
+                {fieldErrors.message?.[0] ? ` ${fieldErrors.message[0]}` : ""}
+              </p>
+            ) : null}
+            {sent ? (
+              <p role="status">
+                Message sent. We will reply to {email || initialEmail} soon.
+              </p>
+            ) : null}
+
+            <button
+              className="report-page__submit"
+              disabled={sending || !ready}
+              type="submit"
+            >
+              <Send size={17} aria-hidden="true" />
+              {sending ? "Sending…" : "Send message"}
             </button>
           </form>
-
-          {/* Direct email quick action */}
-          <section aria-label="Direct email option" className="contact-direct">
-            <span className="contact-direct__icon">
-              <Mail aria-hidden="true" />
-            </span>
-            <div className="contact-direct__copy">
-              <small>Direct Email</small>
-              <strong>{targetEmail}</strong>
-            </div>
+          <div className="contact-direct">
+            <a href={`mailto:${targetEmail}`}>{targetEmail}</a>
             <button
-              className="contact-copy-btn"
-              onClick={handleCopyEmail}
               type="button"
+              onClick={handleCopyEmail}
+              aria-label={copied ? "Copied" : "Copy email"}
             >
               {copied ? (
-                <Check aria-hidden="true" />
+                <Check size={15} aria-hidden="true" />
               ) : (
-                <Copy aria-hidden="true" />
+                <Copy size={15} aria-hidden="true" />
               )}
-              {copied ? "Copied" : "Copy email"}
+              {copied ? "Copied" : "Copy"}
             </button>
-          </section>
-
-          {/* Security note */}
-          <aside className="contact-note">
-            <Clock3 aria-hidden="true" />
-            <p>
-              Please do not include passwords or verification codes. We’ll
-              review your message as soon as possible.
-            </p>
-          </aside>
+          </div>
         </main>
       </div>
     </div>

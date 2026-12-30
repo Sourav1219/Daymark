@@ -1,0 +1,2853 @@
+/* ============================================================
+   Today: a time-of-day tint behind the white timeline cards.
+   Loaded after today-page.css and home-classification.css.
+   ============================================================ */
+.today-page {
+  --td-ink: #0b1530;
+  --td-ink-2: #1b2a52;
+  --td-muted: #576584;
+  --td-card-shadow: 0 3px 10px #142f6c08, 0 1px 2px #142f6c04;
+  --td-line: #e6ebf3;
+  --td-surface: #f5f7fb;
+  --td-accent: #2f6bf6;
+  --td-violet: #5b52d9;
+  --td-amber: #d97706;
+  --td-green: #16a34a;
+  position: relative;
+  gap: 1rem;
+  color: var(--td-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+}
+
+/* Keep the gradient fixed behind the scrolling list. The greeting owns
+   the time zone and daypart. Afternoon sky also covers the loading state. */
+@property --td-sky {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #deedff;
+}
+@property --td-middle {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #f2f7ff;
+}
+@property --td-base {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #edf3ff;
+}
+@property --td-glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #e0ecff;
+}
+@property --td-wash-a {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #b0d5ff88;
+}
+@property --td-wash-b {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #c3edff9c;
+}
+
+.device-main-viewport:has(.today-topbar[data-daypart="morning"]) {
+  --td-sky: #ddf5f5;
+  --td-middle: #f3f8ff;
+  --td-base: #eef4ff;
+  --td-glow: #e0effd;
+}
+
+.device-main-viewport:has(.today-page) {
+  --td-sky: #deedff;
+  --td-middle: #f2f7ff;
+  --td-base: #edf3ff;
+  --td-glow: #e0ecff;
+}
+
+.device-main-viewport:has(.today-topbar[data-daypart="evening"]) {
+  --td-sky: #eeeaff;
+  --td-middle: #f6f5ff;
+  --td-base: #eff2ff;
+  --td-glow: #e6e8ff;
+}
+
+.device-main-viewport:has(.today-topbar[data-daypart="night"]) {
+  --td-sky: #d8e1fb;
+  --td-middle: #eef2ff;
+  --td-base: #e9efff;
+  --td-glow: #d9e3ff;
+}
+.device-main-viewport:has(.today-page) {
+  background:
+    radial-gradient(100% 65% at 97% 95%, var(--td-glow), transparent 88%),
+    linear-gradient(
+      168deg,
+      var(--td-sky),
+      var(--td-middle) 38%,
+      var(--td-base) 91%
+    );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .device-main-viewport:has(.today-page) {
+    transition:
+      --td-sky 2s ease,
+      --td-middle 2s ease,
+      --td-base 2s ease,
+      --td-glow 2s ease;
+  }
+  .today-topbar__wash {
+    transition:
+      --td-wash-a 2s ease,
+      --td-wash-b 2s ease,
+      opacity 2s ease;
+  }
+}
+
+/* Leave the shared bar alone when it is part of the New task sheet. */
+.device-main-viewport:has(.today-page)
+  ~ .app-tabbar[data-new-task-open="false"] {
+  border-top-color: #d6e1f6;
+  box-shadow: 0 -5px 18px #2a488607;
+}
+
+.device-main-viewport:has(.today-page)
+  ~ .app-tabbar[data-new-task-open="false"]
+  .tab-item:not([data-active="true"]) {
+  color: #6d7d9c;
+}
+
+/* Only room for the floating tab bar below the page: the New task button
+   rests just above it, with no extra blank band underneath. (Other pages
+   keep the shell's larger bottom padding.) */
+.device-main:has(.today-page) {
+  padding-bottom: calc(4.35rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---- Header ------------------------------------------------------------
+   The date beside the controls, then the greeting on one line. Behind
+   it, a soft wash tinted by the time of day: mint in the morning, sky in
+   the afternoon, dusk in the evening.
+   ------------------------------------------------------------------------ */
+.today-page .today-topbar {
+  display: grid;
+  gap: 1rem;
+  position: relative;
+  isolation: isolate;
+}
+
+.today-topbar__wash {
+  position: absolute;
+  z-index: -1;
+  top: -4rem;
+  right: -1.25rem;
+  left: -1.25rem;
+  height: 17rem;
+  pointer-events: none;
+  background:
+    radial-gradient(76% 92% at 7% 14%, var(--td-wash-a), transparent 82%),
+    radial-gradient(68% 87% at 96% 18%, var(--td-wash-b), transparent 82%);
+  -webkit-mask-image: linear-gradient(#000 45%, transparent);
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+
+.today-topbar[data-daypart="morning"] .today-topbar__wash {
+  opacity: 0.85;
+  --td-wash-a: #abeadd93;
+  --td-wash-b: #b9d8ff9c;
+}
+
+.today-topbar[data-daypart="afternoon"] .today-topbar__wash {
+  opacity: 0.8;
+  --td-wash-a: #b0d5ff88;
+  --td-wash-b: #c3edff9c;
+}
+
+.today-topbar[data-daypart="evening"] .today-topbar__wash {
+  opacity: 0.9;
+  --td-wash-a: #bdbfff80;
+  --td-wash-b: #f4c0ed80;
+}
+
+.today-topbar[data-daypart="night"] .today-topbar__wash {
+  opacity: 0.7;
+  --td-wash-a: #9db3f199;
+  --td-wash-b: #b6b2f8a6;
+}
+
+.today-topbar__intro {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  animation: td-header-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.today-page .today-topbar__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.today-topbar__when {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Away from today: the way back, in the same line as the day's name. */
+.today-topbar__back {
+  display: inline-flex;
+  height: 1.75rem;
+  flex: none;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0 0.65rem 0 0.4rem;
+  border-radius: 999px;
+  background: #eef3ff;
+  color: var(--td-accent);
+  font-size: 0.8rem;
+  font-weight: 850;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+
+@media (hover: hover) {
+  .today-topbar__back:hover {
+    background: #e2ebfe;
+  }
+}
+
+.today-topbar__back:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.45);
+  outline-offset: 2px;
+}
+
+.today-topbar__back svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.today-topbar__day {
+  color: var(--td-ink);
+  font-weight: 850;
+}
+
+.today-topbar__date {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--td-muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One line: long names end in an ellipsis rather than wrapping. */
+.today-page .today-topbar__title {
+  --title-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.65rem);
+  overflow: hidden;
+  margin: 0;
+  color: var(--td-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: var(--title-size);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.today-topbar__name {
+  color: var(--td-accent);
+}
+
+/* Long names (see useGreetingFit): a little smaller first, then "Hi"
+   in place of the time of day, back at full size. */
+/* 0.86: smallScale in today-header.tsx. */
+.today-page .today-topbar__title[data-fit="small"] {
+  font-size: calc(var(--title-size) * 0.86);
+}
+
+/* The invisible copy useGreetingFit measures: same type, no box. */
+.today-page .today-topbar__title-measure {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* The buttons hang above and below the date's line instead of setting
+   the row's height, so the greeting can sit right under the date. */
+.today-page .today-topbar__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: -0.5rem;
+}
+
+/* Bell and streak share the same height and border. */
+.today-page .today-notification-button,
+.today-page .today-streak {
+  height: 2.45rem;
+  border: 1px solid #dfe6f8;
+  background: #fff;
+  color: var(--td-ink);
+  box-shadow: 0 3px 9px -2px #2a407621;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.today-page .today-notification-button {
+  width: 2.45rem;
+  border-radius: 50%;
+}
+
+.today-page .today-notification-button svg {
+  width: 1.12rem;
+  height: 1.12rem;
+  stroke-width: 2.1;
+}
+
+.today-page .today-streak {
+  min-width: 3.4375rem;
+  justify-content: center;
+  gap: 0.3125rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 850;
+}
+
+.today-page .today-streak[data-lit="true"] {
+  border-color: #ffd7ad;
+  background: linear-gradient(#fffaf4, #fff1df);
+  box-shadow:
+    inset 0 1px #fff,
+    0 3px 8px -3px #ab5b2124;
+}
+
+.today-page .today-notification-button[aria-expanded="true"] {
+  border-color: #d5dcea;
+  background: var(--td-surface);
+  color: var(--td-ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 8px 16px -10px rgba(15, 30, 70, 0.4);
+}
+
+/* Lift on hover only with a real pointer: a tap on a phone would leave it
+   stuck. */
+@media (hover: hover) {
+  .today-page .today-streak[data-lit="true"]:hover {
+    border-color: #ffbf85;
+    transform: translateY(-1px);
+  }
+
+  .today-page .today-notification-button:hover,
+  .today-page .today-streak[data-lit="false"]:hover {
+    border-color: #d5dcea;
+    background: var(--td-surface);
+    color: var(--td-ink);
+    transform: translateY(-1px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.9) inset,
+      0 8px 16px -10px rgba(15, 30, 70, 0.4);
+  }
+}
+
+.today-page .today-notification-button:focus-visible,
+.today-page .today-streak:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+@keyframes td-header-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-topbar__intro {
+    animation: none;
+  }
+}
+
+/* ---- Summary: the site's blue --------------------------------------------
+   One flat card in the accent blue, the same blue as the site's buttons,
+   with a fine light edge and a soft blue shadow. It carries only what
+   the page shows nowhere else: progress, what is next, focus time.
+   ------------------------------------------------------------------------ */
+.today-summary {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 22px;
+  background: linear-gradient(110deg, var(--td-accent), #275ee4);
+  color: #fff;
+  box-shadow:
+    inset 0 1px #ffffff38,
+    0 6px 13px -8px #265cdf80;
+  animation: td-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.today-summary__main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem 1.15rem;
+}
+
+.today-summary__ring {
+  width: 4.25rem;
+  height: 4.25rem;
+  flex: none;
+}
+
+.today-summary__ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.32);
+  stroke-width: 7;
+}
+
+.today-summary__ring-arc {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-width: 7;
+  transform: rotate(-90deg);
+  transform-origin: 36px 36px;
+  transition: stroke-dashoffset 280ms ease-in-out;
+}
+
+.today-summary__ring-label {
+  fill: #fff;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 17px;
+  font-weight: 850;
+  text-anchor: middle;
+}
+
+.today-summary__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.today-summary__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+/* Focus time, shown once there is some. */
+.today-summary__focus {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.today-summary__focus svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.today-summary__title {
+  margin: 0.1rem 0 0.2rem;
+  color: #fff;
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 1.3rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.today-summary__next {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #f9fbff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.today-summary__next strong {
+  color: #fff;
+  font-weight: 800;
+}
+
+.today-summary__time {
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+/* Empty buckets would otherwise add a second gap above Focus. */
+.today-page .home-task-lists:not(:has(> :not(.today-bucket:empty))) {
+  display: none;
+}
+
+.today-summary[data-variant="start"] {
+  border-color: #326af3;
+  border-radius: 20px;
+  box-shadow:
+    0 8px 18px -9px #1c52c577,
+    inset 0 1px #ffffff36;
+}
+
+/* Soften the same blue gradient without lightening the white text. */
+.today-summary[data-variant="start"] .today-summary__main {
+  background-color: rgb(146 105 140 / 10%);
+}
+
+.today-summary[data-variant="start"] .today-summary__ring-track {
+  stroke: #ffffff82;
+  stroke-dasharray: 3 7;
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.today-summary__empty-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: radial-gradient(
+    circle closest-side,
+    #ffffff1c 66%,
+    transparent 69%
+  );
+}
+
+.today-summary__empty-ring > svg:last-child {
+  position: absolute;
+  width: 1.6rem;
+  height: 1.6rem;
+  color: #fff;
+}
+
+.today-summary[data-variant="start"] .today-summary__label,
+.today-summary[data-variant="start"] .today-summary__next {
+  color: #fff;
+}
+
+/* ---- Week strip ---------------------------------------------------------- */
+.today-page .today-date-nav {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.7rem minmax(0, 1fr) 1.7rem;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.today-page .today-date-nav__arrow {
+  display: grid;
+  width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--td-muted);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .today-page .today-date-nav__arrow:hover {
+    background: var(--td-surface);
+    color: var(--td-ink);
+  }
+}
+
+.today-page .today-date-nav__arrow svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.today-page .today-date-nav__arrow--disabled {
+  opacity: 0.3;
+}
+
+.today-page .today-week {
+  --day-gap: 0.2rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--day-gap);
+}
+
+/* Anchor the highlight to the first grid cell. The links stay in place. */
+.today-week:has(.today-day[data-selected="true"])::before {
+  position: absolute;
+  inset: 0;
+  grid-area: 1 / 1 / 2 / 2;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #4680ff, var(--td-accent) 55%, #245ded);
+  box-shadow:
+    0 5px 11px -4px #245aff78,
+    inset 0 1px 1px #ffffff52;
+  pointer-events: none;
+  content: "";
+  transform: translateX(calc(var(--weekday) * (100% + var(--day-gap))));
+}
+
+.today-page .today-day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  padding: 0.5rem 0 0.45rem;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--td-ink);
+  text-decoration: none;
+  box-shadow: none;
+  transition: background 0.15s;
+}
+
+/* Hover only where there is a real pointer (on phones a tap would leave it
+   stuck), and never on the chosen day, whose blue must stay. */
+@media (hover: hover) {
+  .today-page a.today-day:not([data-selected="true"]):hover {
+    background: var(--td-surface);
+  }
+}
+
+.today-page .today-day__name {
+  color: var(--td-muted);
+  font-size: 0.68rem;
+  font-weight: 750;
+}
+
+.today-page .today-day__num {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: var(--td-ink);
+  font-size: 1rem;
+  font-weight: 850;
+  box-shadow: none;
+}
+
+.today-page .today-day[aria-disabled="true"] {
+  opacity: 0.35;
+}
+
+.today-page .today-day[data-selected="true"] .today-day__name,
+.today-page .today-day[data-selected="true"] .today-day__num {
+  background: none;
+  color: #fff;
+  box-shadow: none;
+}
+
+/* Today, while another day is chosen: blue number and a small dot. */
+.today-page .today-day[data-today]:not([data-selected="true"]) .today-day__num {
+  color: var(--td-accent);
+}
+
+/* Week marks: one quiet dot under days with tasks, orange where one was
+   missed. Today is told by its blue number alone, so a dot means only
+   "something's on". */
+.today-page .today-day[data-mark]::after {
+  position: absolute;
+  bottom: 0.18rem;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #aebbd6;
+  content: "";
+  transform: translateX(-50%);
+}
+
+.today-page .today-day[data-mark="missed"]::after {
+  background: #f08a24;
+}
+
+.today-page .today-day[data-selected="true"][data-mark]::after {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.today-page .today-day[data-selected="true"][data-mark="missed"]::after {
+  background: #ffc58f;
+}
+
+.today-page .today-day:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Controls: lists + one search-and-filter toggle ----------------------
+   The Upcoming / Missed / Done pill and a round toggle share one sticky
+   row. Opening it swaps the pill for the search field in the same row;
+   a filter button inside the field opens one card with type and
+   priority. Filters that are on stay below as chips you can remove.
+   TodayFilters' root uses display: contents so its parts sit straight
+   in this grid.
+   ------------------------------------------------------------------------ */
+.today-page .today-controls {
+  position: sticky;
+  z-index: 8;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem 0.5rem;
+}
+
+.today-page .today-controls[hidden] {
+  display: none;
+}
+
+.today-page .today-controls .home-filters {
+  display: contents;
+}
+
+.today-page .today-controls .home-labels {
+  grid-column: 1 / -1;
+}
+
+.home-filter-toggle {
+  position: relative;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  grid-column: 2;
+  grid-row: 1;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--td-line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--td-muted);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.home-filter-toggle:hover {
+  background: var(--td-surface);
+  color: var(--td-ink);
+}
+
+.home-filter-toggle[aria-expanded="true"] {
+  transition-delay: 80ms;
+  border-color: rgba(47, 107, 246, 0.3);
+  background: #eaf0fe;
+  color: var(--td-accent);
+}
+
+.home-filter-toggle:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+.home-filter-toggle__dot {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--td-accent);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* The field starts behind the toggle. Its leading edge carries the lens. */
+.today-page .today-controls .today-status-tabs {
+  grid-column: 1;
+  grid-row: 1;
+  transition:
+    opacity 160ms 95ms,
+    transform 210ms 65ms,
+    visibility 0s 65ms;
+}
+
+.today-page
+  .today-controls:has(.home-filters[data-open="true"])
+  .today-status-tabs {
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-0.65rem);
+  transition:
+    opacity 190ms,
+    transform 260ms,
+    visibility 0s 190ms;
+}
+
+.home-filters .home-filter-toggle {
+  z-index: 2;
+}
+
+.home-filters .home-filter-toggle[aria-expanded="false"] {
+  background: transparent;
+  border-color: transparent;
+}
+.home-filter-toggle svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  stroke-width: 2.2;
+  opacity: 0;
+  transform: rotate(-60deg) scale(0.7);
+  transition:
+    opacity 100ms,
+    transform 180ms;
+}
+.home-filter-toggle[aria-expanded="true"] svg {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 120ms 90ms,
+    transform 200ms 90ms;
+}
+
+.today-page .today-controls .home-search-field {
+  --glide: 280ms;
+  position: absolute;
+  grid-column: 1/-1;
+  grid-row: 1;
+  top: 0;
+  left: calc(100% - 2.75rem);
+  right: 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 2.75rem;
+  min-height: 0;
+  box-sizing: border-box;
+  gap: 0.5rem;
+  padding: 0 0.3rem 0 calc(0.825rem - 1px);
+  border: 1px solid var(--td-line);
+  border-radius: 999px;
+  background: white;
+  color: var(--td-muted);
+  box-shadow: none;
+  backdrop-filter: none;
+  overflow: clip;
+  cursor: text;
+  z-index: 1;
+  transition:
+    left var(--glide) cubic-bezier(0.36, 0, 0.2, 1),
+    right var(--glide) cubic-bezier(0.36, 0, 0.2, 1),
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.today-page .today-controls .home-search-field[inert] {
+  pointer-events: none;
+}
+.today-page .today-controls .home-filters[data-open="true"] .home-search-field {
+  --glide: 420ms;
+  left: 0;
+  right: 3.25rem;
+}
+.today-page .today-controls .home-search-field:focus-within {
+  border-color: rgba(47, 107, 246, 0.45);
+  box-shadow: 0 0 0 3px rgba(47, 107, 246, 0.12);
+  transition-delay: 0s, 0s, 190ms, 190ms;
+}
+
+.today-page .today-controls .home-search-field__icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  color: var(--td-muted);
+  opacity: 1;
+  transition: transform var(--glide);
+}
+.home-filters[data-open="true"] .home-search-field__icon {
+  transform: scale(0.92);
+}
+.today-controls .home-search-field > :not(.home-search-field__icon) {
+  opacity: 0;
+  transform: translateX(0.45rem);
+  transition:
+    opacity 100ms,
+    transform 140ms;
+}
+.today-controls
+  .home-filters[data-open="true"]
+  .home-search-field
+  > :not(.home-search-field__icon) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 155ms 150ms,
+    transform 200ms 150ms;
+}
+
+.today-page .today-controls .home-search-field__input {
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--td-ink);
+  font:
+    700 0.9rem var(--font-nunito),
+    var(--font-sans);
+}
+
+.today-page .today-controls .home-search-field__input::placeholder {
+  color: #9aa5b9;
+  font-weight: 600;
+}
+
+.today-page .today-controls .home-search-field__clear,
+.home-filter-button {
+  display: grid;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--td-muted);
+  cursor: pointer;
+}
+
+.today-page .today-controls .home-search-field__clear svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.home-filter-button {
+  background: var(--td-surface);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.home-filter-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.home-filter-button[data-active] {
+  background: #eaf0fe;
+  color: var(--td-accent);
+}
+
+.home-filter-button[aria-expanded="true"] {
+  background: var(--td-accent);
+  color: #fff;
+}
+
+.home-filter-button:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+.home-filter-card {
+  display: grid;
+  grid-column: 1/-1;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 9px;
+  animation: td-fade 0.18s ease-out both;
+}
+.home-filter-card__empty {
+  margin: 0;
+  color: var(--td-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.home-filter-picker,
+.home-filter-options {
+  border: 1px solid var(--td-line);
+  background: white;
+  color: var(--td-ink);
+  box-shadow: 0 3px 9px rgba(37, 68, 130, 0.04);
+}
+.home-filter-picker {
+  display: flex;
+  min-height: 41px;
+  border-radius: 999px;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.home-filter-picker:is([data-active="true"], :has([aria-expanded="true"])) {
+  background: #e7eeff;
+  border-color: #aec6ff;
+  color: #2054d8;
+}
+.home-filter-picker button,
+.home-filter-options button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font:
+    800 0.875rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+}
+.home-filter-picker button {
+  padding: 0 12px;
+  border-radius: 999px;
+}
+.home-filter-picker button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0;
+}
+.home-filter-picker button:only-child {
+  padding-right: 12px;
+}
+.home-filter-picker svg:where(:not(.home-filter-flag)) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--td-muted);
+}
+.home-filter-picker svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+}
+.home-filter-picker [aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.home-filter-picker:is([data-active="true"], :has([aria-expanded="true"]))
+  svg:where(:not(.home-filter-flag)) {
+  color: var(--td-accent);
+}
+.home-filter-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-filter-options {
+  width: max(160px, calc(var(--radix-popover-trigger-width) * 1.14));
+  max-height: min(14rem, var(--radix-popover-content-available-height));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 14px 32px -10px rgba(31, 58, 112, 0.24);
+  transform-origin: var(--radix-popover-content-transform-origin);
+  animation: td-picker-in 0.22s ease-out;
+}
+@keyframes td-picker-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.home-filter-options button {
+  width: 100%;
+  min-height: 39px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  gap: 12px;
+}
+.home-filter-options button:is(:hover, [aria-pressed="true"]) {
+  background: #eaf0fe;
+  color: #1f52d4;
+}
+.home-filter-picker button:focus-visible,
+.home-filter-options button:focus-visible,
+.home-filter-applied button:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+.home-filter-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9989dc;
+  flex: none;
+}
+.home-filter-dot[data-type="work"] {
+  background: #6295eb;
+}
+.home-filter-dot[data-type="study"] {
+  background: #43ab8c;
+}
+.home-filter-dot[data-type="custom"] {
+  background: #4eaaaf;
+}
+/* Match the flags in the new task sheet. */
+.home-filter-flag {
+  flex: none;
+}
+.home-filter-flag[data-priority="critical"] {
+  color: #b4262e;
+}
+.home-filter-flag[data-priority="high"] {
+  color: #b4560f;
+}
+.home-filter-flag[data-priority="medium"] {
+  color: #5c6fe1;
+  fill: #e7edff;
+}
+.home-filter-flag[data-priority="low"] {
+  color: #379561;
+}
+/* Filters that are on, as chips: tap one to remove it. */
+.home-filter-applied {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.home-filter-applied button {
+  display: inline-flex;
+  min-height: 1.9rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.5rem 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: #eaf0fe;
+  color: #1f52d4;
+  font:
+    800 0.78rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+}
+
+.home-filter-applied button svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  stroke-width: 2.6;
+}
+
+.home-filter-applied .home-filter-applied__clear {
+  padding: 0 0.4rem;
+  background: none;
+  color: var(--td-muted);
+}
+
+.home-filter-applied .home-filter-applied__clear:hover {
+  color: var(--td-ink);
+}
+
+/* The lists: one soft pill track; the current list is a white pill. */
+.today-page .today-controls .today-status-tabs {
+  position: static;
+  display: flex;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: #f1f4f9;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.today-status-tab {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #5b6782;
+  font:
+    750 0.84rem var(--font-nunito),
+    var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+
+.today-status-tab[data-bucket="active"] {
+  flex-grow: 1.2;
+}
+
+.today-status-tab:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.today-status-tab:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 1px;
+}
+
+.today-status-tab[aria-current="true"] {
+  background: #fff;
+  color: var(--td-ink);
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
+}
+
+.today-status-tab__count {
+  display: grid;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  box-sizing: border-box;
+  place-items: center;
+  border-radius: 999px;
+  background: #e3e8f1;
+  color: #5b6782;
+  font-size: 0.68rem;
+  font-weight: 850;
+}
+
+/* Count colours say what each list is: blue to do, amber missed, grey done. */
+.today-status-tab[data-bucket="active"] .today-status-tab__count {
+  background: var(--td-accent);
+  color: #fff;
+}
+
+.today-status-tab[data-bucket="missed"]:not(:disabled)
+  .today-status-tab__count {
+  background: #fde9d7;
+  color: #b45309;
+}
+
+.today-bucket {
+  scroll-margin-top: 4rem;
+}
+
+@media (max-width: 380px) {
+  .today-status-tab {
+    gap: 0.25rem;
+    padding: 0 0.3rem;
+    font-size: 0.78rem;
+  }
+
+  .today-status-tab__count {
+    min-width: 1.05rem;
+    height: 1.05rem;
+    font-size: 0.64rem;
+  }
+
+  .today-page .today-focus {
+    gap: 0.6rem;
+  }
+
+  .today-focus__week {
+    column-gap: 0.22rem;
+  }
+}
+
+/* ---- Nothing upcoming: a calm note, no card ------------------------------ */
+.today-caught-up {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem 0.6rem;
+  text-align: center;
+  animation: td-fade 0.25s ease-out both;
+}
+
+.today-caught-up__icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.2rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e9f8ee;
+  color: var(--td-green);
+}
+
+.today-caught-up__icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke-width: 2.8;
+}
+
+.today-caught-up__title {
+  margin: 0;
+  color: var(--td-ink);
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.today-caught-up__text {
+  margin: 0;
+  color: var(--td-muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* ---- Section headings ---------------------------------------------------- */
+/* The Upcoming tab already names the first list and counts it. */
+.today-page .today-bucket[data-bucket="active"] .today-section__heading {
+  display: none;
+}
+
+.today-page .today-section__heading small {
+  display: none;
+}
+
+.today-page .today-section__title {
+  color: var(--td-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: -0.01em;
+}
+
+.today-page .today-section__heading > span {
+  border: 0;
+  background: var(--td-surface);
+  color: var(--td-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+/* ---- Timeline ------------------------------------------------------------ */
+.today-page .today-timeline {
+  position: relative;
+  gap: 0.85rem;
+}
+
+.today-page .today-timeline::before {
+  position: absolute;
+  top: 1.4rem;
+  bottom: 1.4rem;
+  left: 3.5rem;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--td-line), #eef1f7);
+  content: "";
+}
+
+.today-timeline__row {
+  position: relative;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 2.95rem 1.15rem minmax(0, 1fr);
+  column-gap: 0.25rem;
+  animation: td-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.today-timeline__row:nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.today-timeline__row:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.today-timeline__row:nth-child(n + 4) {
+  animation-delay: 180ms;
+}
+
+.today-timeline__time {
+  display: grid;
+  justify-items: end;
+  gap: 0.05rem;
+  color: var(--td-muted);
+  line-height: 1.05;
+  text-align: right;
+}
+
+.today-timeline__time strong {
+  color: var(--td-ink);
+  font-size: 0.82rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-timeline__time small {
+  font-size: 0.64rem;
+  font-weight: 750;
+}
+
+.today-timeline__end {
+  margin-top: 0.15rem;
+  color: #9aa5b9;
+  white-space: nowrap;
+}
+
+/* The "Up next" badge lives on the card itself. */
+.today-timeline__next {
+  display: none;
+}
+
+.today-timeline__node {
+  z-index: 1;
+  justify-self: center;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid #c3cde0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.today-timeline__row[data-next] .today-timeline__node {
+  border-color: var(--td-accent);
+  background: var(--td-accent);
+  box-shadow: 0 0 0 4px rgba(47, 107, 246, 0.16);
+}
+
+.today-timeline__row[data-next] .today-timeline__time strong,
+.today-timeline__row[data-next] .today-timeline__time small {
+  color: var(--td-accent);
+}
+
+.today-section--missed .today-timeline__node {
+  border-color: var(--td-amber);
+}
+
+/* ---- Cards: white, quiet, one line of details ---------------------------
+   No coloured edge. The title, then one muted line: the type as a small
+   coloured dot and word, a note, steps, and priority only when it is high
+   or critical. The tick is a 28px ring inside a 44px target.
+   ------------------------------------------------------------------------ */
+.today-page .today-card-shell {
+  border-radius: 18px;
+}
+
+.today-page .today-card-shell,
+.today-page .today-card {
+  min-block-size: 4.6rem;
+}
+
+.today-page .today-card {
+  padding: 0.85rem 0.35rem 0.85rem 1rem;
+  border: 1px solid var(--td-line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 10px 22px -20px rgba(30, 64, 140, 0.45);
+}
+
+.today-page .today-card:hover {
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 14px 26px -20px rgba(30, 64, 140, 0.5);
+}
+
+.today-page .today-card__icon {
+  display: none;
+}
+
+.today-page .today-card__front {
+  grid-template-columns: minmax(0, 1fr) 2.75rem;
+  gap: 0.4rem;
+  min-height: 2.9rem;
+}
+
+.today-page .today-card__flipper {
+  min-height: 2.9rem;
+}
+
+.today-page .today-card__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0.3rem 0.8rem;
+}
+
+.today-page .today-card__copy,
+.today-page .today-card__heading-line {
+  display: contents;
+}
+
+.today-page .today-card__title {
+  order: 0;
+  flex: 1 0 100%;
+  display: -webkit-box;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--td-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.today-page .today-card__heading-actions {
+  order: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.today-page .today-card__meta {
+  order: 1;
+  margin: 0;
+}
+
+.today-page .today-card__body > :not(.today-card__copy):not(.today-card__meta) {
+  order: 1;
+}
+
+.today-page
+  .today-card__body
+  > .task-classification:not(:has(.task-classification__panel)) {
+  width: auto;
+}
+
+/* Details read as plain muted text, not chips. */
+.today-page .task-classification__trigger,
+.today-page .today-card__priority,
+.today-page .today-card__details-trigger,
+.today-page .today-card__steps,
+.today-page .today-card__date {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--td-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: none;
+}
+
+/* The type: a small dot in its colour, then the word. Still a button. */
+.today-page .task-classification__trigger {
+  --type-dot: #9a92d8;
+  cursor: pointer;
+}
+
+.today-page .task-classification__trigger::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--type-dot);
+  content: "";
+}
+
+.today-page .task-classification__trigger[data-type="work"] {
+  --type-dot: #7aa3cf;
+}
+
+.today-page .task-classification__trigger[data-type="study"] {
+  --type-dot: #7fb397;
+}
+
+.today-page .task-classification__trigger[data-type="custom"] {
+  --type-dot: #6fb0b5;
+}
+
+.today-page .task-classification__trigger svg {
+  display: none;
+}
+
+.today-page .task-classification__trigger:hover,
+.today-page .today-card__details-trigger:hover {
+  color: var(--td-ink);
+}
+
+.today-page .today-card__details-trigger svg,
+.today-page .today-card__date svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+/* Priority only when it matters. */
+.today-page .today-card__priority {
+  display: none;
+  text-transform: capitalize;
+}
+
+/* Keep urgent priorities distinct from the cool task type dots. */
+.today-page .today-card[data-priority="high"] .today-card__priority,
+.today-page .today-card[data-priority="critical"] .today-card__priority {
+  display: inline-flex;
+  padding: 0 0.4375rem;
+  border-radius: 7px;
+  background: #ffedda;
+  color: #9c4909;
+  font-size: 0.75rem;
+  font-weight: 850;
+  line-height: 1.125rem;
+}
+
+/* Critical: red, one step hotter than High's orange. */
+.today-page .today-card[data-priority="critical"] .today-card__priority {
+  background: #ffe9ea;
+  color: #b4262e;
+}
+
+.today-page .today-card__completed,
+.today-page .today-card__missed {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.today-page .today-card__missed {
+  background: #fff4e5;
+  color: #b45309;
+}
+
+.today-page .today-card__completed {
+  background: #e9f8ee;
+  color: var(--td-green);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Time sits in the timeline column; keep only what it cannot show. */
+.today-page .today-timeline .today-card__time {
+  display: none;
+}
+
+.today-page
+  .today-timeline
+  .today-card__meta:not(:has(.today-card__date, .today-card__steps)) {
+  display: none;
+}
+
+/* The tick: a 28px ring drawn inside a 44px button. */
+.today-page .today-card__check {
+  position: relative;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: transparent;
+  box-shadow: none;
+  transition:
+    color 0.2s,
+    transform 0.15s;
+}
+
+.today-page .today-card__check::before {
+  position: absolute;
+  inset: 0.5rem;
+  border: 2px solid #bcc9df;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.today-page .today-card__check svg {
+  position: relative;
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 3;
+}
+
+.today-page .today-card__check:hover:not(:disabled) {
+  color: rgba(22, 163, 74, 0.55);
+}
+
+.today-page .today-card__check:hover:not(:disabled)::before {
+  border-color: var(--td-green);
+}
+
+.today-page .today-card__check:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.today-page .today-card__check[data-done="true"] {
+  color: #fff;
+}
+
+.today-page .today-card__check[data-done="true"]::before {
+  border-color: var(--td-green);
+  background: var(--td-green);
+}
+
+/* Done: a small filled green tick, centred in the tick column. */
+.today-page .today-card__done {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  justify-self: center;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--td-green);
+  color: #fff;
+}
+
+.today-page .today-card__done svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 3;
+}
+
+/* The type, read-only on done cards: a faded dot and word. */
+.today-page .today-card__type {
+  --type-dot: #9a92d8;
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  gap: 0.35rem;
+  order: 1;
+  color: #a3acbf;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.today-page .today-card__type::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--type-dot);
+  content: "";
+  opacity: 0.6;
+}
+
+.today-page .today-card__type[data-type="work"] {
+  --type-dot: #7aa3cf;
+}
+
+.today-page .today-card__type[data-type="study"] {
+  --type-dot: #7fb397;
+}
+
+.today-page .today-card__type[data-type="custom"] {
+  --type-dot: #6fb0b5;
+}
+
+/* ---- The Missed list ------------------------------------------------------
+   Same white card as the rest. The title stays dark (it still needs you),
+   the orange ring on the timeline marks it, and Reschedule is the one
+   clear action; delete is a quiet icon that warms up on hover.
+   ------------------------------------------------------------------------ */
+.today-page .today-section--missed .today-section__title {
+  color: var(--td-ink);
+}
+
+/* The tab already counts it. */
+.today-page
+  .today-bucket
+  .today-section--missed
+  .today-section__heading
+  > span {
+  display: none;
+}
+
+.today-page .today-card[data-status="failed"] .today-card__title {
+  color: var(--td-ink);
+}
+
+.today-page .today-card[data-status="failed"] .today-card__type {
+  color: var(--td-muted);
+}
+
+.today-page .today-card[data-status="failed"] .today-card__type::before {
+  opacity: 1;
+}
+
+/* "Show 4 more" under a long Missed list: quiet, centred under the cards. */
+.today-section__more {
+  display: block;
+  min-height: 2.5rem;
+  margin: 0.35rem auto 0;
+  padding: 0 0.85rem;
+  border: 1px solid var(--td-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--td-ink);
+  font:
+    800 0.82rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+}
+
+.today-section__more:hover {
+  background: var(--td-surface);
+}
+
+.today-section__more:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+/* The heading already says Missed; no badge on each card. */
+.today-page .today-section--missed .today-card__missed {
+  display: none;
+}
+
+.today-page .today-card .restore-schedule-dialog__trigger--reschedule {
+  height: 2rem;
+  min-height: 2rem;
+  order: 1;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0 0.8rem 0 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: #eaf0fe;
+  color: #1f52d4;
+  font:
+    800 0.8rem var(--font-nunito),
+    var(--font-sans);
+  letter-spacing: 0;
+  box-shadow: none;
+}
+
+.today-page .today-card .restore-schedule-dialog__trigger--reschedule svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: currentColor;
+  opacity: 1;
+}
+
+.today-page
+  .today-card
+  .restore-schedule-dialog__trigger--reschedule:hover:not(:disabled) {
+  border: 0;
+  background: #dde7fd;
+  color: #1a46b8;
+  box-shadow: none;
+  transform: none;
+}
+
+.today-page
+  .today-card
+  .restore-schedule-dialog__trigger--reschedule:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+.today-page .today-card__discard {
+  width: 2.75rem;
+  height: 2.75rem;
+  justify-self: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #a3acbf;
+  box-shadow: none;
+}
+
+.today-page .today-card__discard svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: currentColor;
+  opacity: 1;
+}
+
+.today-page .today-card__discard:hover:not(:disabled) {
+  border: 0;
+  background: #fdecee;
+  color: #c2414f;
+  box-shadow: none;
+  transform: none;
+}
+
+.today-page .today-card__discard:hover:not(:disabled) svg {
+  transform: none;
+}
+
+.today-page .today-card__discard:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+/* ---- The Done list --------------------------------------------------------
+   Same timeline as Upcoming: muted time, a green dot, a faded card. The
+   heading names it like the tab, and a quiet Hide / Show folds it.
+   ------------------------------------------------------------------------ */
+.today-page .today-section--completed .today-timeline__node {
+  border-color: var(--td-green);
+  background: var(--td-green);
+  box-shadow: 0 0 0 3px #e9f8ee;
+}
+
+.today-page .today-section--completed .today-timeline__time strong {
+  color: #8a94a8;
+}
+
+.today-page .today-section--completed .today-timeline__end {
+  color: #a3acbf;
+}
+
+.today-page .today-bucket .today-section--completed .today-card {
+  background: #fbfcfd;
+}
+
+/* The heading already says Done; no badge on each card. */
+.today-page .today-section--completed .today-card__completed {
+  display: none;
+}
+
+.today-section__collapse {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--td-muted);
+  font:
+    800 0.84rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+}
+
+.today-section__collapse:hover {
+  color: var(--td-ink);
+}
+
+.today-section__collapse:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+.today-page .today-section__collapse .today-section__chevron {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: currentColor;
+  transform: rotate(180deg);
+}
+
+.today-page .today-section__collapse .today-section__chevron--collapsed {
+  transform: none;
+}
+
+.today-page .today-card[data-status="completed"] .today-card__title,
+.today-page .today-card[data-done="true"] .today-card__title {
+  color: #8a94a8;
+  text-decoration-color: #c3cbdb;
+}
+
+.today-timeline__row[data-next] .today-card__check::before {
+  border-color: #638ffc;
+}
+
+/* ---- Focus: this week in one compact row ---------------------------------
+   The total, how it compares with last week, and a bar per day: today's
+   day in blue, days without focus as small dots, days still to come as
+   empty rings. The whole card opens the timer. */
+.today-page .today-focus {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 4.1rem;
+  box-sizing: border-box;
+  padding: 0.8125rem 1rem;
+  border: 1px solid #d7e2f9;
+  border-radius: 20px;
+  box-shadow:
+    0 2px 4px #1d407106,
+    0 7px 16px -8px #244b9b24;
+  background: #fff;
+  color: var(--td-ink);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.today-page .today-focus:hover {
+  background: var(--td-surface);
+}
+
+.today-page .today-focus:focus-visible {
+  outline: 2px solid var(--td-accent);
+  outline-offset: 2px;
+}
+
+.today-focus__summary {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.today-focus__total {
+  overflow: hidden;
+  color: var(--td-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.today-focus__total--empty {
+  font-size: 0.95rem;
+  font-weight: 850;
+  letter-spacing: 0;
+}
+
+.today-focus__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  overflow: hidden;
+  color: var(--td-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Only good news is coloured: fewer minutes just shows last week, grey. */
+.today-focus__note--up {
+  color: #0b8a5f;
+  font-weight: 800;
+}
+
+.today-focus__note--up svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  stroke-width: 3;
+}
+
+.today-focus__week {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(7, 0.5625rem);
+  grid-template-rows: 1.75rem auto;
+  align-items: end;
+  column-gap: 0.3rem;
+  row-gap: 0.3rem;
+}
+
+.today-focus[data-empty] .today-focus__week {
+  grid-template-rows: 0.5625rem auto;
+  row-gap: 0.375rem;
+}
+
+.today-focus__day {
+  display: flex;
+  height: 100%;
+  align-items: flex-end;
+}
+
+.today-focus__bar {
+  display: block;
+  width: 100%;
+  border-radius: 999px;
+  background: #d4e0fc;
+}
+
+.today-focus__day[data-selected] .today-focus__bar {
+  background: var(--td-accent);
+}
+
+/* No focus that day: a small dot. */
+.today-focus__day[data-state="none"] .today-focus__bar {
+  height: 0.5625rem;
+  background: #e3e8f1;
+}
+
+.today-focus__day[data-state="none"][data-selected] .today-focus__bar {
+  background: #6794fa;
+}
+
+/* Still to come: an empty ring. */
+.today-focus__day[data-state="ahead"] .today-focus__bar {
+  height: 0.5625rem;
+  box-sizing: border-box;
+  border: 1.5px solid #ced9ef;
+  background: transparent;
+}
+
+.today-focus__letter {
+  color: #59698a;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+.today-focus__letter[data-selected] {
+  color: var(--td-accent);
+  font-weight: 900;
+}
+
+.today-focus__chevron {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  color: #a3acbf;
+}
+
+.today-focus__chevron--narrow {
+  display: none;
+}
+
+.today-focus__start {
+  display: inline-flex;
+  min-height: 2rem;
+  flex: none;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: #e4edff;
+  color: #2159de;
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+/* Small phones: bars narrow a little and the Start pill gives way to the
+   chevron, so the text keeps its room. The whole card still opens Timer. */
+@media (max-width: 360px) {
+  .today-focus__week {
+    grid-template-columns: repeat(7, 0.5rem);
+  }
+
+  .today-focus__start {
+    display: none;
+  }
+
+  .today-focus__chevron--narrow {
+    display: block;
+  }
+}
+
+/* ---- Daily streak card (today-promo.tsx) ------------------------------------
+   A quiet white card: the flame, your streak in words, your last seven days
+   and a link to Progress. Shown once a day; the close button hides it. */
+.today-page .daily-streak {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  padding: 1rem;
+  box-shadow: var(--td-card-shadow);
+  border: 1px solid var(--td-line);
+  border-radius: 20px;
+  background: #fff;
+  animation: td-rise 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.daily-streak__main {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-right: 2rem;
+}
+
+.daily-streak__flame {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 14px;
+  background: #fff3e6;
+  color: #ea7a12;
+}
+
+.daily-streak__flame svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.daily-streak__copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.05rem;
+}
+
+.daily-streak__title {
+  margin: 0;
+  color: var(--td-ink);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.daily-streak__text {
+  margin: 0;
+  color: var(--td-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.daily-streak__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-left: 0.1rem;
+}
+
+.daily-streak__days {
+  display: flex;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.daily-streak__days li {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  color: var(--td-muted);
+  font-size: 0.65rem;
+  font-weight: 850;
+}
+
+.daily-streak__days li[data-state="today"] {
+  color: var(--td-accent);
+}
+
+.daily-streak__dot {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1.5px solid #e3e8f1;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+}
+
+.daily-streak__dot svg {
+  width: 0.7rem;
+  height: 0.7rem;
+  stroke-width: 3.4;
+}
+
+.daily-streak__days li[data-state="kept"] .daily-streak__dot {
+  border: 0;
+  background: linear-gradient(#ff9d3a, #ec7610);
+}
+
+.daily-streak__days li[data-state="today"] .daily-streak__dot {
+  border: 1.8px dashed var(--td-accent);
+  background: #edf3ff;
+}
+
+.daily-streak__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 0.1rem;
+  min-height: 2.75rem;
+  margin: -0.4rem -0.3rem -0.3rem auto;
+  padding: 0 0.3rem;
+  white-space: nowrap;
+  color: var(--td-accent);
+  font-size: 0.82rem;
+  font-weight: 850;
+  text-decoration: none;
+}
+
+/* Narrower phones: the days tighten and the link is just "Progress" (its
+   "View" stays for screen readers), so both keep sharing one row. */
+@media (max-width: 385px) {
+  .daily-streak__days {
+    gap: 0.4rem;
+  }
+
+  .daily-streak__link-word {
+    display: inline-block;
+    text-transform: capitalize;
+  }
+
+  .daily-streak__link-lead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 350px) {
+  .daily-streak__foot {
+    gap: 0.375rem;
+  }
+
+  .daily-streak__days {
+    gap: 0.3rem;
+  }
+
+  .daily-streak__dot {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
+.daily-streak__link svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.daily-streak__link:focus-visible {
+  border-radius: 8px;
+  outline: 2px solid rgba(47, 107, 246, 0.6);
+  outline-offset: 0;
+}
+
+/* Close: a small round button with a full-size tap area. */
+.daily-streak__close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #f2f5fa;
+  color: #8a94a8;
+  cursor: pointer;
+}
+
+.daily-streak__close::before {
+  position: absolute;
+  inset: -0.5rem;
+  content: "";
+}
+
+.daily-streak__close svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+@media (hover: hover) {
+  .daily-streak__close:hover {
+    background: #e8edf5;
+    color: var(--td-ink);
+  }
+}
+
+.daily-streak__close:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.6);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-page .daily-streak {
+    animation: none;
+  }
+}
+
+/* ---- Trash, under today's lists while it holds today's deletions --------- */
+.today-page .today-trash-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px dashed #d6dce8;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--td-ink);
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+@media (hover: hover) {
+  .today-page .today-trash-row:hover {
+    border-color: #b8c6e6;
+  }
+}
+
+.today-page .today-trash-row:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.72);
+  outline-offset: 2px;
+}
+
+.today-trash-row__icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  color: #8a94a8;
+}
+
+.today-trash-row__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 850;
+}
+
+.today-trash-row__count {
+  color: #8a94a8;
+  font-weight: 750;
+}
+
+.today-trash-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+  color: var(--td-accent);
+  font-size: 0.82rem;
+  font-weight: 850;
+}
+
+.today-trash-row__action svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .today-page .today-week::before {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .today-summary__main {
+    transition: background-color 200ms ease-out;
+  }
+
+  .today-summary__ring-label {
+    animation: td-count-in 200ms ease-out;
+  }
+
+  .today-card__check[data-done="true"] {
+    animation: td-check-in 300ms ease-in-out;
+  }
+
+  .today-card__check[data-done="true"]::after {
+    position: absolute;
+    inset: .5rem;
+    border-radius: 50%;
+    border: 1px solid var(--td-green);
+    content: "";
+    pointer-events: none;
+    animation: td-check-ripple 420ms ease-out both;
+  }
+
+  .today-page .today-card[data-done="true"] {
+    overflow: hidden;
+    opacity: 1;
+    transform: none;
+    pointer-events: none;
+    animation: td-check-glow 410ms ease-out;
+  }
+
+  .today-page .today-card[data-done="true"] .today-card__title {
+    color: var(--td-ink);
+    text-decoration: none;
+  }
+
+  .today-page .today-section .today-card[data-done="true"]::after {
+    background: linear-gradient(
+      105deg, transparent, #ffb62755, #ffffffb5, #ffb62722, transparent
+    );
+    animation: td-golden-sweep 375ms 36ms ease-in-out both;
+  }
+
+  .today-page .today-focus {
+    transition:
+      background-color 150ms,
+      transform 150ms;
+  }
+
+  .today-page .today-focus:active {
+    transform: scale(0.985);
+  }
+}
+
+@keyframes td-count-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes td-check-ripple {
+  from { opacity: .72; transform: scale(.95); }
+  to { opacity: 0; transform: scale(1.65); }
+}
+
+@keyframes td-check-glow {
+  35% {
+    border-color: #ffc760;
+    box-shadow: inset 0 0 17px #ffbf3440;
+  }
+}
+
+@keyframes td-check-in {
+  12% { transform: scale(.84); }
+  50% { transform: scale(1.25); }
+  84% { transform: scale(.95); }
+}
+
+@keyframes td-golden-sweep {
+  from { opacity: 0; transform: translateX(310%) skewX(-12deg); }
+  50% { opacity: 1; }
+  to { opacity: 0; transform: translateX(0) skewX(-12deg); }
+}
+
+.today-completion-spark {
+  position: absolute;
+  z-index: 9;
+  width: var(--spark-size);
+  height: var(--spark-size);
+  margin: calc(var(--spark-size) / -2);
+  border-radius: 50%;
+  box-shadow: 0 0 8px #85b8ff88;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes td-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes td-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .today-summary,
+  .today-timeline__row,
+  .today-caught-up,
+  .home-filter-card,
+  .home-filter-options,
+  .home-filter-picker,
+  .home-filter-picker svg:last-child {
+    transition: none;
+    animation: none;
+  }
+
+  .today-page .today-controls .home-search-field,
+  .today-page .today-controls .home-search-field *,
+  .today-page .today-controls .home-filter-toggle,
+  .today-page .today-controls .home-filter-toggle svg,
+  .today-page .today-controls .today-status-tabs,
+  .today-page .today-controls .today-status-tabs * {
+    transition: none !important;
+  }
+
+  .today-summary__ring-arc {
+    transition: none;
+  }
+}
+
+/* ---- Precedence over the older section-specific card rules -------------- */
+/* today-page.css (imported by several Today components, so it can load
+   again after this file) styles cards inside `.today-section[data-primary]`.
+   These restate the new look with higher specificity, independent of order. */
+.today-page .today-bucket .today-section .today-card {
+  border-color: var(--td-line);
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 10px 22px -20px rgba(30, 64, 140, 0.45);
+}
+
+.today-page .today-bucket .today-section .today-card::before {
+  display: none;
+}
+
+.today-page .today-bucket .today-section .today-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-family: var(--font-nunito), var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.today-page .today-bucket .today-timeline__row[data-next] .today-card {
+  border-color: #aac5ff;
+  background: linear-gradient(95deg, #edf3ff, #f8faff);
+  box-shadow: 0 12px 24px -20px rgba(47, 107, 246, 0.55);
+}
+
+.today-page .today-bucket .today-section .today-card[data-status="failed"] {
+  background: #fff;
+}
+
+.today-page .today-bucket .today-section__heading > span {
+  display: inline-flex;
+  min-height: 1.6rem;
+  align-items: center;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--td-surface);
+  color: var(--td-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+/* ---- Skeletons ------------------------------------------------------------
+   Bars sit inside the real text elements (see today-skeleton.tsx), so each
+   is that line's height; boxes are the real ones. One soft shimmer moves
+   across them; it stops for reduced motion. */
+.td-skel-line {
+  display: block;
+  max-width: 100%;
+}
+
+.td-skel {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.72em;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.td-skel,
+.td-skel-fill,
+.td-skel-ring,
+.td-skel-week {
+  background:
+    linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.75) 50%,
+        rgba(255, 255, 255, 0) 100%
+      )
+      0 0 / 50% 100% no-repeat,
+    #edf1f8;
+  background-position: -100% 0;
+  animation: td-skel-shimmer 1.4s ease-in-out infinite;
+}
+
+.today-page .td-skel-button {
+  display: block;
+  border-color: var(--td-line);
+  box-shadow: none;
+}
+
+.today-page .td-skel-button--wide {
+  width: 3.6rem;
+}
+
+.today-page .td-skel-ring {
+  display: block;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 55%);
+  mask: radial-gradient(circle, transparent 54%, #000 55%);
+}
+
+.today-page .td-skel-card {
+  animation: none;
+  pointer-events: none;
+}
+
+.today-page .today-summary.td-skel-card {
+  border-color: var(--td-line);
+  background: #fff;
+  color: var(--td-ink);
+  box-shadow: none;
+}
+
+.today-page .td-skel-chip::before {
+  display: none;
+}
+
+.today-page .td-skel-card .today-card__check::before {
+  border-color: #e3e8f1;
+}
+
+.today-page .td-skel-week {
+  display: block;
+  width: 5.75rem;
+  height: 2.65rem;
+  border-radius: 10px;
+}
+
+@keyframes td-skel-shimmer {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-skel,
+  .td-skel-fill,
+  .td-skel-ring,
+  .td-skel-week {
+    animation: none;
+  }
+}
+
+/* Only the row matching the confirmed save lands. */
+@media (prefers-reduced-motion: no-preference) {
+  .today-timeline__row[data-delivering] .today-card-shell {
+    opacity: 0;
+  }
+  .today-timeline__row[data-created] .today-card-shell {
+    animation: td-land 0.44s 0.54s ease-in-out backwards;
+  }
+  .today-timeline__row[data-created] .today-card-shell::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 1.5px #386fff,
+      0 6px 18px #2967ff38;
+    animation: td-highlight 1.08s 0.59s ease both;
+  }
+  .today-timeline__row[data-created] .today-timeline__node {
+    position: relative;
+  }
+  .today-timeline__row[data-created] .today-timeline__node::before,
+  .today-timeline__row[data-created] .today-timeline__node::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: -2px;
+    border-radius: 50%;
+    border: 1px solid #386fff;
+    animation: td-pulse 0.52s 0.6s ease-out both;
+  }
+  .today-timeline__row[data-created] .today-timeline__node::after {
+    inset: auto auto 0 2px;
+    width: 12px;
+    height: 12px;
+    background: #ffa51c;
+    border: 0;
+    clip-path: polygon(
+      50% 0,
+      63% 36%,
+      100% 50%,
+      64% 64%,
+      50% 100%,
+      36% 64%,
+      0 50%,
+      36% 36%
+    );
+    animation: td-spark 0.65s 0.62s ease both;
+  }
+  .today-page:has(.today-timeline__row[data-created])
+    [data-bucket="active"]
+    .today-status-tab__count {
+    animation: td-count 0.49s 0.61s ease;
+  }
+}
+@keyframes td-land {
+  from {
+    opacity: 0;
+  }
+  44% {
+    opacity: 1;
+    transform: translateY(2px) scaleY(0.985);
+  }
+  78% {
+    transform: translateY(-0.6px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes td-highlight {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes td-pulse {
+  from {
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    scale: 3;
+  }
+}
+@keyframes td-spark {
+  0%,
+  100% {
+    scale: 0;
+  }
+  45% {
+    scale: 1;
+  }
+  100% {
+    translate: 10px -14px;
+    rotate: 90deg;
+  }
+}
+@keyframes td-count {
+  50% {
+    scale: 1.25;
+  }
+}

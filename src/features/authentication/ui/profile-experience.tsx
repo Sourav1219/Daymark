@@ -1,58 +1,83 @@
 "use client"
 
+import {
+  PwaInstallCard,
+  useShowInstall,
+} from "@/features/offline/components/pwa-install-card"
 import Image from "next/image"
-import { useCallback, useState } from "react"
+import {
+  useCallback,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
 import type { Route } from "next"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
-  BadgeCheck,
-  Building2,
-  CalendarDays,
-  ChevronDown,
+  Bell,
   ChevronRight,
-  CircleHelp,
+  Cookie,
   FileText,
+  Globe,
   Info,
-  LockKeyhole,
   LogOut,
-  Mail,
   MessageCircleMore,
   MessageSquareWarning,
+  MonitorSmartphone,
   Pencil,
   ShieldCheck,
-  UserRound,
+  Smartphone,
   X,
 } from "lucide-react"
 
+import "@/app/styles/profile-redesign.css"
+import "@/app/styles/timezone.css"
+import "@/app/styles/notification-sheet.css"
+import { ProfileHeading } from "./profile-heading"
+import { PushNotificationControl } from "@/features/reminders/components/push-notification-control"
+import { modernTimezone } from "@/features/reminders/domain/timezone"
+import { TimezoneSettings } from "@/features/reminders/components/timezone-settings"
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import type { SessionView } from "@/features/authentication/application/account-security-actions"
 import { AccountSettingsForms } from "@/features/authentication/ui/account-settings-forms"
+import { ProfilePhotoEditor } from "@/features/authentication/ui/profile-photo-editor"
 import {
   ProfileUpdatePopup,
   type ProfileUpdateKind,
 } from "@/features/authentication/ui/profile-update-popup"
-import { SecurityDataPanel } from "@/features/authentication/ui/security-data-panel"
-import { OfflineLogoutButton } from "@/features/offline/components/offline-logout-button"
-import { ReportProblemButton } from "@/components/system/sentry-feedback-widget"
-import { ProfileCookieSettingsButton } from "@/features/privacy/ui/cookie-consent-provider"
-import { ProfilePhotoEditor } from "@/features/authentication/ui/profile-photo-editor"
+import { SessionsCard } from "@/features/authentication/ui/security-data-panel"
+import { useLogout } from "@/features/offline/components/offline-logout-button"
+import { useCookieConsent } from "@/features/privacy/ui/cookie-consent-provider"
+import type { EmailReminderConsent } from "@/features/reminders/application/actions"
 
 type ProfileExperienceProps = Readonly<{
   currentSessionId: string | null
   email: string
+  /** Kept for the Data & consent page, which has the switches. */
+  emailReminderConsent?: EmailReminderConsent
   hasPassword?: boolean
   initialSessions: readonly SessionView[]
   joined: string
   name: string
   photoUrl?: string | null
-  role: string
+  role?: string
   pushPublicKey?: string | null
-  workspaceName: string
+  /** The user's time zone, shown on its row. */
+  timezone?: string
+  timezoneManual: boolean
+  settingsVersion: number
+  workspaceName?: string
 }>
 
 const whitespacePattern = /\s+/u
 const legacyDemoNamePattern = /^\s*demo\s+hunter\s*$/iu
-const helpDisclosureStates = new Map<string, boolean>()
 
 function initials(name: string): string {
   return name
@@ -63,346 +88,401 @@ function initials(name: string): string {
     .toUpperCase()
 }
 
+/** "Asia/Kolkata" → "Kolkata": the place, as people say it. */
+function placeOf(timezone: string): string {
+  return (timezone.split("/").pop() ?? timezone).replaceAll("_", " ")
+}
+
+/**
+ * Profile as a short settings list: you at the top (tap to edit, photo on
+ * the avatar), then Preferences, Privacy & security and Help, each row
+ * opening what it names, and Sign out last.
+ */
 export function ProfileExperience({
   currentSessionId,
   email,
-  hasPassword = true,
   initialSessions,
   joined,
   name,
   photoUrl: initialPhotoUrl = null,
+  timezone = "UTC",
   pushPublicKey = null,
-  role,
-  workspaceName,
+  timezoneManual,
+  settingsVersion,
 }: ProfileExperienceProps) {
+  const showInstall = useShowInstall()
   const router = useRouter()
-  const { bfcacheId } = router
-  const [editing, setEditing] = useState(false)
-  const [securityOpen, setSecurityOpen] = useState(false)
-  const [helpOpen, setHelpOpen] = useState(
-    () => (bfcacheId ? helpDisclosureStates.get(bfcacheId) : false) ?? false,
-  )
+  const pathname = usePathname()
+  const deepLink =
+    pathname === "/profile/timezone"
+      ? "timezone"
+      : pathname === "/profile/notifications"
+        ? "notifications"
+        : null
+  const [sheet, setSheet] = useState<
+    "devices" | "edit" | "timezone" | "notifications" | "install" | null
+  >(deepLink)
+  function closePreference() {
+    setSheet(null)
+    if (deepLink) router.replace("/profile", { scroll: false })
+  }
   const [photoUrl, setPhotoUrl] = useState(initialPhotoUrl)
   const [updateNotice, setUpdateNotice] = useState<ProfileUpdateKind | null>(
     null,
   )
   const displayName = legacyDemoNamePattern.test(name) ? "Demo User" : name
+  const sessionCount = Math.max(initialSessions.length, 1)
+  const sessionLabel = `${sessionCount} active ${sessionCount === 1 ? "session" : "sessions"}`
   const dismissUpdate = useCallback(() => {
     setUpdateNotice(null)
     router.refresh()
   }, [router])
+  const { consent, openPreferences } = useCookieConsent()
+  const { logout, pending: loggingOut } = useLogout()
 
   return (
-    <div className="profile-page">
-      <header className="profile-header">
-        <div>
-          <span>Account</span>
-          <h1>Your profile</h1>
-          <p>Your personal details in one simple place.</p>
-        </div>
+    <div className="pf">
+      <ProfileHeading />
+
+      <section aria-label="You" className="pf-card pf-me">
+        <span className="pf-me__avatar">
+          <span className="pf-me__photo">
+            {photoUrl ? (
+              <Image
+                alt={`${displayName}'s profile photo`}
+                height={66}
+                src={photoUrl}
+                unoptimized
+                width={66}
+              />
+            ) : (
+              initials(displayName)
+            )}
+          </span>
+          <ProfilePhotoEditor
+            currentPhotoUrl={photoUrl}
+            name={displayName}
+            onUpdated={setPhotoUrl}
+          />
+        </span>
         <button
-          aria-controls="profile-editor"
-          aria-expanded={editing}
-          className="profile-edit-trigger"
-          data-open={editing}
-          onClick={() => setEditing((open) => !open)}
+          aria-haspopup="dialog"
+          aria-label={`Edit profile: ${displayName}, ${email}`}
+          className="pf-me__open"
+          onClick={() => setSheet("edit")}
           type="button"
         >
-          {editing ? <X aria-hidden="true" /> : <Pencil aria-hidden="true" />}
-          <span>{editing ? "Close" : "Edit profile"}</span>
-        </button>
-      </header>
-
-      <section aria-labelledby="profile-name" className="profile-hero">
-        <span
-          aria-hidden="true"
-          className="profile-hero__glow profile-hero__glow--one"
-        />
-        <span
-          aria-hidden="true"
-          className="profile-hero__glow profile-hero__glow--two"
-        />
-        <div className="profile-hero__topline">
-          <span className="profile-hero__workspace">
-            <Building2 aria-hidden="true" />
-            {workspaceName}
-          </span>
-          <span className="profile-hero__status">
-            <BadgeCheck aria-hidden="true" /> Active
-          </span>
-        </div>
-        <div className="profile-hero__identity">
-          <div className="profile-hero__avatar-wrap">
-            <div className="profile-hero__avatar">
-              {photoUrl ? (
-                <Image
-                  alt={`${displayName}'s profile photo`}
-                  className="profile-hero__avatar-image"
-                  height={80}
-                  src={photoUrl}
-                  unoptimized
-                  width={80}
-                />
-              ) : (
-                initials(displayName)
-              )}
-            </div>
-            <ProfilePhotoEditor
-              currentPhotoUrl={photoUrl}
-              name={displayName}
-              onUpdated={setPhotoUrl}
-            />
-            <span className="profile-hero__verified">
-              <BadgeCheck aria-label="Verified account" />
-            </span>
-          </div>
-          <div className="profile-hero__copy">
-            <span>{role} account</span>
-            <h2 id="profile-name">{displayName}</h2>
-            <p>
-              <Mail aria-hidden="true" />
+          <span className="pf-me__copy">
+            <strong>{displayName}</strong>
+            <span className="pf-me__email">
               <span>{email}</span>
-              <LockKeyhole aria-label="Verified sign-in email" />
-            </p>
-          </div>
-        </div>
-        <div className="profile-hero__meta">
-          <div>
-            <CalendarDays aria-hidden="true" />
-            <span>
-              <small>Member since</small>
-              <strong>{joined}</strong>
+              <VerifiedTick />
             </span>
-          </div>
-          <div>
-            <ShieldCheck aria-hidden="true" />
-            <span>
-              <small>Profile visibility</small>
-              <strong>Private to you</strong>
-            </span>
-          </div>
-        </div>
+            <small>Member since {joined}</small>
+          </span>
+          <span className="pf-edit" aria-hidden="true">
+            <Pencil size={15} />
+          </span>
+        </button>
       </section>
 
-      {editing ? (
-        <section
-          aria-labelledby="profile-editor-heading"
-          className="profile-editor"
-          id="profile-editor"
-        >
-          <div className="profile-section-heading">
-            <div>
-              <span>Profile settings</span>
-              <h2 id="profile-editor-heading">Edit your profile</h2>
-              <p>Update your display name or verified sign-in email.</p>
-            </div>
-            <Pencil aria-hidden="true" />
-          </div>
-          <AccountSettingsForms
-            email={email}
-            name={displayName}
-            onUpdated={setUpdateNotice}
+      <Group title="Preferences">
+        <Row
+          onClick={() => setSheet("timezone")}
+          icon={<Globe />}
+          title="Time zone"
+          value={placeOf(modernTimezone(timezone))}
+        />
+        <Row
+          onClick={() => setSheet("notifications")}
+          icon={<Bell />}
+          sub="Task reminders and alerts"
+          title="Notifications"
+        />
+        {showInstall && (
+          <Row
+            onClick={() => setSheet("install")}
+            icon={<Smartphone />}
+            sub="Get quick access on this device"
+            title="Install the app"
           />
-        </section>
-      ) : (
-        <section
-          aria-labelledby="profile-overview-heading"
-          className="profile-overview"
-        >
-          <div className="profile-section-heading">
-            <div>
-              <span>Profile details</span>
-              <h2 id="profile-overview-heading">About this account</h2>
-              <p>The personal details connected to your account.</p>
-            </div>
-            <UserRound aria-hidden="true" />
-          </div>
+        )}
+      </Group>
 
-          <article className="profile-account-card">
-            <dl>
-              <ProfileRow
-                icon={UserRound}
-                label="Display name"
-                value={displayName}
-              />
-              <ProfileRow icon={Mail} label="Email address" value={email} />
-            </dl>
-          </article>
-        </section>
-      )}
+      <Group title="Privacy & security" tone="mint">
+        <Row
+          icon={<MonitorSmartphone />}
+          onClick={() => setSheet("devices")}
+          title="Devices"
+          value={sessionLabel}
+        />
+        <Row
+          href="/profile/data"
+          icon={<ShieldCheck />}
+          title="Data & consent"
+        />
+        <Row
+          icon={<Cookie />}
+          onClick={openPreferences}
+          title="Cookie preferences"
+          value={
+            consent === "preferences"
+              ? "Allowed"
+              : consent === "essential"
+                ? "Essential"
+                : undefined
+          }
+        />
+      </Group>
+
+      <Group title="Help" tone="lavender">
+        <Row
+          href="/profile/report"
+          icon={<MessageSquareWarning />}
+          title="Report a problem"
+        />
+        <Row href="/contact" icon={<MessageCircleMore />} title="Contact us" />
+        <Row href="/about" icon={<Info />} title="About Traketo" />
+        <Row href="/privacy" icon={<ShieldCheck />} title="Privacy" />
+        <Row href="/terms" icon={<FileText />} title="Terms of Service" />
+      </Group>
+
+      <button
+        className="pf-card pf-signout"
+        disabled={loggingOut}
+        onClick={logout}
+        type="button"
+      >
+        <LogOut aria-hidden="true" />
+        {loggingOut ? "Signing out…" : "Sign out"}
+      </button>
+      <p className="pf-foot">Traketo · Private to you</p>
+
+      <ProfileSheet
+        title="Install the app"
+        hiddenDescription="Add Traketo to this device."
+        open={showInstall && sheet === "install"}
+        onClose={() => setSheet(null)}
+      >
+        <PwaInstallCard onClose={() => setSheet(null)} />
+      </ProfileSheet>
+      <ProfileSheet
+        title="Notifications"
+        open={sheet === "notifications"}
+        onClose={closePreference}
+        hiddenDescription="Manage reminder alerts for this browser."
+      >
+        <PushNotificationControl publicKey={pushPublicKey} />
+      </ProfileSheet>
+      <ProfileSheet
+        hiddenDescription="Choose a time zone or follow your device."
+        title="Time zone"
+        open={sheet === "timezone"}
+        onClose={closePreference}
+      >
+        <TimezoneSettings
+          key={settingsVersion}
+          manual={timezoneManual}
+          timezone={timezone}
+          version={settingsVersion}
+          onSaved={closePreference}
+        />
+      </ProfileSheet>
+      <ProfileSheet
+        description="Update your name or sign-in email."
+        onClose={() => setSheet(null)}
+        open={sheet === "edit"}
+        title="Edit profile"
+      >
+        <AccountSettingsForms
+          email={email}
+          name={displayName}
+          onUpdated={(kind) => {
+            setSheet(null)
+            setUpdateNotice(kind)
+          }}
+        />
+      </ProfileSheet>
+
+      <ProfileSheet
+        hiddenDescription="Review the devices signed in to your account."
+        onClose={() => setSheet(null)}
+        open={sheet === "devices"}
+        title="Devices"
+      >
+        <SessionsCard
+          inProfileSheet
+          currentSessionId={currentSessionId}
+          initialSessions={initialSessions}
+        />
+      </ProfileSheet>
+
       {updateNotice ? (
         <ProfileUpdatePopup kind={updateNotice} onDismiss={dismissUpdate} />
       ) : null}
-
-      <details
-        className="profile-security-settings"
-        onToggle={(event) => setSecurityOpen(event.currentTarget.open)}
-        open={securityOpen}
-        suppressHydrationWarning
-      >
-        <summary className="profile-security-settings__trigger">
-          <span className="profile-security-settings__icon">
-            <ShieldCheck aria-hidden="true" />
-          </span>
-          <div>
-            <small>Account settings</small>
-            <strong>Security &amp; data</strong>
-            <p>Active sessions, consent ledger, and data controls</p>
-          </div>
-          <span className="profile-security-settings__count">
-            {initialSessions.length}{" "}
-            {initialSessions.length === 1 ? "device" : "devices"}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="profile-security-settings__chevron"
-          />
-        </summary>
-        <div className="profile-security-settings__content">
-          {securityOpen ? (
-            <SecurityDataPanel
-              currentSessionId={currentSessionId}
-              hasPassword={hasPassword}
-              initialSessions={initialSessions}
-              pushPublicKey={pushPublicKey}
-            />
-          ) : null}
-        </div>
-      </details>
-      <details
-        className="profile-help-settings"
-        onToggle={(event) => {
-          const open = event.currentTarget.open
-          setHelpOpen(open)
-          if (bfcacheId) helpDisclosureStates.set(bfcacheId, open)
-        }}
-        open={helpOpen}
-        suppressHydrationWarning
-      >
-        <summary className="profile-help-settings__trigger">
-          <span className="profile-help-settings__icon">
-            <CircleHelp aria-hidden="true" />
-          </span>
-          <div>
-            <small>Help &amp; information</small>
-            <strong>Contact &amp; about</strong>
-            <p>Support, app information, and policies</p>
-          </div>
-          <ChevronDown
-            aria-hidden="true"
-            className="profile-help-settings__chevron"
-          />
-        </summary>
-        <nav
-          aria-label="Help and information"
-          className="profile-help-settings__content"
-        >
-          <ReportProblemButton className="profile-help-settings__action">
-            <span>
-              <MessageSquareWarning aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Report a problem</strong>
-              <small>Tell us what went wrong</small>
-            </div>
-            <ChevronRight aria-hidden="true" />
-          </ReportProblemButton>
-          <Link
-            className="profile-help-settings__action"
-            href={"/contact" as Route}
-            scroll={false}
-          >
-            <span>
-              <MessageCircleMore aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Contact us</strong>
-              <small>Choose a topic and send a message</small>
-            </div>
-            <ChevronRight aria-hidden="true" />
-          </Link>
-          <Link
-            className="profile-help-settings__action"
-            href={"/about" as Route}
-            scroll={false}
-          >
-            <span>
-              <Info aria-hidden="true" />
-            </span>
-            <div>
-              <strong>About Traketo</strong>
-              <small>Our purpose and approach</small>
-            </div>
-            <ChevronRight aria-hidden="true" />
-          </Link>
-          <Link
-            className="profile-help-settings__action"
-            href={"/privacy" as Route}
-            scroll={false}
-          >
-            <span>
-              <ShieldCheck aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Privacy &amp; Data Centre</strong>
-              <small>Policy, data inventory, consents &amp; rights</small>
-            </div>
-            <ChevronRight aria-hidden="true" />
-          </Link>
-          <ProfileCookieSettingsButton />
-          <Link
-            className="profile-help-settings__action"
-            href={"/terms" as Route}
-            scroll={false}
-          >
-            <span>
-              <FileText aria-hidden="true" />
-            </span>
-            <div>
-              <strong>Terms of Service</strong>
-              <small>The ground rules for using Traketo</small>
-            </div>
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        </nav>
-      </details>
-      <section aria-label="Session controls" className="profile-session-tab">
-        <div className="profile-session-tab__intro">
-          <span className="profile-session-tab__icon">
-            <LogOut aria-hidden="true" />
-          </span>
-          <div>
-            <small>Session</small>
-            <strong>Account access</strong>
-            <p>Safely leave Traketo on this device.</p>
-          </div>
-        </div>
-        <div className="profile-session-tab__action">
-          <OfflineLogoutButton />
-        </div>
-      </section>
     </div>
   )
 }
 
-function ProfileRow({
-  icon: Icon,
-  label,
-  value,
+function Group({
+  children,
+  title,
+  tone,
 }: Readonly<{
-  icon: typeof UserRound
-  label: string
-  value: string
+  children: ReactNode
+  title: string
+  tone?: "mint" | "lavender"
 }>) {
   return (
-    <div>
-      <dt>
-        <span className="profile-account-card__icon">
-          <Icon aria-hidden="true" />
-        </span>
-        <span>{label}</span>
-      </dt>
-      <dd>{value}</dd>
-    </div>
+    <section aria-label={title} className="pf-group" data-tone={tone}>
+      <h2>{title}</h2>
+      <ul className="pf-card pf-list">{children}</ul>
+    </section>
+  )
+}
+
+function RowInner({
+  icon,
+  sub,
+  title,
+  value,
+}: Readonly<{
+  icon: ReactNode
+  sub?: string | undefined
+  title: string
+  value?: string | undefined
+}>) {
+  return (
+    <>
+      <span aria-hidden="true" className="pf-row__icon">
+        {icon}
+      </span>
+      <span className="pf-row__copy">
+        <strong>{title}</strong>
+        {sub ? <small>{sub}</small> : null}
+      </span>
+      {value ? <span className="pf-row__value">{value}</span> : null}
+      <ChevronRight aria-hidden="true" className="pf-chevron" />
+    </>
+  )
+}
+
+function Row({
+  href,
+  onClick,
+  ...inner
+}: Readonly<{
+  href?: string
+  icon: ReactNode
+  onClick?: () => void
+  sub?: string
+  title: string
+  value?: string | undefined
+}>) {
+  return (
+    <li>
+      {href ? (
+        <Link className="pf-row" href={href as Route}>
+          <RowInner {...inner} />
+        </Link>
+      ) : (
+        <button
+          aria-haspopup="dialog"
+          aria-label={inner.value ? `${inner.title} ${inner.value}` : undefined}
+          className="pf-row"
+          onClick={onClick}
+          type="button"
+        >
+          <RowInner {...inner} />
+        </button>
+      )}
+    </li>
+  )
+}
+
+// A deep link can open a portal on the first render. Keep the server and
+// hydration snapshots identical until the device frame exists.
+function subscribeToMount() {
+  return () => undefined
+}
+function isClient() {
+  return true
+}
+function isServerSnapshot() {
+  return false
+}
+
+/** A sheet from the bottom, as New task's: grip, title, close. */
+function ProfileSheet({
+  children,
+  description,
+  hiddenDescription,
+  onClose,
+  open,
+  title,
+}: Readonly<{
+  children: ReactNode
+  hiddenDescription?: string
+  description?: string
+  onClose: () => void
+  open: boolean
+  title: string
+}>) {
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    isClient,
+    isServerSnapshot,
+  )
+  if (!mounted || !open) return null
+  return (
+    <Dialog onOpenChange={(next) => (next ? null : onClose())} open={open}>
+      <DialogContent
+        className="pf-sheet"
+        overlayClassName="pf-sheet__overlay"
+        portalContainer={document.getElementById("app-device-viewport")}
+      >
+        <span aria-hidden="true" className="pf-sheet__grip" />
+        <div className="pf-sheet__head">
+          <div>
+            <DialogTitle className="pf-sheet__title">{title}</DialogTitle>
+            <DialogDescription
+              className={description ? "pf-sheet__description" : "sr-only"}
+            >
+              {description ?? hiddenDescription}
+            </DialogDescription>
+          </div>
+          <button
+            aria-label="Close"
+            className="pf-sheet__close"
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        <div className="pf-sheet__body">{children}</div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function VerifiedTick() {
+  return (
+    <svg
+      aria-label="Verified email"
+      className="pf-tick"
+      role="img"
+      viewBox="0 0 24 24"
+    >
+      <circle cx="12" cy="12" r="11" fill="currentColor" />
+      <path
+        d="m7.5 12.5 3 3 6-6.5"
+        fill="none"
+        stroke="#fff"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2.6"
+      />
+    </svg>
   )
 }

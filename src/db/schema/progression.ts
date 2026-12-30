@@ -105,17 +105,29 @@ export const xpLedger = pgTable(
     earnedForLocalDate: date("earned_for_local_date", {
       mode: "string",
     }).notNull(),
+    // Keep the original debit intact when an earlier miss is corrected.
+    penaltyRefund: integer("penalty_refund"),
+    penaltyReversedAt: timestamp("penalty_reversed_at", { withTimezone: true }),
     reversesLedgerEntryId: uuid("reverses_ledger_entry_id"),
     createdAt: timestamp("created_at", { mode: "date", withTimezone: true })
       .defaultNow()
       .notNull(),
   },
   (table) => [
+    check(
+      "xp_ledger_penalty_refund_check",
+      sql`${table.penaltyRefund} is null or (${table.reason} = 'quest_failure_penalty' and ${table.penaltyRefund} between 0 and -${table.xpDelta})`,
+    ),
     // Escalating miss penalties can exceed a single task's 50 XP ceiling, so
     // the negative side is widened to the maximumFailurePenalty bound.
     check(
       "xp_ledger_delta_check",
-      sql`${table.xpDelta} between -500 and 50 and ${table.xpDelta} <> 0`,
+      sql`${table.xpDelta} between -500 and 50 and (
+        ${table.xpDelta} <> 0 or ${table.reason} = 'quest_restore' or (
+          ${table.reversesLedgerEntryId} is not null and
+          ${table.reason} in ('quest_reopen_reversal', 'quest_delete_reversal')
+        )
+      )`,
     ),
     check(
       "xp_ledger_reason_check",

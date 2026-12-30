@@ -3,15 +3,25 @@
 import { randomUUID } from "node:crypto"
 
 import { eq } from "drizzle-orm"
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest"
 
 import { createDatabase, type Database } from "@/db/client"
 import {
   accounts,
   activityEvents,
+  attachmentErasures,
   attachments,
   gates,
   groupStudyActivities,
+  groupStudyBlocks,
   groupStudyParticipants,
   groupStudySessions,
   inAppNotifications,
@@ -26,18 +36,25 @@ import {
   userProgression,
   userSettings,
   users,
+  verifications,
   workspaceMembers,
   workspaces,
   xpLedger,
 } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
-import { buildAccountExport } from "@/features/authentication/export/account-export-service"
+import { processAttachmentErasures } from "@/features/attachments/mutations/attachment-erasure-service"
+import {
+  streamAccountExport,
+  accountExportSummary,
+  buildAccountExport,
+} from "@/features/authentication/export/account-export-service"
 import { deleteUserAndOwnedData } from "@/features/authentication/mutations/account-deletion-service"
 import { resetUserContentData } from "@/features/authentication/mutations/account-data-reset-service"
 import {
   listActiveSessionRecords,
   revokeSessionRecord,
 } from "@/features/authentication/repositories/session-management-repository"
+import { hashPasswordResetIdentifier } from "@/features/authentication/server/password-reset-identifier"
 import { provisionPersonalWorkspace } from "@/features/workspaces/application/provision-personal-workspace"
 import { findWorkspaceAccess } from "@/features/workspaces/infrastructure/workspace-access-repository"
 import { clearReminderFixtures } from "@/test/clear-reminder-fixtures"
@@ -209,6 +226,8 @@ integrationDescribe("account security and data lifecycle", () => {
   })
 
   beforeEach(async () => {
+    await database.delete(attachmentErasures)
+    await database.delete(verifications)
     await clearReminderFixtures(database)
     await database.delete(groupStudyActivities)
     await database.delete(groupStudyParticipants)
@@ -233,7 +252,9 @@ integrationDescribe("account security and data lifecycle", () => {
     await database.insert(sessions).values([
       {
         expiresAt: new Date(now.getTime() + 86_400_000),
+        ipAddress: "203.0.113.10",
         token: `tok-a-${randomUUID()}`,
+        userAgent: "HeadlessChrome",
         userId: second.userId,
       },
       {
@@ -250,6 +271,9 @@ integrationDescribe("account security and data lifecycle", () => {
 
     const active = await listActiveSessionRecords(database, second.userId, now)
     expect(active).toHaveLength(2)
+    expect(
+      active.some((session) => session.userAgent === "HeadlessChrome"),
+    ).toBe(true)
 
     expect(
       await revokeSessionRecord(database, {
@@ -281,12 +305,160 @@ integrationDescribe("account security and data lifecycle", () => {
       email: expect.stringMatching(/^acct-.+@example\.com$/u),
       name: "Ada Lovelace",
     })
-    const tasks = payload.tasks as ReadonlyArray<{ title: string }>
-    expect(tasks[0]?.title).toBe("Purge candidate")
+    const exportedTasks = payload.tasks as ReadonlyArray<{ title: string }>
+    expect(exportedTasks[0]?.title).toBe("Purge candidate")
     expect(payload.progression).toEqual(
       expect.arrayContaining([expect.objectContaining({ hunterLevel: 2 })]),
     )
     expect(payload.securityExclusions).toEqual(expect.any(Array))
+
+    await database
+      .update(tasks)
+      .set({ deletedAt: new Date(), purgedAt: new Date() })
+      .where(eq(tasks.workspaceId, owner.access.workspaceId))
+
+    const afterDeletion = await buildAccountExport(database, owner.access)
+    expect(afterDeletion.tasks).toEqual([])
+    expect(afterDeletion.activityEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          payload: expect.objectContaining({ questTitle: "Deleted task" }),
+        }),
+      ]),
+    )
+  })
+
+  it("identifies an export that cannot fit every task", async () => {
+    const { access } = await createUser(database, "Export boundary")
+    await database.$client`insert into tasks(workspace_id,created_by_user_id,title,position) select ${access.workspaceId},${access.userId},'Sample '||i,i from generate_series(1,5001) i`
+    const payload = await buildAccountExport(database, access)
+    expect(payload.tasks).toHaveLength(5000)
+    expect(payload.exportMetadata).toMatchObject({ partialSections: ["tasks"] })
+    const full = await new Response(
+      streamAccountExport(database, access),
+    ).json()
+    expect(full.tasks).toHaveLength(5001)
+    expect(full.exportMetadata.partialSections).toEqual([])
+  })
+
+  it("streams a stable snapshot across equal timestamps, updates and large histories", async () => {
+    const { access } = await createUser(database, "Full export")
+    const other = await createUser(database, "Private user")
+    await seedWorkspaceContent(database, other.access)
+    const { userId, workspaceId } = access
+    await database.$client`insert into tasks(workspace_id,created_by_user_id,title) select ${workspaceId},${userId},'Original '||n from generate_series(1,10000) n`
+    await database.$client`insert into timer_sessions(workspace_id,user_id,subject,status,last_started_at,ended_at) select ${workspaceId},${userId},'Focus '||n,'completed',null,now() from generate_series(1,50000) n`
+    await database.$client`insert into attachments(workspace_id,uploaded_by_user_id,quest_id,storage_key,requested_content_type,expected_byte_size,upload_expires_at,status)
+      select workspace_id,created_by_user_id,id,'private-key/'||id,'application/pdf',10,now(),'failed'
+      from tasks where workspace_id=${workspaceId} limit 2001`
+    const [room] = await database
+      .insert(groupStudySessions)
+      .values({
+        hostUserId: userId,
+        workspaceId,
+        joinCode: randomUUID().slice(0, 8).toUpperCase(),
+        expiresAt: new Date(Date.now() + 3600000),
+        subject: "Study",
+      })
+      .returning()
+    const [timer] = await database
+      .select({ id: timerSessions.id })
+      .from(timerSessions)
+      .where(eq(timerSessions.userId, userId))
+      .limit(1)
+    if (!room || !timer) throw new Error("Missing shared activity fixture")
+    const [participant] = await database
+      .insert(groupStudyParticipants)
+      .values({ groupSessionId: room.id, userId, timerSessionId: timer.id })
+      .returning()
+    if (!participant) throw new Error("Missing participant")
+    await database.$client`insert into group_study_activities(group_session_id,participant_id,user_id,action,timer_elapsed_ms)
+      select ${room.id},${participant.id},${userId},'paused',i from generate_series(1,2001) i`
+    await database.$client`with events as (
+    insert into activity_events(actor_user_id,workspace_id,subject_id,event_type,payload,idempotency_key,occurred_at)
+    select ${userId},${workspaceId},id,'quest_completed','{}','export/'||id,now() from tasks where workspace_id=${workspaceId} limit 3000 returning *)
+    insert into xp_ledger(workspace_id,user_id,activity_event_id,quest_id,xp_delta,reason,earned_for_local_date)
+    select workspace_id,actor_user_id,id,subject_id,10,'quest_completion',current_date from events`
+    expect(await accountExportSummary(database, access, {})).toMatchObject({
+      tasks: 10000,
+    })
+    const start = performance.now()
+    const reader = streamAccountExport(database, access).getReader()
+    const first = await reader.read()
+    expect(first.done).toBe(false)
+    await database
+      .update(tasks)
+      .set({ title: "Changed during download" })
+      .where(eq(tasks.workspaceId, workspaceId))
+    const decoder = new TextDecoder()
+    let content = decoder.decode(first.value)
+    let maxBytes = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      maxBytes = Math.max(maxBytes, value.byteLength)
+      content += decoder.decode(value)
+    }
+    const data = JSON.parse(content)
+    console.info("export capacity", {
+      durationMs: Math.round(performance.now() - start),
+      maxBytes,
+    })
+    for (const [key, count] of Object.entries({
+      tasks: 10000,
+      focusSessions: 50000,
+      xpLedger: 3000,
+      activityEvents: 3000,
+      attachments: 2001,
+    })) {
+      expect(data[key]).toHaveLength(count)
+      expect(new Set(data[key].map((row: { id: string }) => row.id)).size).toBe(
+        count,
+      )
+    }
+    expect(content).not.toContain("Changed during download")
+    expect(content).not.toContain("Purge candidate")
+    expect(content).not.toContain("private-key/")
+    expect(data.sharedGroupActivity).toHaveLength(2001)
+    expect(
+      new Set(
+        data.sharedGroupActivity.map(
+          (item: { timerElapsedMs: number }) => item.timerElapsedMs,
+        ),
+      ).size,
+    ).toBe(2001)
+    expect(data.sharedGroups[0]).not.toHaveProperty("joinCode")
+    expect(data.sharingInformation.workspaceMemberships).toHaveLength(1)
+    expect(data.exportMetadata.partialSections).toEqual([])
+  }, 60000)
+
+  it("exports empty sections and aborts an interrupted read without a valid closing document", async () => {
+    const { access } = await createUser(database, "Empty")
+    const stream = streamAccountExport(database, access)
+    const reader = stream.getReader()
+    const first = await reader.read()
+    expect(() => JSON.parse(new TextDecoder().decode(first.value))).toThrow()
+    await reader.cancel()
+    const controller = new AbortController()
+    const next = streamAccountExport(
+      database,
+      access,
+      {},
+      controller.signal,
+    ).getReader()
+    await next.read()
+    controller.abort()
+    await expect(next.read()).rejects.toThrow()
+    const data = await new Response(
+      streamAccountExport(database, access),
+    ).json()
+    expect(data).toMatchObject({
+      tasks: [],
+      focusSessions: [],
+      attachments: [],
+      xpLedger: [],
+      sharedGroups: [],
+    })
   })
 
   it("resets personal content and progression while preserving the account", async () => {
@@ -303,6 +475,23 @@ integrationDescribe("account security and data lifecycle", () => {
     const summary = await resetUserContentData(database, owner.access)
 
     expect(summary.attachmentKeys).toHaveLength(1)
+    const deleteObject = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("storage temporarily unavailable"))
+      .mockResolvedValueOnce(undefined)
+    const attemptAt = new Date()
+    await expect(
+      processAttachmentErasures(database, { deleteObject }, attemptAt),
+    ).resolves.toEqual({ failed: 1, processed: 1, removed: 0 })
+    expect(await database.select().from(attachmentErasures)).toHaveLength(1)
+    await expect(
+      processAttachmentErasures(
+        database,
+        { deleteObject },
+        new Date(attemptAt.getTime() + 600_001),
+      ),
+    ).resolves.toEqual({ failed: 0, processed: 1, removed: 1 })
+    expect(await database.select().from(attachmentErasures)).toHaveLength(0)
     expect(
       await database.select().from(users).where(eq(users.id, owner.userId)),
     ).toHaveLength(1)
@@ -376,6 +565,153 @@ integrationDescribe("account security and data lifecycle", () => {
         .from(tasks)
         .where(eq(tasks.workspaceId, outsider.access.workspaceId)),
     ).toHaveLength(1)
+  })
+
+  it("deletes an account that inherited host of a room in another workspace", async () => {
+    const original = await createUser(database, "Ada Lovelace")
+    const heir = await createUser(database, "Grace Hopper")
+    const guest = await createUser(database, "Alan Turing")
+
+    // The heir hosts a room that lives in the original host's workspace and has
+    // blocked the guest, which are the two restricting references to the heir.
+    const [room] = await database
+      .insert(groupStudySessions)
+      .values({
+        expiresAt: new Date(Date.now() + 3_600_000),
+        hostUserId: heir.userId,
+        joinCode: randomUUID().slice(0, 8).toUpperCase(),
+        subject: "Inherited room",
+        workspaceId: original.access.workspaceId,
+      })
+      .returning({ id: groupStudySessions.id })
+    if (!room) throw new Error("room was not created")
+
+    const [guestTimer] = await database
+      .insert(timerSessions)
+      .values({
+        accumulatedMs: 0,
+        startedAt: new Date(),
+        status: "running",
+        subject: "Inherited room",
+        updatedAt: new Date(),
+        userId: guest.userId,
+        workspaceId: guest.access.workspaceId,
+      })
+      .returning({ id: timerSessions.id })
+    if (!guestTimer) throw new Error("timer was not created")
+    await database.insert(groupStudyParticipants).values({
+      groupSessionId: room.id,
+      timerSessionId: guestTimer.id,
+      userId: guest.userId,
+    })
+    await database.insert(groupStudyBlocks).values({
+      blockedByUserId: heir.userId,
+      groupSessionId: room.id,
+      userId: guest.userId,
+    })
+
+    await expect(
+      deleteUserAndOwnedData(database, heir.userId),
+    ).resolves.toBeDefined()
+
+    const [survivor] = await database
+      .select({
+        hostUserId: groupStudySessions.hostUserId,
+        status: groupStudySessions.status,
+      })
+      .from(groupStudySessions)
+      .where(eq(groupStudySessions.id, room.id))
+    expect(survivor).toEqual({ hostUserId: guest.userId, status: "active" })
+    const [block] = await database
+      .select({ blockedByUserId: groupStudyBlocks.blockedByUserId })
+      .from(groupStudyBlocks)
+      .where(eq(groupStudyBlocks.groupSessionId, room.id))
+    expect(block?.blockedByUserId).toBe(guest.userId)
+  })
+
+  it("hands over an inherited room when its host resets their account data", async () => {
+    const original = await createUser(database, "Original")
+    const heir = await createUser(database, "Heir")
+    const guest = await createUser(database, "Guest")
+    const now = new Date()
+    const [room] = await database
+      .insert(groupStudySessions)
+      .values({
+        expiresAt: new Date(now.getTime() + 3_600_000),
+        hostUserId: heir.userId,
+        joinCode: "RESET123",
+        subject: "Inherited study room",
+        workspaceId: original.access.workspaceId,
+      })
+      .returning({ id: groupStudySessions.id })
+    if (!room) throw new Error("Room was not created")
+
+    for (const person of [heir, guest]) {
+      const [timer] = await database
+        .insert(timerSessions)
+        .values({
+          accumulatedMs: 0,
+          lastStartedAt: now,
+          startedAt: now,
+          status: "running",
+          subject: "Inherited study room",
+          userId: person.userId,
+          workspaceId: person.access.workspaceId,
+        })
+        .returning({ id: timerSessions.id })
+      if (!timer) throw new Error("Timer was not created")
+      await database.insert(groupStudyParticipants).values({
+        groupSessionId: room.id,
+        timerSessionId: timer.id,
+        userId: person.userId,
+      })
+    }
+
+    await expect(
+      resetUserContentData(database, heir.access),
+    ).resolves.toMatchObject({ changedGroupRoomIds: [room.id] })
+    const [survivor] = await database
+      .select()
+      .from(groupStudySessions)
+      .where(eq(groupStudySessions.id, room.id))
+    expect(survivor).toMatchObject({
+      hostUserId: guest.userId,
+      status: "active",
+    })
+  })
+
+  it("erases the account's OTP and password reset records only", async () => {
+    const owner = await createUser(database, "Owner")
+    const email = `acct-${owner.userId}@example.com`
+    const expiresAt = new Date(Date.now() + 86_400_000)
+    await database.insert(verifications).values([
+      {
+        expiresAt,
+        identifier: `email-verification-otp-${email}`,
+        value: "otp-hash",
+      },
+      {
+        expiresAt,
+        identifier: `change-email-otp-${email}-new@example.com`,
+        value: "otp-hash",
+      },
+      { expiresAt, identifier: "reset-password:legacy", value: owner.userId },
+      {
+        expiresAt,
+        identifier: hashPasswordResetIdentifier("reset-password:new"),
+        value: owner.userId,
+      },
+      {
+        expiresAt,
+        identifier: "email-verification-otp-another@example.com",
+        value: "otp-hash",
+      },
+    ])
+
+    await deleteUserAndOwnedData(database, owner.userId)
+    expect(await database.select().from(verifications)).toMatchObject([
+      { identifier: "email-verification-otp-another@example.com" },
+    ])
   })
 
   it("purges the account and every owned record while preserving others", async () => {

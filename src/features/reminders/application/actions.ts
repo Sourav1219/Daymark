@@ -11,13 +11,17 @@ import {
   updateReminder,
   type ReminderMutationSummary,
 } from "@/features/reminders/mutations/reminder-mutation-service"
-import { updateUserTimezone } from "@/features/reminders/mutations/user-settings-service"
+import {
+  updateEmailReminderConsent,
+  updateUserTimezone,
+} from "@/features/reminders/mutations/user-settings-service"
 import { getUserSettings } from "@/features/reminders/queries/user-settings-query-service"
 import {
   cancelReminderSchema,
   createReminderSchema,
   markNotificationReadSchema,
   parseReminderLocalDateTime,
+  updateEmailRemindersSchema,
   updateReminderSchema,
   updateTimezoneSchema,
 } from "@/features/reminders/validation/reminder-validation"
@@ -165,8 +169,50 @@ export async function updateTimezoneAction(
   )
 }
 
+export type EmailReminderConsent = Readonly<{
+  changedAt: string | null
+  enabled: boolean
+  version: number
+}>
+
+export async function updateEmailRemindersAction(input: {
+  enabled: boolean
+  expectedVersion: number
+}): Promise<ActionResult<EmailReminderConsent>> {
+  const access = await requireWorkspaceAccess()
+  const parsed = updateEmailRemindersSchema.safeParse(input)
+
+  if (!parsed.success) {
+    return validationFailure(
+      "The email reminder setting is invalid. Refresh and try again.",
+      parsed.error.flatten().fieldErrors,
+    )
+  }
+
+  return runActionMutation({
+    isExpectedError: (error): error is ReminderServiceError =>
+      error instanceof ReminderServiceError,
+    mutate: async () => {
+      const settings = await updateEmailReminderConsent(
+        getDatabase(),
+        access,
+        parsed.data,
+      )
+      return {
+        changedAt:
+          settings.emailRemindersConsentChangedAt?.toISOString() ?? null,
+        enabled: settings.emailRemindersEnabled,
+        version: settings.version,
+      }
+    },
+    paths: ["/profile", "/settings"],
+    rateLimit: { policy: "default", userId: access.userId },
+    system: "Reminder",
+  })
+}
+
 export async function markNotificationReadAction(input: {
-  notificationId: string
+  notificationId: string | readonly string[]
 }) {
   const access = await requireWorkspaceAccess()
   const parsed = markNotificationReadSchema.safeParse(input)

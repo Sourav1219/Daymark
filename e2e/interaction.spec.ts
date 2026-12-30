@@ -18,17 +18,14 @@ async function register(page: Page, label: string) {
 }
 
 async function createQuest(page: Page, title: string) {
-  await page.getByRole("tab", { name: /Create/u }).click()
+  await page.goto("/quests")
   const form = page.locator("form", {
     has: page.getByRole("button", { name: "Create Task" }),
   })
   await form.getByLabel("Task title").fill(title)
   await form.getByRole("button", { name: "Create Task" }).click()
   await page.getByRole("link", { name: "Continue" }).click()
-  await page.goto("/quests")
-  await page.getByRole("tab", { name: /Search/u }).click()
-  const arrange = page.getByRole("button", { name: "Arrange all tasks" })
-  if (await arrange.isVisible()) await arrange.click()
+  await page.goto("/quests?view=all&arrange=1")
   const article = page.getByRole("article", { name: title })
   await expect(
     page.locator('[data-quest-order-id][tabindex="0"]', { has: article }),
@@ -52,26 +49,16 @@ test("creates and clears a Quest with keyboard-only Quest controls", async ({
   const title = `Keyboard Quest ${randomUUID().slice(0, 8)}`
   await register(page, "keyboard")
 
-  await expect(page.locator("html[data-shortcuts-ready='true']")).toBeAttached()
-  await page.keyboard.press("n")
-  await expect(page).toHaveURL(/\/quests#create-quest-title$/u)
-  const titleField = page.getByLabel("Task title")
+  await page.getByRole("button", { name: "New task", exact: true }).focus()
+  await page.keyboard.press("Enter")
+  const composer = page.getByRole("dialog", { name: "New task" })
+  const titleField = composer.getByLabel("Task title")
   await expect(titleField).toBeFocused()
   await titleField.pressSequentially(title)
 
-  await page.route("**/quests", async (route) => {
-    if (route.request().method() === "POST") {
-      await new Promise((resolve) => setTimeout(resolve, 450))
-    }
-    await route.continue()
-  })
   await page.keyboard.press("Control+Enter")
-  await expect(
-    page.getByRole("dialog", { name: "Task created!" }),
-  ).toBeVisible()
-  await page.getByRole("link", { name: "Continue" }).click()
-  await page.goto("/quests")
-  await page.getByRole("tab", { name: /Search/u }).click()
+  await expect(composer).toHaveCount(0)
+  await page.goto("/quests?view=all")
   await page.getByRole("searchbox", { name: "Search" }).fill(title)
 
   const quest = page.getByRole("article", { name: title })
@@ -114,8 +101,6 @@ test("persists drag-and-drop and keyboard Quest ordering", async ({ page }) => {
     }),
   ).toContainText("moved and its order was saved")
   await page.reload()
-  await page.getByRole("tab", { name: /Search/u }).click()
-  await page.getByRole("button", { name: "Arrange all tasks" }).click()
   await expect
     .poll(() => visibleQuestOrder(page))
     .toEqual([third, first, second])
@@ -131,8 +116,6 @@ test("persists drag-and-drop and keyboard Quest ordering", async ({ page }) => {
     }),
   ).toContainText("moved and its order was saved")
   await page.reload()
-  await page.getByRole("tab", { name: /Search/u }).click()
-  await page.getByRole("button", { name: "Arrange all tasks" }).click()
   await expect
     .poll(() => visibleQuestOrder(page))
     .toEqual([first, third, second])
@@ -152,9 +135,7 @@ test("rolls an optimistic reorder back when versions conflict", async ({
   await createQuest(page, second)
 
   const stalePage = await context.newPage()
-  await stalePage.goto("/quests")
-  await stalePage.getByRole("tab", { name: /Search/u }).click()
-  await stalePage.getByRole("button", { name: "Arrange all tasks" }).click()
+  await stalePage.goto("/quests?view=all&arrange=1")
 
   const firstQuest = page.getByRole("article", { name: first })
   await firstQuest.getByText("Edit Task", { exact: true }).click()
@@ -165,7 +146,7 @@ test("rolls an optimistic reorder back when versions conflict", async ({
     page.getByText("Task details updated", { exact: true }),
   ).toBeVisible()
 
-  await stalePage.route("**/quests", async (route) => {
+  await stalePage.route(/\/quests(?:\?.*)?$/u, async (route) => {
     if (route.request().method() === "POST") {
       await new Promise((resolve) => setTimeout(resolve, 450))
     }

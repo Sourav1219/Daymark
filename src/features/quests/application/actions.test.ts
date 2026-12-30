@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   getDatabase: vi.fn(),
@@ -45,12 +45,20 @@ const input = {
 
 describe("editQuestScheduleAction", () => {
   beforeEach(() => {
+    // Fixtures use fixed 2026 dates as "future" values; pin the clock so the
+    // elapsed-schedule rule does not depend on when the suite runs.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-15T00:00:00.000Z"))
     vi.clearAllMocks()
     mocks.getDatabase.mockReturnValue(database)
     mocks.requireWorkspaceAccess.mockResolvedValue(access)
     mocks.getUserSettings.mockResolvedValue({ timezone: "Asia/Kolkata" })
     mocks.enforceRateLimit.mockResolvedValue(null)
     mocks.editQuestSchedule.mockResolvedValue({ id: input.questId, version: 5 })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it("uses authenticated settings, preserves omissions, and refreshes lifecycle paths", async () => {

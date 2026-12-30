@@ -37,13 +37,14 @@ test("organises and finds Quests with Phase 5 controls", async ({ page }) => {
   })
   await createForm.getByLabel("Task title").fill(parentTitle)
   await createForm.getByLabel("Description").fill("Searchable moon route.")
-  await createForm.getByLabel("Critical").check()
+  await createForm
+    .getByRole("combobox", { name: "Priority" })
+    .selectOption("critical")
   await createForm.getByText("More options", { exact: true }).click()
   await createForm.getByLabel("List").selectOption({ label: gateName })
   await createForm.getByRole("button", { name: "Create Task" }).click()
   await page.getByRole("link", { name: "Continue" }).click()
-  await page.goto("/quests")
-  await page.getByRole("tab", { name: /Search/u }).click()
+  await page.goto("/quests?view=all")
   await page.getByRole("searchbox", { name: "Search" }).fill(parentTitle)
 
   const parentQuest = page.getByRole("article", { name: parentTitle })
@@ -51,7 +52,6 @@ test("organises and finds Quests with Phase 5 controls", async ({ page }) => {
     parentQuest.locator('[data-slot="badge"]').filter({ hasText: gateName }),
   ).toBeVisible()
 
-  await parentQuest.getByRole("button", { name: "Manage" }).click()
   await parentQuest.getByText("Add Subtask", { exact: true }).click()
   const subquestForm = parentQuest.locator("form", {
     has: page.getByRole("button", { name: "Create Subtask" }),
@@ -72,8 +72,8 @@ test("organises and finds Quests with Phase 5 controls", async ({ page }) => {
   await expect(page.getByRole("article", { name: childTitle })).toBeHidden()
 
   await page.getByRole("button", { name: "Reset filters" }).click()
-  await expect(page).toHaveURL(/\/quests$/u)
-  await page.getByRole("button", { name: "Arrange all tasks" }).click()
+  await expect(page).toHaveURL(/\/quests\?view=all$/u)
+  await page.getByRole("link", { name: "Arrange all tasks" }).click()
   await expect(page.getByRole("article", { name: parentTitle })).toBeVisible()
 
   await page.goto("/today")

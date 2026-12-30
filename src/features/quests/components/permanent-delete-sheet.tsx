@@ -1,6 +1,8 @@
 "use client"
 
 import { useRef, useState, useTransition, type ReactElement } from "react"
+import { Trash2 } from "lucide-react"
+import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import {
   AlertDialog,
@@ -11,7 +13,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { permanentlyDeleteQuestAction } from "@/features/quests/application/actions"
+import {
+  emptyTrashAction,
+  permanentlyDeleteQuestAction,
+} from "@/features/quests/application/actions"
 import { formatTaskTypeLabel } from "@/features/quests/domain/classification"
 import type { QuestView } from "@/features/quests/domain/types"
 import { isSameZonedDate } from "@/features/reminders/domain/timezone"
@@ -66,19 +71,31 @@ async function exitDeletedRow(id: string) {
   await animation.finished.catch(() => {})
 }
 
-export function PermanentDeleteSheet({
-  children,
-  onDeleted,
-  quest,
-  referenceNow,
-  timezone,
-}: Readonly<{
-  children: ReactElement
-  onDeleted: (task: DeletedTaskNotice) => void
-  quest: QuestView
-  referenceNow: string
-  timezone: string
-}>) {
+type Snapshot = Readonly<{ count: number; revision: string }>
+
+export function DeleteAllTasks({ snapshot }: { snapshot: Snapshot }) {
+  return (
+    <PermanentDeleteSheet key={snapshot.revision} snapshot={snapshot}>
+      <button type="button" className="trash-delete-all">
+        <Trash2 size={16} aria-hidden="true" /> Delete all tasks
+      </button>
+    </PermanentDeleteSheet>
+  )
+}
+
+type SheetProps = { children: ReactElement } & (
+  | { snapshot: Snapshot }
+  | {
+      onDeleted: (task: DeletedTaskNotice) => void
+      quest: QuestView
+      referenceNow: string
+      timezone: string
+    }
+)
+
+export function PermanentDeleteSheet(props: Readonly<SheetProps>) {
+  const bulk = "snapshot" in props
+  const count = bulk ? props.snapshot.count : 1
   const [open, setOpen] = useState(false)
   const [error, setError] = useState("")
   const [pending, startTransition] = useTransition()
@@ -94,12 +111,29 @@ export function PermanentDeleteSheet({
   function confirm() {
     if (pending) return
     if (!navigator.onLine) {
-      setError("Connect to the internet before permanently deleting a task.")
+      setError("Connect to the internet before permanently deleting tasks.")
       return
     }
     setError("")
     startTransition(async () => {
       try {
+        if (bulk) {
+          const result = await emptyTrashAction(props.snapshot.revision)
+          if (!result.ok) {
+            if (result.error.code === "CONFLICT") {
+              setOpen(false)
+              toast.error(result.error.message, { id: "empty-trash-conflict" })
+              leaveThen(() => router.refresh())
+            } else {
+              setError(result.error.message)
+            }
+            return
+          }
+          setOpen(false)
+          leaveThen(() => router.replace("/trash"))
+          return
+        }
+        const { quest, onDeleted } = props
         const result = await permanentlyDeleteQuestAction({
           expectedVersion: quest.version,
           questId: quest.id,
@@ -123,11 +157,14 @@ export function PermanentDeleteSheet({
       open={open}
       onOpenChange={(next) => {
         if (pending) return
-        if (next) setError("")
+        if (next) {
+          setError("")
+          if (bulk) toast.dismiss("empty-trash-conflict")
+        }
         setOpen(next)
       }}
     >
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogTrigger asChild>{props.children}</AlertDialogTrigger>
       <AlertDialogContent
         ref={sheet}
         className="permanent-delete-dialog"
@@ -145,7 +182,7 @@ export function PermanentDeleteSheet({
         {...sheetProps}
       >
         <AlertDialogTitle className="permanent-delete-dialog__heading">
-          Delete task forever?
+          {bulk ? "Empty Trash?" : "Delete task forever?"}
         </AlertDialogTitle>
         <div className="permanent-delete-dialog__body">
           <AlertDialogDescription asChild>
@@ -169,32 +206,44 @@ export function PermanentDeleteSheet({
                     <path d="M3 6h18M9 6V4q0-1.5 1.5-1.5h3Q15 2.5 15 4v2" />
                   </svg>
                 </span>
-                <div>
-                  <strong>{quest.title}</strong>
-                  <div
-                    className="permanent-delete-dialog__meta"
-                    data-type={quest.taskType}
-                  >
-                    <span>
-                      {formatTaskTypeLabel(quest)}
-                      {quest.deletedAt && (
-                        <>
-                          {" "}
-                          ·{" "}
-                          <time dateTime={quest.deletedAt}>
-                            {deletionTime(
-                              quest.deletedAt,
-                              referenceNow,
-                              timezone,
-                            )}
-                          </time>
-                        </>
-                      )}
-                    </span>
+                {bulk ? (
+                  <strong>
+                    {count === 1
+                      ? "1 task in Trash"
+                      : `All ${count} tasks in Trash`}
+                  </strong>
+                ) : (
+                  <div>
+                    <strong>{props.quest.title}</strong>
+                    <div
+                      className="permanent-delete-dialog__meta"
+                      data-type={props.quest.taskType}
+                    >
+                      <span>
+                        {formatTaskTypeLabel(props.quest)}
+                        {props.quest.deletedAt && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <time dateTime={props.quest.deletedAt}>
+                              {deletionTime(
+                                props.quest.deletedAt,
+                                props.referenceNow,
+                                props.timezone,
+                              )}
+                            </time>
+                          </>
+                        )}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
-              <p>You won’t be able to restore this task.</p>
+              <p>
+                {bulk && count > 1
+                  ? "These tasks will be permanently deleted. You won’t be able to restore them."
+                  : "You won’t be able to restore this task."}
+              </p>
             </div>
           </AlertDialogDescription>
           {error && <p role="alert">{error}</p>}
@@ -207,7 +256,11 @@ export function PermanentDeleteSheet({
             disabled={pending}
             onClick={confirm}
           >
-            {pending ? "Deleting…" : "Delete forever"}
+            {pending
+              ? "Deleting…"
+              : bulk && count > 1
+                ? "Delete all forever"
+                : "Delete forever"}
           </Button>
         </div>
       </AlertDialogContent>

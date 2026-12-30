@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ACTIVE_SESSIONS_CHANGED_EVENT } from "@/features/authentication/client/session-events"
 
-import { SecurityDataPanel } from "./security-data-panel"
+import { ProfileDataExperience } from "./profile-data-experience"
+import {
+  DeleteAccountCard,
+  SessionsCard,
+  SecurityDataPanel,
+} from "./security-data-panel"
 
 const mocks = vi.hoisted(() => ({
   clearPrivateOfflineData: vi.fn(async () => undefined),
@@ -13,11 +18,25 @@ const mocks = vi.hoisted(() => ({
   getActivePushSubscription: vi.fn(
     async (): Promise<PushSubscription | null> => null,
   ),
+  getOfflineStorageStatus: vi.fn(async () => ({
+    enabled: true,
+    locked: false,
+  })),
   listActiveSessionsAction: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
   replace: vi.fn(),
   supportsPushNotifications: vi.fn(() => true),
+  updateEmailRemindersAction: vi.fn(
+    async (input: { enabled: boolean; expectedVersion: number }) => ({
+      data: {
+        changedAt: "2026-08-24T09:18:00.000Z",
+        enabled: input.enabled,
+        version: input.expectedVersion + 1,
+      },
+      ok: true as const,
+    }),
+  ),
 }))
 
 vi.mock("next/navigation", () => ({
@@ -31,7 +50,10 @@ vi.mock("next/navigation", () => ({
 vi.mock(
   "@/features/authentication/application/account-security-actions",
   () => ({
-    deleteAccountAction: vi.fn(async () => null),
+    deleteAccountAction: vi.fn(async () => ({
+      ok: true,
+      data: { deleted: true },
+    })),
     exportAccountDataAction: vi.fn(async () => null),
     listActiveSessionsAction: mocks.listActiveSessionsAction,
     revokeSessionAction: vi.fn(async () => ({
@@ -48,7 +70,20 @@ vi.mock(
 
 vi.mock("@/features/offline/storage/offline-database", () => ({
   clearPrivateOfflineData: mocks.clearPrivateOfflineData,
+  getOfflineStorageStatus: mocks.getOfflineStorageStatus,
+  offlinePasscodeMinLength: 8,
+  offlineStorageChangedEvent: "storage-changed",
 }))
+
+vi.mock("@/features/reminders/application/actions", () => ({
+  updateEmailRemindersAction: mocks.updateEmailRemindersAction,
+}))
+
+const emailConsent = {
+  changedAt: null,
+  enabled: true,
+  version: 1,
+} as const
 
 vi.mock("@/features/reminders/components/automatic-push-enrollment", () => ({
   disablePushNotifications: mocks.disablePushNotifications,
@@ -92,6 +127,62 @@ describe("SecurityDataPanel sessions", () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
+  it("keeps each Profile data action in one row and preserves the confirmation steps", async () => {
+    const user = userEvent.setup()
+    render(
+      <ProfileDataExperience emailReminderConsent={emailConsent} hasPassword />,
+    )
+    expect(screen.queryByText(/Web push notifications/i)).toBeNull()
+    expect(
+      screen.getByRole("checkbox", { name: "Email reminders" }),
+    ).toBeChecked()
+    await user.click(screen.getByRole("button", { name: /Offline storage/ }))
+    expect(await screen.findByLabelText("Offline passcode")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /Download my data/ }))
+    expect(
+      await screen.findByRole("dialog", { name: "Prepare your data export?" }),
+    ).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    await user.click(
+      screen.getByRole("button", { name: /Reset tasks & progress/ }),
+    )
+    expect(screen.getByLabelText(/type reset to confirm/i)).toBeRequired()
+    await user.keyboard("{Escape}")
+    await user.click(screen.getByRole("button", { name: /Delete account/ }))
+    expect(screen.getByLabelText("Password")).toBeRequired()
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+  it("shows the current device first, updates the count and confirms global sign-out", async () => {
+    const user = userEvent.setup()
+    mocks.listActiveSessionsAction.mockResolvedValue({
+      ok: true,
+      data: [phoneSession, macSession],
+    })
+    render(
+      <SessionsCard
+        inProfileSheet
+        currentSessionId={macSession.id}
+        initialSessions={[macSession]}
+      />,
+    )
+    expect(screen.getByText("1 active session")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull()
+    act(() => window.dispatchEvent(new Event(ACTIVE_SESSIONS_CHANGED_EVENT)))
+    expect(await screen.findByText("2 active sessions")).toBeInTheDocument()
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent(
+      "Chrome on macOS",
+    )
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeEnabled()
+    await user.click(
+      screen.getByRole("button", { name: "Sign out of all devices" }),
+    )
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "including this one",
+    )
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+  })
   it("updates the device list when another device changes the account sessions", async () => {
     mocks.listActiveSessionsAction.mockResolvedValue({
       data: [macSession, phoneSession],
@@ -100,6 +191,7 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
       />,
     )
@@ -115,7 +207,7 @@ describe("SecurityDataPanel sessions", () => {
     expect(mocks.listActiveSessionsAction).toHaveBeenCalledOnce()
   })
 
-  it("excludes localhost sign-in tracks from active sessions", () => {
+  it("keeps loopback sessions visible without displaying their network addresses", () => {
     const localhostSession1 = {
       createdAt: "2026-08-27T19:00:00.000Z",
       expiresAt: "2026-09-03T19:00:00.000Z",
@@ -144,23 +236,21 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={realSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[localhostSession1, localhostSession2, realSession]}
       />,
     )
 
-    // Heading should only count the 1 real session
     const sessionsHeading = screen.getByRole("heading", {
       name: "Active sessions",
     })
     expect(
       sessionsHeading.parentElement?.querySelector("span"),
-    ).toHaveTextContent("1")
+    ).toHaveTextContent("3")
 
-    // The real session is shown
-    expect(screen.getByText("Chrome on macOS")).toBeInTheDocument()
+    expect(screen.getAllByText("Chrome on macOS")).toHaveLength(3)
     expect(screen.getByText("128.185.168.217")).toBeInTheDocument()
 
-    // Localhost sessions are not rendered
     expect(screen.queryByText("127.0.0.1")).not.toBeInTheDocument()
     expect(
       screen.queryByText("0000:0000:0000:0000:0000:0000:0000:0000"),
@@ -171,6 +261,7 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
       />,
     )
@@ -190,6 +281,7 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
       />,
     )
@@ -218,14 +310,17 @@ describe("SecurityDataPanel sessions", () => {
       }),
     ).toBeInTheDocument()
 
-    // Explicit Consent given timestamps
+    // Real consent state: email default since sign-up, offline from this
+    // device, push unavailable without a deployment key.
     expect(
-      screen.getByText(/Consent given: Aug 24, 2026 · 09:18 AM/i),
+      screen.getByText("On since you created your account"),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(/Consent given: Aug 24, 2026 · 10:04 AM/i),
+      await screen.findByText("Encrypted on this device"),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Consent not granted/i)).toBeInTheDocument()
+    expect(
+      screen.getByText("Not available in this deployment"),
+    ).toBeInTheDocument()
 
     // Cookies should NOT be here (they are separate)
     expect(screen.queryByText(/cookie preferences/i)).not.toBeInTheDocument()
@@ -265,6 +360,7 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
       />,
     )
@@ -281,11 +377,12 @@ describe("SecurityDataPanel sessions", () => {
     ).toBeInTheDocument()
   })
 
-  it("updates all three switches directly with centered animated status feedback", async () => {
+  it("persists the email reminder choice and shows when it changed", async () => {
     const user = userEvent.setup()
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
         pushPublicKey="test-public-key"
       />,
@@ -297,16 +394,67 @@ describe("SecurityDataPanel sessions", () => {
     })
     await user.click(email)
     await waitFor(() => expect(email).not.toBeChecked())
+    expect(mocks.updateEmailRemindersAction).toHaveBeenLastCalledWith({
+      enabled: false,
+      expectedVersion: 1,
+    })
     expect(
       screen.getByRole("status", { name: "Email reminders Withdrawn" }),
     ).toBeInTheDocument()
+    expect(screen.getByText(/Consent withdrawn: Aug 24, 2026/)).toBeVisible()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
 
     await user.click(email)
     await waitFor(() => expect(email).toBeChecked())
+    expect(mocks.updateEmailRemindersAction).toHaveBeenLastCalledWith({
+      enabled: true,
+      expectedVersion: 2,
+    })
     expect(
       screen.getByRole("status", { name: "Email reminders Enabled" }),
     ).toBeInTheDocument()
+  })
+
+  it("keeps the email switch unchanged when saving fails", async () => {
+    const user = userEvent.setup()
+    mocks.updateEmailRemindersAction.mockResolvedValueOnce({
+      error: { code: "CONFLICT", message: "Settings changed elsewhere." },
+      ok: false,
+    } as never)
+    render(
+      <SecurityDataPanel
+        currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
+        initialSessions={[macSession]}
+      />,
+    )
+    await user.click(screen.getByRole("tab", { name: /consent & data/i }))
+
+    const email = screen.getByRole("checkbox", {
+      name: "Toggle email reminders",
+    })
+    await user.click(email)
+
+    await waitFor(() =>
+      expect(mocks.updateEmailRemindersAction).toHaveBeenCalled(),
+    )
+    expect(email).toBeChecked()
+    expect(
+      screen.queryByRole("status", { name: "Email reminders Withdrawn" }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("updates push and device storage switches with status feedback", async () => {
+    const user = userEvent.setup()
+    render(
+      <SecurityDataPanel
+        currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
+        initialSessions={[macSession]}
+        pushPublicKey="test-public-key"
+      />,
+    )
+    await user.click(screen.getByRole("tab", { name: /consent & data/i }))
 
     const push = screen.getByRole("checkbox", {
       name: "Toggle web push notifications",
@@ -332,6 +480,7 @@ describe("SecurityDataPanel sessions", () => {
     const offline = screen.getByRole("checkbox", {
       name: "Toggle Encrypted Local Device Storage",
     })
+    await waitFor(() => expect(offline).toBeChecked())
     await user.click(offline)
     await waitFor(() => expect(offline).not.toBeChecked())
     expect(mocks.clearPrivateOfflineData).toHaveBeenCalledOnce()
@@ -340,11 +489,15 @@ describe("SecurityDataPanel sessions", () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
 
+    mocks.getOfflineStorageStatus.mockResolvedValueOnce({
+      enabled: false,
+      locked: false,
+    })
     await user.click(offline)
-    await waitFor(() => expect(offline).toBeChecked())
     expect(
-      screen.getByRole("status", { name: "Device storage Enabled" }),
+      await screen.findByLabelText("Create offline passcode"),
     ).toBeInTheDocument()
+    expect(offline).not.toBeChecked()
   })
 
   it("shows withdrawn directly when browser permission is declined", async () => {
@@ -353,6 +506,7 @@ describe("SecurityDataPanel sessions", () => {
     render(
       <SecurityDataPanel
         currentSessionId={macSession.id}
+        emailReminderConsent={emailConsent}
         initialSessions={[macSession]}
         pushPublicKey="test-public-key"
       />,
@@ -371,29 +525,12 @@ describe("SecurityDataPanel sessions", () => {
   })
 
   it("clears offline data and navigates to /sign-out?reason=deleted on successful deletion", async () => {
-    // The handleDeleted callback in DeleteAccountCard is tested here by rendering
-    // DeleteAccountDialog standalone and passing a spy as onDeleted. We verify
-    // that the card's handleDeleted (clearPrivateOfflineData + router.replace) is
-    // correctly composed by testing it as a standalone async function.
-    const { DeleteAccountDialog } = await import("./security-data-panel")
-
-    const handleDeleted = async () => {
-      await mocks.clearPrivateOfflineData()
-      mocks.replace("/sign-out?reason=deleted")
-    }
-
-    render(
-      <DeleteAccountDialog
-        hasPassword={false}
-        onClose={vi.fn()}
-        onDeleted={handleDeleted}
-      />,
-    )
-
-    await act(async () => {
-      await handleDeleted()
-    })
-
+    const user = userEvent.setup()
+    render(<DeleteAccountCard hasPassword={false} />)
+    await user.click(screen.getByRole("button", { name: "Delete my account" }))
+    await user.type(screen.getByLabelText(/type delete to confirm/i), "DELETE")
+    await user.click(screen.getByRole("button", { name: "Permanently delete" }))
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalled())
     expect(mocks.clearPrivateOfflineData).toHaveBeenCalledOnce()
     expect(mocks.replace).toHaveBeenCalledWith("/sign-out?reason=deleted")
     expect(mocks.push).not.toHaveBeenCalled()

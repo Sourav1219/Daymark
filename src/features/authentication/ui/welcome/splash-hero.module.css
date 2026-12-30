@@ -1,0 +1,760 @@
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 25%, #fff0d8 0%, transparent 34%),
+    radial-gradient(ellipse at 22% 42%, #e0edff 3%, transparent 54%),
+    linear-gradient(154deg, #d9e6ff 0%, #bccfff 52%, #cbd9ff 100%);
+}
+
+.hero {
+  display: grid;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-bottom: clamp(12px, 3.1vh, 25px);
+  color: #142954;
+}
+
+.stage {
+  min-width: 0;
+  min-height: 0;
+}
+
+.foxButton {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 38px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.foxButton:focus-visible {
+  outline: 2px solid #315dcb;
+  outline-offset: 3px;
+}
+
+.pose {
+  position: relative;
+  display: block;
+  width: 176px;
+  height: 190px;
+  transform-origin: 50% 95%;
+  pointer-events: none;
+}
+
+.shadow {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 130px;
+  height: 24px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(68 88 134 / 24%), transparent 71%);
+}
+
+.tagline {
+  margin: 0;
+  padding: 0 16px;
+  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
+  font-size: clamp(19px, 6vw, 27px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.figure {
+  position: relative;
+  display: block;
+  width: 176px;
+  height: 190px;
+  isolation: isolate;
+  --fur: #f69250;
+  --fur-shadow: #d85a39;
+  --cream: #fff0cf;
+  --ink: #37242d;
+}
+
+.tail,
+.body,
+.paw,
+.scarf,
+.ear,
+.head,
+.muzzle,
+.gaze,
+.nose,
+.smile,
+.blush,
+.wavePaw {
+  position: absolute;
+}
+
+.tail {
+  top: 112px;
+  left: 102px;
+  width: 90px;
+  height: 62px;
+  overflow: hidden;
+  transform: rotate(-33deg);
+  transform-origin: 9% 75%;
+  border-radius: 59% 38% 55% 44% / 55% 46% 55% 44%;
+  background: linear-gradient(
+    160deg,
+    #ffc17b,
+    var(--fur) 47%,
+    var(--fur-shadow) 90%
+  );
+  box-shadow:
+    inset 0 -5px 8px rgb(177 64 39 / 19%),
+    0 3px 7px rgb(136 71 69 / 13%);
+}
+
+.tail::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(165deg, #fff9e6, #ffe0aa);
+  clip-path: polygon(
+    75% 0,
+    100% 0,
+    100% 100%,
+    60% 100%,
+    69% 75%,
+    57% 76%,
+    66% 53%,
+    57% 54%,
+    70% 26%,
+    64% 27%
+  );
+  content: "";
+}
+
+.body {
+  top: 104px;
+  left: 39px;
+  width: 94px;
+  height: 75px;
+  border-radius: 44% 44% 38% 38% / 59% 59% 40% 40%;
+  background:
+    radial-gradient(ellipse at 47% 56%, var(--cream) 0 26%, transparent 27%),
+    radial-gradient(ellipse at 35% 0%, #ffc384, transparent 75%),
+    linear-gradient(157deg, var(--fur), var(--fur-shadow));
+  box-shadow:
+    inset 0 -5px 8px rgb(194 75 43 / 23%),
+    0 3px 6px rgb(115 61 66 / 13%);
+}
+
+.paw {
+  top: 155px;
+  width: 36px;
+  height: 26px;
+  border-radius: 55% 55% 40% 42%;
+  background: linear-gradient(160deg, #e38255, #b75237);
+  box-shadow: inset 0 2px 5px rgb(255 187 133 / 47%);
+}
+
+.paw::after {
+  position: absolute;
+  right: 8px;
+  bottom: 3px;
+  left: 8px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f2a67e;
+  content: "";
+}
+
+.leftPaw {
+  left: 32px;
+  transform: rotate(-17deg);
+}
+
+.rightPaw {
+  left: 98px;
+  transform: rotate(14deg);
+}
+
+.scarf {
+  top: 114px;
+  left: 53px;
+  display: grid;
+  width: 61px;
+  height: 33px;
+  justify-items: center;
+  padding-top: 9px;
+  transform: rotate(-7deg);
+  border-radius: 9px;
+  background: linear-gradient(145deg, #5a87fa, #2b4cb6 76%);
+  clip-path: polygon(0 0, 100% 0, 95% 40%, 65% 96%, 54% 100%, 44% 94%, 13% 47%);
+  color: #e2f5ff;
+}
+
+.ear {
+  top: 14px;
+  width: 48px;
+  height: 66px;
+  transform-origin: center 85%;
+  background: linear-gradient(132deg, #ffbc7e 0%, var(--fur) 46%, #ea7343);
+  box-shadow: inset 3px 2px 5px rgb(255 220 166 / 52%);
+  clip-path: polygon(
+    4% 100%,
+    6% 48%,
+    10% 23%,
+    15% 10%,
+    20% 4%,
+    27% 4%,
+    36% 9%,
+    58% 29%,
+    76% 54%,
+    92% 82%,
+    100% 100%
+  );
+}
+
+.ear::after {
+  position: absolute;
+  inset: 9px 9px 9px 7px;
+  background: linear-gradient(150deg, #ffc6ad, #da7068 84%);
+  clip-path: polygon(
+    4% 100%,
+    6% 53%,
+    11% 26%,
+    19% 9%,
+    26% 6%,
+    38% 14%,
+    58% 36%,
+    79% 65%,
+    99% 100%
+  );
+  content: "";
+}
+
+.leftEar {
+  --ear-angle: -15deg;
+  --ear-direction: 1;
+  left: 24px;
+  transform: rotate(var(--ear-angle));
+}
+
+.rightEar {
+  --ear-angle: 16deg;
+  --ear-direction: -1;
+  left: 101px;
+  transform: rotate(var(--ear-angle)) scaleX(var(--ear-direction));
+}
+
+.head {
+  top: 44px;
+  left: 23px;
+  width: 127px;
+  height: 84px;
+  border-radius: 46% 49% 49% 48% / 54% 53% 47% 45%;
+  background:
+    radial-gradient(ellipse at 32% 12%, #ffc585, transparent 70%),
+    linear-gradient(163deg, var(--fur) 34%, #ef8150 70%, #e76643);
+  box-shadow: inset 0 2px 4px rgb(255 220 166 / 47%);
+}
+
+.head::before {
+  position: absolute;
+  top: 3px;
+  left: 41px;
+  width: 35px;
+  height: 25px;
+  transform: rotate(-12deg);
+  background: #ffbd7b;
+  clip-path: polygon(
+    2% 0,
+    67% 0,
+    50% 27%,
+    100% 11%,
+    75% 66%,
+    32% 100%,
+    45% 66%,
+    10% 75%,
+    25% 37%
+  );
+  content: "";
+}
+
+.muzzle {
+  inset: 36px -1px 2px;
+}
+
+.muzzle::before,
+.muzzle::after {
+  position: absolute;
+  top: 1px;
+  width: 68px;
+  height: 43px;
+  border-radius: 48% 54% 43% 49%;
+  background: linear-gradient(154deg, #fff7e1 9%, #ffebc5 73%);
+  content: "";
+}
+
+.muzzle::before {
+  left: 0;
+  transform: rotate(17deg);
+}
+
+.muzzle::after {
+  right: 0;
+  transform: rotate(-17deg);
+}
+
+.gaze {
+  inset: 0;
+}
+
+.eyes {
+  position: absolute;
+  top: 28px;
+  right: 27px;
+  left: 27px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.eye {
+  display: block;
+  width: 17px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #523240, var(--ink) 63%);
+  box-shadow: 0 1px 1px #a44a3c33;
+}
+
+.eye::before,
+.eye::after {
+  display: block;
+  border-radius: 50%;
+  background: #fff9f2;
+  content: "";
+}
+
+.eye::before {
+  width: 6px;
+  height: 6px;
+  margin: 4px 0 0 4px;
+}
+
+.eye::after {
+  width: 3px;
+  height: 3px;
+  margin: 4px 0 0 10px;
+  opacity: 0.62;
+}
+
+.nose {
+  top: 48px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 10px;
+  border-radius: 50% 48% 76% 75%;
+  background: linear-gradient(#6a4345, var(--ink));
+}
+
+.smile {
+  top: 58px;
+  left: calc(50% - 10px);
+  width: 20px;
+  height: 10px;
+  border-bottom: 2px solid #794b49;
+  border-radius: 0 0 50% 50%;
+}
+
+.blush {
+  top: 55px;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.blush::before,
+.blush::after {
+  width: 15px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f1958d77;
+  content: "";
+}
+
+.wavePaw {
+  top: 131px;
+  right: 47px;
+  width: 29px;
+  height: 18px;
+  transform: rotate(-23deg);
+  transform-origin: 4px center;
+  border-radius: 55% 62% 61% 47%;
+  background: linear-gradient(155deg, #f39b64, #d06b47 78%);
+  box-shadow: inset 0 1px 1px #ffc28c96;
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .foxButton .tail,
+  .foxButton .ear {
+    transition: transform 0.33s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .foxButton:hover .tail {
+    transform: rotate(-42deg);
+  }
+
+  .foxButton:hover .ear {
+    transform: rotate(calc(var(--ear-angle) * 0.65))
+      scaleX(var(--ear-direction));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Layered idle: chest leads the breath, head and scarf follow a beat later,
+     and slower, unrelated cycles (sway, ear flicks, tail) keep it from looping
+     visibly. Individual transform properties are used so these never fight
+     the hover / wag transforms above. */
+  .foxButton .body {
+    transform-origin: 50% 100%;
+    animation: fox-chest 4.2s infinite;
+  }
+
+  .foxButton .scarf {
+    transform-origin: 50% 0;
+    animation: fox-scarf 4.2s -3.95s infinite;
+  }
+
+  .foxButton .head {
+    transform-origin: 50% 92%;
+    animation:
+      fox-head-breathe 4.2s -3.9s infinite,
+      fox-head-sway 11.5s ease-in-out infinite;
+  }
+
+  .foxButton .leftEar {
+    animation: fox-ear-flick-left 9.3s -2s infinite;
+  }
+
+  .foxButton .rightEar {
+    animation: fox-ear-flick-right 13.1s -7s infinite;
+  }
+
+  .foxButton .tail {
+    animation: fox-tail-idle 5.8s ease-in-out infinite;
+  }
+
+  .foxButton .shadow {
+    animation: fox-shadow 4.2s infinite;
+  }
+
+  .foxButton:not([data-reacting]) .eyes {
+    animation: fox-blink 7s ease-in-out infinite;
+  }
+
+  .foxButton[data-reacting] .tail {
+    animation: fox-wag 0.56s ease-in-out;
+  }
+}
+
+/* Inhale (0-38%), a brief hold, then a slower, softer exhale. */
+@keyframes fox-chest {
+  0%,
+  100% {
+    scale: 1 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.35, 1);
+  }
+
+  38% {
+    scale: 1.05 1.09;
+    animation-timing-function: linear;
+  }
+
+  46% {
+    scale: 1.05 1.09;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+}
+
+@keyframes fox-scarf {
+  0%,
+  100% {
+    translate: 0 0;
+    rotate: 0deg;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.35, 1);
+  }
+
+  38%,
+  46% {
+    translate: 0 -4px;
+    rotate: -2.5deg;
+  }
+
+  46% {
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+}
+
+@keyframes fox-head-breathe {
+  0%,
+  100% {
+    translate: 0 0;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.35, 1);
+  }
+
+  38%,
+  46% {
+    translate: 0 -5px;
+  }
+
+  46% {
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+}
+
+@keyframes fox-head-sway {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+
+  27% {
+    rotate: -3.2deg;
+  }
+
+  58% {
+    rotate: 2.6deg;
+  }
+
+  82% {
+    rotate: -0.8deg;
+  }
+}
+
+@keyframes fox-ear-flick-left {
+  0%,
+  86%,
+  100% {
+    rotate: 0deg;
+  }
+
+  89% {
+    rotate: -12deg;
+  }
+
+  92% {
+    rotate: 4deg;
+  }
+
+  95% {
+    rotate: -6deg;
+  }
+}
+
+@keyframes fox-ear-flick-right {
+  0%,
+  72%,
+  100% {
+    rotate: 0deg;
+  }
+
+  75% {
+    rotate: 14deg;
+  }
+
+  78% {
+    rotate: -3deg;
+  }
+}
+
+@keyframes fox-tail-idle {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+
+  35% {
+    rotate: 10deg;
+  }
+
+  70% {
+    rotate: -7deg;
+  }
+}
+
+@keyframes fox-shadow {
+  0%,
+  100% {
+    scale: 1 1;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.35, 1);
+  }
+
+  38%,
+  46% {
+    scale: 1.1 1.12;
+    opacity: 0.8;
+  }
+
+  46% {
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+}
+
+@keyframes fox-blink {
+  0%,
+  29%,
+  31.6%,
+  77%,
+  80%,
+  100% {
+    transform: scaleY(1);
+  }
+
+  30.1%,
+  78.2% {
+    transform: scaleY(0.13);
+  }
+}
+
+@keyframes fox-wag {
+  28%,
+  72% {
+    transform: rotate(-47deg);
+  }
+
+  49% {
+    transform: rotate(-24deg);
+  }
+}
+
+.headGroup {
+  display: contents;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .figure[data-peeking] .rightEar {
+    animation: fox-ear-flick-right 1.55s 0.1s ease-in-out;
+  }
+  .figure[data-peeking] .leftEar {
+    animation: fox-ear-flick-left 1.8s 0.1s ease-in-out;
+  }
+
+  /* Pivot the face and ears together at the scarf, independently of the paws. */
+  .figure[data-waving] .headGroup {
+    display: block;
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 63%;
+    animation:
+      fox-cheer 3s 1.05s ease-in-out,
+      fox-head-breathe 3.8s 4.05s ease-in-out infinite;
+  }
+  .figure[data-waving] .tail {
+    translate: 12px -10px;
+    animation: fox-wag 1.55s 1.3s ease-in-out 4;
+  }
+  .figure[data-waving] .wavePaw {
+    animation: toss 930ms 360ms ease-in-out both;
+  }
+  .figure[data-waving] .rightEar {
+    animation: fox-ear-flick-right 2.8s 0.22s 2;
+  }
+  .figure[data-waving] .leftEar {
+    animation: fox-ear-flick-left 3.6s 2;
+  }
+  .figure[data-waving] .smile {
+    transform-origin: top center;
+    animation: fox-grin 1.35s 1.15s ease-in-out;
+  }
+}
+
+@keyframes fox-cheer {
+  12% {
+    transform: translateY(3px) rotate(-3deg);
+  }
+  25% {
+    transform: translateY(-7px) rotate(-9deg);
+  }
+  44% {
+    transform: translateY(-3px) rotate(-7deg);
+  }
+  63% {
+    transform: translateY(-5px) rotate(5deg);
+  }
+  76% {
+    transform: translateY(2px) rotate(2deg);
+  }
+  87% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes fox-grin {
+  15% {
+    scale: 0.9 0.55;
+  }
+  46% {
+    scale: 1.12 1.2;
+  }
+}
+
+@keyframes toss {
+  20%,
+  65% {
+    transform: rotate(-59deg);
+  }
+  42% {
+    transform: rotate(-8deg);
+  }
+  82% {
+    transform: rotate(-38deg);
+  }
+}
+
+.figure[data-animated-face] .tail,
+.figure[data-celebrating] .tail {
+  left: 115px;
+  transform-origin: 12% 55%;
+}
+.figure[data-animated-face] .headGroup,
+.figure[data-celebrating] .headGroup {
+  position: absolute;
+  display: block;
+  inset: 0;
+  transform-origin: 50% 65%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .figure[data-celebrating] .tail {
+    animation: happy-tail 1.35s 0.4s ease-in-out 3;
+  }
+  .figure[data-celebrating] .headGroup {
+    animation: happy-tilt 2.4s 0.6s ease-in-out both;
+  }
+}
+@keyframes happy-tail {
+  25% {
+    transform: rotate(-24deg);
+  }
+  75% {
+    transform: rotate(-43deg);
+  }
+}
+@keyframes happy-tilt {
+  18% {
+    transform: rotate(-4deg);
+  }
+  38% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(7deg);
+  }
+}

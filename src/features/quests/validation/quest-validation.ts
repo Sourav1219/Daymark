@@ -16,6 +16,7 @@ import {
   RecurrenceRuleError,
 } from "@/features/reminders/domain/recurrence"
 import {
+  formatZonedLocalInput,
   isSameZonedDate,
   parseZonedLocalDateTime,
 } from "@/features/reminders/domain/timezone"
@@ -280,6 +281,100 @@ export type QuestTransitionCommand = z.output<typeof questTransitionSchema>
 export type RestoreQuestScheduleCommand = z.output<
   typeof restoreQuestScheduleSchema
 >
+/** A task back from Trash: a window later today, or "Anytime today" (no
+ * start, due at the last minute of the day). */
+export type RestoreQuestCommand = Omit<RestoreQuestScheduleCommand, "startAt"> &
+  Readonly<{ startAt: Date | null }>
+
+/**
+ * Restoring from Trash. Both times left empty means "Anytime today": the
+ * task has no start and is due at 23:59 today, so it still counts as missed
+ * if it isn't done by midnight.
+ */
+export function parseRestoreQuest(
+  input: Readonly<Record<string, unknown>>,
+  timezone: string,
+  now: Date = new Date(),
+):
+  | Readonly<{ data: RestoreQuestCommand; success: true }>
+  | Readonly<{ fieldErrors: Record<string, string[]>; success: false }> {
+  if (input.startAt === "" && input.dueAt === "") {
+    const anytime = rescheduleAnytimeSchema.safeParse(input)
+    const today = formatZonedLocalInput(now, timezone).slice(0, 10)
+    const dayEnd = parseZonedLocalDateTime(`${today}T23:59`, timezone)
+    if (!anytime.success || !dayEnd || dayEnd.getTime() <= now.getTime()) {
+      return { fieldErrors: {}, success: false }
+    }
+    return {
+      data: {
+        dueAt: dayEnd,
+        expectedVersion: anytime.data.expectedVersion,
+        questId: anytime.data.questId,
+        startAt: null,
+      },
+      success: true,
+    }
+  }
+  const timed = parseRestoreQuestSchedule(input, timezone, now, {
+    sameDayOnly: true,
+  })
+  return timed.success
+    ? { data: timed.data, success: true }
+    : {
+        fieldErrors: timed.error.flatten().fieldErrors as Record<
+          string,
+          string[]
+        >,
+        success: false,
+      }
+}
+
+/** A missed task moved to a new time, or to Anytime (no times at all). */
+export type RescheduleQuestCommand = Omit<
+  RestoreQuestScheduleCommand,
+  "dueAt" | "startAt"
+> &
+  Readonly<{ dueAt: Date | null; startAt: Date | null }>
+
+const rescheduleAnytimeSchema = z
+  .object({
+    dueAt: z.literal(""),
+    expectedVersion: z.coerce.number().int().positive(),
+    questId: z.uuid(),
+    startAt: z.literal(""),
+  })
+  .strict()
+
+/**
+ * Rescheduling a missed task: either a future window, as when restoring,
+ * or Anytime, sent as both times left empty.
+ */
+export function parseRescheduleQuest(
+  input: Readonly<Record<string, unknown>>,
+  timezone: string,
+  now: Date = new Date(),
+):
+  | Readonly<{ data: RescheduleQuestCommand; success: true }>
+  | Readonly<{ success: false }> {
+  if (input.startAt === "" && input.dueAt === "") {
+    const anytime = rescheduleAnytimeSchema.safeParse(input)
+    return anytime.success
+      ? {
+          data: {
+            dueAt: null,
+            expectedVersion: anytime.data.expectedVersion,
+            questId: anytime.data.questId,
+            startAt: null,
+          },
+          success: true,
+        }
+      : { success: false }
+  }
+  const timed = parseRestoreQuestSchedule(input, timezone, now)
+  return timed.success
+    ? { data: timed.data, success: true }
+    : { success: false }
+}
 export type QuestReorderCommand = z.output<typeof questReorderSchema>
 
 function zonedFormDate(value: unknown, timezone: string): unknown {

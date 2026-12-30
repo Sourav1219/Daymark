@@ -264,7 +264,7 @@ export async function buildAccountExportPdf(
   })
   drawWrapped(
     state,
-    "A readable companion to your complete JSON archive, covering your account, work, sessions, sharing, and consent records.",
+    "A readable companion to your JSON archive, covering your account, work, sessions, sharing, and consent records.",
     {
       color: muted,
       maxWidth: contentWidth - 36,
@@ -324,6 +324,11 @@ export async function buildAccountExportPdf(
     ["taskLabels", "Task label links"],
   ]
 
+  if (array(metadata.partialSections).length)
+    drawWrapped(
+      state,
+      "This PDF is a partial summary. Download JSON for the full records.",
+    )
   drawSectionTitle(state, "Archive overview")
   for (const [key, label] of sectionLabels) {
     drawWrapped(state, `${label}: ${array(payload[key]).length}`, {

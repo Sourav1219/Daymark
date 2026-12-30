@@ -63,12 +63,12 @@ describe("TermsExperience", () => {
     expect(screen.getByText("Changes and general terms")).toBeVisible()
   })
 
-  it("filters clauses when clicking category tabs", async () => {
+  it("filters clauses when choosing a category", async () => {
     const user = userEvent.setup()
     const { container } = render(<TermsExperience />)
 
     // Click "Content & Conduct (3)"
-    const contentTab = screen.getByRole("tab", {
+    const contentTab = screen.getByRole("button", {
       name: /content & conduct/i,
     })
     await user.click(contentTab)
@@ -81,12 +81,37 @@ describe("TermsExperience", () => {
     expect(screen.queryByText("Agreement and operator")).not.toBeInTheDocument()
 
     // Click "All (13)"
-    const allTab = screen.getByRole("tab", { name: /all \(13\)/i })
+    const allTab = screen.getByRole("button", { name: /all \(13\)/i })
     await user.click(allTab)
 
     cards = container.querySelectorAll(".terms-clause-card")
     expect(cards).toHaveLength(13)
     expect(screen.getByText("Agreement and operator")).toBeVisible()
+  })
+
+  it("expands and collapses only the filtered clauses", async () => {
+    const user = userEvent.setup()
+    const { container } = render(<TermsExperience />)
+    expect(container.querySelectorAll("details[open]")).toHaveLength(1)
+    await user.click(screen.getByRole("button", { name: /content & conduct/i }))
+    await user.click(screen.getByRole("button", { name: "Expand all" }))
+    expect(container.querySelectorAll("details[open]")).toHaveLength(3)
+    await user.click(screen.getByRole("button", { name: "Collapse all" }))
+    expect(container.querySelectorAll("details[open]")).toHaveLength(0)
+    await user.click(screen.getByRole("button", { name: "All (13)" }))
+    expect(container.querySelectorAll("details[open]")).toHaveLength(1)
+    await user.click(screen.getByText("Eligibility"))
+    expect(container.querySelectorAll("details[open]")).toHaveLength(2)
+  })
+
+  it("keeps the rendered layout while loading and prevents interaction", () => {
+    const { container, rerender } = render(<TermsExperience loading />)
+    const frame = container.querySelector(".device-frame")!
+    expect(frame).toHaveAttribute("inert")
+    const initial = frame.innerHTML
+    rerender(<TermsExperience />)
+    expect(frame).not.toHaveAttribute("inert")
+    expect(frame.innerHTML).toBe(initial)
   })
 
   it("copies the legal email to clipboard when clicking 'Copy email'", async () => {

@@ -1,37 +1,102 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { Popover } from "radix-ui"
 import {
-  BookOpen,
-  BriefcaseBusiness,
-  Check,
   ChevronDown,
-  House,
+  Tag,
+  Flag,
   Search,
-  Sparkles,
+  SlidersHorizontal,
   X,
-  type LucideIcon,
 } from "lucide-react"
-import {
-  typeLabels,
-  type TaskType,
-} from "@/features/quests/domain/classification"
+import { typeLabels } from "@/features/quests/domain/classification"
 import type { QuestPriority } from "@/features/quests/domain/types"
 import type { HomeFacets, HomeFilters } from "@/features/today/types"
 
-export const taskTypeIcons: Record<TaskType, LucideIcon> = {
-  personal: House,
-  work: BriefcaseBusiness,
-  study: BookOpen,
-  custom: Sparkles,
-}
+/** Most urgent first in the filter card. */
+const priorityOrder: readonly QuestPriority[] = [
+  "critical",
+  "high",
+  "medium",
+  "low",
+]
 
 const priorityLabels: Record<QuestPriority, string> = {
   low: "Low",
   medium: "Medium",
   high: "High",
   critical: "Critical",
+}
+
+function PriorityFlag({ priority }: { priority: QuestPriority }) {
+  return (
+    <Flag
+      aria-hidden="true"
+      className="home-filter-flag"
+      data-priority={priority}
+      size={15}
+    />
+  )
+}
+
+function FilterPicker({
+  label,
+  value,
+  marker,
+  onClear,
+  children,
+}: {
+  label: "Type" | "Priority"
+  value: string | null
+  marker: ReactNode
+  onClear: () => void
+  children: ReactNode[]
+}) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const isType = label === "Type"
+  const Icon = isType ? Tag : Flag
+  return (
+    <Popover.Root>
+      <Popover.Anchor asChild>
+        <div className="home-filter-picker" data-active={Boolean(value)}>
+          <Popover.Trigger
+            disabled={children.length === 0}
+            ref={trigger}
+            aria-label={value ? `${label}, ${value}` : label}
+          >
+            {value ? marker : <Icon aria-hidden="true" />}
+            <span className="home-filter-value">{value ?? label}</span>
+            {!value && <ChevronDown aria-hidden="true" />}
+          </Popover.Trigger>
+          {value && (
+            <button
+              type="button"
+              aria-label={`Remove ${value} filter`}
+              onClick={() => {
+                trigger.current?.focus({ preventScroll: true })
+                onClear()
+              }}
+            >
+              <X aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </Popover.Anchor>
+      <Popover.Content
+        className="home-filter-options"
+        aria-label={label}
+        align={isType ? "start" : "end"}
+        sideOffset={7}
+        collisionPadding={8}
+      >
+        <div role="group" aria-label={isType ? "Task type" : "Priority"}>
+          {children}
+        </div>
+      </Popover.Content>
+    </Popover.Root>
+  )
 }
 
 export function TodayFilters({
@@ -54,8 +119,8 @@ export function TodayFilters({
   filters?: HomeFilters
   onChange?: (filters: HomeFilters) => void
 }>) {
-  const [panel, setPanel] = useState<"type" | "priority" | null>(null)
-  const [searchOpen, setSearchOpen] = useState(Boolean(filters.search?.trim()))
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [open, setOpen] = useState(Boolean(filters.search?.trim()))
   const [searchDraft, setSearchDraft] = useState(filters.search ?? "")
   const searchInputRef = useRef<HTMLInputElement>(null)
   const searchTriggerRef = useRef<HTMLButtonElement>(null)
@@ -69,16 +134,14 @@ export function TodayFilters({
       if (filters.search?.trim()) {
         // External filter changes intentionally synchronize this controlled UI state.
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setSearchOpen(true)
-      } else if (filters.search === undefined) {
-        setSearchOpen(false)
+        setOpen(true)
       }
     }
   }, [filters.search])
 
   useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus()
-  }, [searchOpen])
+    if (open) searchInputRef.current?.focus()
+  }, [open])
 
   function applySearch(term: string) {
     const clean = term.trim()
@@ -109,278 +172,258 @@ export function TodayFilters({
     searchInputRef.current?.focus()
   }
 
-  function closeSearch() {
-    setSearchOpen(false)
+  // The input stays mounted so a second tap can reverse the glide in place.
+  function closeTray() {
+    searchTriggerRef.current?.focus({ preventScroll: true })
+    setOpen(false)
+    setFiltersOpen(false)
     setSearchDraft("")
     lastEmittedSearch.current = undefined
     onChange?.({
       ...filters,
       search: undefined,
     })
-    requestAnimationFrame(() => searchTriggerRef.current?.focus())
+  }
+
+  const hasFilters = filters.taskType !== "any" || filters.priority !== "any"
+  const typeLabel =
+    filters.taskType === "any"
+      ? null
+      : filters.taskType === "custom"
+        ? (filters.customType ?? "Custom")
+        : typeLabels[filters.taskType]
+  const showCard = open && filtersOpen
+
+  function clearFilters() {
+    onChange?.({
+      ...filters,
+      customType: null,
+      taskType: "any",
+      priority: "any",
+    })
   }
 
   return (
-    <div className="home-filters">
-      <nav
-        aria-label="Filter tasks"
-        className="today-chips home-filter-chips"
-        data-search-open={searchOpen}
+    <div className="home-filters" data-open={open}>
+      {/* Open: the search field takes the lists' place in the same row. */}
+      <div
+        className="home-search-field"
+        inert={!open}
+        aria-hidden={!open}
+        onClick={() => searchInputRef.current?.focus()}
       >
-        <div
-          aria-hidden={searchOpen}
-          className="home-filter-chips__controls"
-          inert={searchOpen}
-        >
-          <button
-            className="today-chip"
-            data-active={
-              filters.taskType === "any" &&
-              filters.priority === "any" &&
-              filters.labelId === "any" &&
-              !filters.search?.trim()
+        <Search aria-hidden="true" className="home-search-field__icon" />
+        <input
+          aria-label="Search tasks"
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          className="home-search-field__input"
+          onChange={(event) => handleDraftChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              applySearch(searchDraft)
             }
-            onClick={() => {
-              setSearchOpen(false)
-              setSearchDraft("")
-              onChange?.({
-                customType: null,
-                taskType: "any",
-                priority: "any",
-                labelId: "any",
-                search: undefined,
-              })
+            if (event.key === "Escape") {
+              event.preventDefault()
+              closeTray()
+            }
+          }}
+          placeholder="Search tasks"
+          ref={searchInputRef}
+          spellCheck={false}
+          type="search"
+          value={searchDraft}
+        />
+        {searchDraft ? (
+          <button
+            aria-label="Clear search"
+            className="home-search-field__clear"
+            onClick={(event) => {
+              event.stopPropagation()
+              handleClear()
             }}
             type="button"
           >
-            All
+            <X aria-hidden="true" />
           </button>
-          <button
-            aria-controls="home-type-options"
-            aria-expanded={panel === "type"}
-            className="today-chip home-filter-chip"
-            data-kind="type"
-            data-type={
-              filters.taskType === "any" ? undefined : filters.taskType
-            }
-            onClick={() => setPanel(panel === "type" ? null : "type")}
-            type="button"
-          >
-            {filters.taskType === "any"
-              ? "Type"
-              : filters.taskType === "custom"
-                ? (filters.customType ?? "Custom")
-                : typeLabels[filters.taskType]}
-            <ChevronDown aria-hidden="true" />
-          </button>
-          <button
-            aria-controls="home-priority-options"
-            aria-expanded={panel === "priority"}
-            className="today-chip home-filter-chip"
-            data-kind="priority"
-            data-priority={
-              filters.priority === "any" ? undefined : filters.priority
-            }
-            onClick={() => setPanel(panel === "priority" ? null : "priority")}
-            type="button"
-          >
-            {filters.priority === "any"
-              ? "Priority"
-              : priorityLabels[filters.priority]}
-            <ChevronDown aria-hidden="true" />
-          </button>
-        </div>
+        ) : null}
         <button
-          aria-hidden={searchOpen}
-          aria-label="Search tasks"
-          className="today-chip home-search-chip"
-          id="home-search-trigger"
-          inert={searchOpen}
-          onClick={() => {
-            setPanel(null)
-            setSearchOpen(true)
+          aria-controls="home-filter-card"
+          aria-expanded={filtersOpen}
+          aria-label="Filters"
+          className="home-filter-button"
+          data-active={hasFilters || undefined}
+          onClick={(event) => {
+            event.stopPropagation()
+            setFiltersOpen(!filtersOpen)
           }}
-          ref={searchTriggerRef}
           type="button"
         >
-          <Search aria-hidden="true" />
+          <SlidersHorizontal aria-hidden="true" />
         </button>
-        <div
-          aria-hidden={!searchOpen}
-          className="home-search-bar-slot"
-          inert={!searchOpen}
-        >
-          <div className="home-search-bar-wrap">
-            <div
-              className="home-search-field"
-              onClick={() => searchInputRef.current?.focus()}
-            >
-              <Search aria-hidden="true" className="home-search-field__icon" />
-              <input
-                aria-label="Search tasks"
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect="off"
-                className="home-search-field__input"
-                onChange={(event) => handleDraftChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault()
-                    applySearch(searchDraft)
-                  }
-                  if (event.key === "Escape") {
-                    event.preventDefault()
-                    closeSearch()
-                  }
-                }}
-                placeholder="Search by title, tag, or description…"
-                ref={searchInputRef}
-                spellCheck={false}
-                type="search"
-                value={searchDraft}
-              />
-              {searchDraft ? (
-                <button
-                  aria-label="Clear search"
-                  className="home-search-field__clear"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    handleClear()
-                  }}
-                  type="button"
-                >
-                  <X aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
-            <button
-              aria-label="Close search"
-              className="home-search-cancel-btn"
-              onClick={closeSearch}
-              type="button"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      </nav>
-      {panel === "type" ? (
+      </div>
+      <button
+        aria-expanded={open}
+        aria-label={open ? "Close search" : "Search and filter tasks"}
+        className="home-filter-toggle"
+        data-active={hasFilters || undefined}
+        id="home-search-trigger"
+        onClick={() => {
+          if (open) closeTray()
+          else setOpen(true)
+        }}
+        ref={searchTriggerRef}
+        type="button"
+      >
+        <X aria-hidden="true" />
+        {hasFilters && !open ? (
+          <span aria-hidden="true" className="home-filter-toggle__dot" />
+        ) : null}
+      </button>
+      {showCard ? (
         <section
-          aria-label="Task type"
-          className="home-choice-panel"
-          data-kind="type"
-          id="home-type-options"
+          aria-label="Filters"
+          className="home-filter-card"
+          id="home-filter-card"
         >
-          <div className="home-choice-panel__heading">
-            <span>Task type</span>
-            <button
-              aria-label="Close filters"
-              onClick={() => setPanel(null)}
-              type="button"
+          {!hasFilters && !facets.types.length && !facets.priorities.length && (
+            <p className="home-filter-card__empty">
+              Give a task a type or priority to filter by it.
+            </p>
+          )}
+          {facets.types.length > 0 || typeLabel ? (
+            <FilterPicker
+              label="Type"
+              value={typeLabel}
+              marker={
+                <span
+                  aria-hidden="true"
+                  className="home-filter-dot"
+                  data-type={filters.taskType}
+                />
+              }
+              onClear={() =>
+                onChange?.({ ...filters, taskType: "any", customType: null })
+              }
             >
-              <X aria-hidden="true" />
-            </button>
-          </div>
-          <div className="home-choice-grid">
-            <button
-              aria-pressed={filters.taskType === "any"}
-              onClick={() => {
-                onChange?.({
-                  ...filters,
-                  customType: null,
-                  taskType: "any",
-                })
-                setPanel(null)
-              }}
-              type="button"
+              {facets.types.map((facet) => {
+                const label =
+                  facet.taskType === "custom"
+                    ? (facet.customType ?? "Custom")
+                    : typeLabels[facet.taskType]
+                const picked =
+                  filters.taskType === facet.taskType &&
+                  (facet.taskType !== "custom" ||
+                    filters.customType === facet.customType)
+                return (
+                  <Popover.Close
+                    aria-pressed={picked}
+                    key={`${facet.taskType}:${facet.customType ?? ""}`}
+                    onClick={() =>
+                      onChange?.(
+                        picked
+                          ? { ...filters, customType: null, taskType: "any" }
+                          : {
+                              ...filters,
+                              customType:
+                                facet.taskType === "custom"
+                                  ? facet.customType
+                                  : null,
+                              taskType: facet.taskType,
+                            },
+                      )
+                    }
+                    type="button"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="home-filter-dot"
+                      data-type={facet.taskType}
+                    />
+                    {label}
+                  </Popover.Close>
+                )
+              })}
+            </FilterPicker>
+          ) : null}
+          {facets.priorities.length > 0 || filters.priority !== "any" ? (
+            <FilterPicker
+              label="Priority"
+              value={
+                filters.priority === "any"
+                  ? null
+                  : priorityLabels[filters.priority]
+              }
+              marker={
+                filters.priority !== "any" && (
+                  <PriorityFlag priority={filters.priority} />
+                )
+              }
+              onClear={() => onChange?.({ ...filters, priority: "any" })}
             >
-              <Check aria-hidden="true" />
-              Any
-            </button>
-            {facets.types.map((facet) => {
-              const Icon = taskTypeIcons[facet.taskType]
-              const label =
-                facet.taskType === "custom"
-                  ? (facet.customType ?? "Custom")
-                  : typeLabels[facet.taskType]
-              return (
-                <button
-                  aria-pressed={
-                    filters.taskType === facet.taskType &&
-                    (facet.taskType !== "custom" ||
-                      filters.customType === facet.customType)
-                  }
-                  data-type={facet.taskType}
-                  key={`${facet.taskType}:${facet.customType ?? ""}`}
-                  onClick={() => {
-                    onChange?.({
-                      ...filters,
-                      customType:
-                        facet.taskType === "custom" ? facet.customType : null,
-                      taskType: facet.taskType,
-                    })
-                    setPanel(null)
-                  }}
-                  type="button"
-                >
-                  <Icon aria-hidden="true" />
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-          <p>Choose a type to filter your tasks</p>
+              {priorityOrder
+                .filter((priority) => facets.priorities.includes(priority))
+                .map((priority) => {
+                  const picked = filters.priority === priority
+                  return (
+                    <Popover.Close
+                      aria-pressed={picked}
+                      key={priority}
+                      onClick={() =>
+                        onChange?.({
+                          ...filters,
+                          priority: picked ? "any" : priority,
+                        })
+                      }
+                      type="button"
+                    >
+                      <PriorityFlag priority={priority} />
+                      {priorityLabels[priority]}
+                    </Popover.Close>
+                  )
+                })}
+            </FilterPicker>
+          ) : null}
         </section>
       ) : null}
-      {panel === "priority" ? (
-        <section
-          aria-label="Priority"
-          className="home-choice-panel"
-          data-kind="priority"
-          id="home-priority-options"
+      {hasFilters && !showCard ? (
+        <div
+          aria-label="Active filters"
+          className="home-filter-applied"
+          role="group"
         >
-          <div className="home-choice-panel__heading">
-            <span>Priority</span>
+          {typeLabel ? (
             <button
-              aria-label="Close filters"
-              onClick={() => setPanel(null)}
+              aria-label={`Remove ${typeLabel} filter`}
+              onClick={() =>
+                onChange?.({ ...filters, customType: null, taskType: "any" })
+              }
               type="button"
             >
+              {typeLabel}
               <X aria-hidden="true" />
             </button>
-          </div>
-          <div className="home-choice-grid">
+          ) : null}
+          {filters.priority !== "any" ? (
             <button
-              aria-pressed={filters.priority === "any"}
-              onClick={() => {
-                onChange?.({
-                  ...filters,
-                  priority: "any",
-                })
-                setPanel(null)
-              }}
+              aria-label={`Remove ${priorityLabels[filters.priority]} filter`}
+              onClick={() => onChange?.({ ...filters, priority: "any" })}
               type="button"
             >
-              <Check aria-hidden="true" />
-              Any
+              {priorityLabels[filters.priority]}
+              <X aria-hidden="true" />
             </button>
-            {facets.priorities.map((priority) => (
-              <button
-                aria-pressed={filters.priority === priority}
-                data-priority={priority}
-                key={priority}
-                onClick={() => {
-                  onChange?.({ ...filters, priority })
-                  setPanel(null)
-                }}
-                type="button"
-              >
-                {priorityLabels[priority]}
-              </button>
-            ))}
-          </div>
-          <p>Choose a priority to filter your tasks</p>
-        </section>
+          ) : null}
+          <button
+            className="home-filter-applied__clear"
+            onClick={clearFilters}
+            type="button"
+          >
+            Clear
+          </button>
+        </div>
       ) : null}
       {labels.length > 0 ? (
         <nav aria-label="Filter by label" className="home-labels">

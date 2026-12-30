@@ -11,6 +11,7 @@ export type ReminderView = Readonly<{
   id: string
   questId: string
   questTitle: string
+  held?: boolean
   remindAt: string
   status: ReminderStatus
   timezone: string
@@ -34,4 +35,6 @@ export type DueSoonQuestView = Readonly<{
 
 export type ReminderInboxData = Readonly<{
   dueSoonQuests: readonly DueSoonQuestView[]
+  notifications?: readonly NotificationView[]
+  refreshAt?: number
 }>

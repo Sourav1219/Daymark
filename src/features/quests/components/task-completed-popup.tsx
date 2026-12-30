@@ -1,28 +1,23 @@
 "use client"
 
-import { useCallback, useEffect, useState, useTransition } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
+import { ArrowRight, Check, RotateCcw, X } from "lucide-react"
+import { useReducedMotion } from "motion/react"
+import { Dialog } from "radix-ui"
 import { useRouter } from "next/navigation"
-import {
-  ArrowRight,
-  Check,
-  RotateCcw,
-  Sparkles,
-  Trophy,
-  Zap,
-} from "lucide-react"
-import { toast } from "sonner"
 
-import { reopenQuestAction } from "@/features/quests/application/actions"
-import {
-  taskCompletionUndoEvent,
-  type TaskCompletionUndoEventDetail,
-} from "@/features/quests/domain/quest-links"
-import { triggerHaptic } from "@/lib/platform/platform-bridge"
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
+import type { CompletionReaction } from "./completion-reaction"
+import { CompletionFox } from "./completion-fox"
+import styles from "./task-completed-popup.module.css"
+import { useCompletionPopup } from "@/features/quests/components/use-completion-popup"
 
 export type CompletedTaskNotice = Readonly<{
+  caughtUpCount?: number | undefined
   currentStreak?: number | undefined
   id: string
+  personalBest?: boolean | undefined
   streakIncreased?: boolean | undefined
   title: string
   timezone?: string | undefined
@@ -30,186 +25,195 @@ export type CompletedTaskNotice = Readonly<{
   xpEarned: number
 }>
 
-type NoticePhase = "completed" | "error" | "undone"
 export const taskCompletedResultDurationMs = 8_000
 
 export function TaskCompletedPopup({
   onDismiss,
+  reaction,
   task,
 }: Readonly<{
   onDismiss: () => void
+  reaction?: CompletionReaction | null
   task: CompletedTaskNotice
 }>) {
+  const { closePopup, pending, phase, undoCompletion } = useCompletionPopup(
+    task,
+    onDismiss,
+    "completed",
+  )
+
   const router = useRouter()
-  const [phase, setPhase] = useState<NoticePhase>("completed")
-  const [pending, startTransition] = useTransition()
-
-  const closePopup = useCallback(() => {
-    onDismiss()
-    if (phase === "undone") router.replace("/today")
-  }, [onDismiss, phase, router])
+  const count = task.caughtUpCount
+  const undone = phase === "undone"
+  const failed = phase === "error"
+  const target = document.getElementById("app-device-viewport") ?? document.body
+  const reward = task.xpEarned > 0 ? <strong>+{task.xpEarned} XP</strong> : null
 
   useEffect(() => {
-    router.prefetch("/today")
-  }, [router])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(closePopup, taskCompletedResultDurationMs)
+    if (pending || failed) return
+    const timeout = window.setTimeout(
+      onDismiss,
+      undone ? 2300 : taskCompletedResultDurationMs,
+    )
     return () => window.clearTimeout(timeout)
-  }, [closePopup, task.id])
+  }, [onDismiss, failed, pending, task.id, undone])
 
-  useEffect(() => {
-    function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && (!pending || phase === "undone")) {
-        closePopup()
-      }
-    }
-
-    window.addEventListener("keydown", dismissOnEscape)
-    return () => window.removeEventListener("keydown", dismissOnEscape)
-  }, [closePopup, pending, phase])
-
-  const undoCompletion = useCallback(() => {
-    if (pending || phase === "undone") return
-
-    function announceUndo(detail: TaskCompletionUndoEventDetail) {
-      window.dispatchEvent(
-        new CustomEvent<TaskCompletionUndoEventDetail>(
-          taskCompletionUndoEvent,
-          { detail },
-        ),
-      )
-    }
-
-    triggerHaptic("selection")
-    setPhase("undone")
-    announceUndo({ phase: "started", questId: task.id })
-
-    startTransition(async () => {
-      try {
-        const result = await reopenQuestAction({
-          expectedVersion: task.version,
-          questId: task.id,
-        })
-
-        if (result.ok) {
-          announceUndo({
-            phase: "confirmed",
-            questId: task.id,
-            version: result.data.version,
-          })
-          router.refresh()
-          return
-        }
-
-        announceUndo({ phase: "failed", questId: task.id })
-        setPhase("error")
-        toast.error(result.error.message)
-      } catch {
-        announceUndo({ phase: "failed", questId: task.id })
-        setPhase("error")
-        toast.error("The completion could not be undone. Please try again.")
-      }
-    })
-  }, [pending, phase, router, task.id, task.version])
+  if (phase !== "completed" || !count) {
+    return createPortal(
+      <div className={styles.notice}>
+        {phase === "completed" && reaction && (
+          <CompletionFox reaction={reaction} />
+        )}
+        <div role="status">
+          {undone ? (
+            <RotateCcw aria-hidden />
+          ) : (
+            !failed && <Check className={styles.tick} aria-hidden />
+          )}
+          <span>
+            {failed ? (
+              "Couldn’t undo completion"
+            ) : undone ? (
+              "Completion undone"
+            ) : (
+              <>
+                <b>{task.title}</b> complete
+              </>
+            )}
+          </span>
+          {phase === "completed" && reward}
+        </div>
+        {!undone && (
+          <button
+            type="button"
+            aria-label="Undo completion"
+            onClick={undoCompletion}
+            disabled={pending}
+          >
+            {failed ? "Retry" : "Undo"}
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={undone ? "Continue" : "Dismiss"}
+          onClick={closePopup}
+        >
+          <X aria-hidden />
+        </button>
+      </div>,
+      target,
+    )
+  }
 
   return createPortal(
-    <div className="task-created-popup__stage task-created-popup__stage--completed">
-      <div aria-hidden="true" className="task-created-popup__ambient">
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
-      <section
-        aria-labelledby="task-completed-popup-title"
-        aria-live="polite"
-        aria-modal="true"
-        className="task-created-popup"
-        data-kind="completed"
-        data-phase={phase}
-        role="dialog"
-      >
-        <div
-          aria-hidden="true"
-          className="task-created-popup__visual"
-          key={`visual-${phase}`}
+    <Dialog.Root open>
+      <div className={styles.stage}>
+        <Dialog.Content
+          className={styles.card}
+          onPointerDownOutside={closePopup}
         >
-          <span className="task-created-popup__ring task-created-popup__ring--outer" />
-          <span className="task-created-popup__ring task-created-popup__ring--inner" />
-          <span className="task-created-popup__icon">
-            {phase === "undone" ? <RotateCcw /> : <Trophy />}
-            <Sparkles className="task-created-popup__sparkle" />
-          </span>
-        </div>
-
-        <div className="task-created-popup__copy" key={`copy-${phase}`}>
-          <span>
-            {phase === "undone" ? "Back in action" : "Momentum gained"}
-          </span>
-          <h2 id="task-completed-popup-title">
-            {phase === "undone" ? "Completion undone" : "Task complete!"}
-          </h2>
-          <p>
-            {phase === "undone"
-              ? `“${task.title}” is active again and its XP was reversed.`
-              : phase === "error"
-                ? "Undo did not work. Please try once more."
-                : "You finished what you started. Keep that momentum going."}
-          </p>
-          {phase !== "undone" ? (
-            <div className="task-created-popup__summary">
-              <strong className="task-created-popup__task">{task.title}</strong>
-              <strong className="task-created-popup__reward">
-                <Zap aria-hidden="true" />+{task.xpEarned} XP
-              </strong>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="task-created-popup__actions">
-          {phase !== "undone" ? (
-            <button
-              autoFocus
-              className="task-created-popup__undo"
-              disabled={pending}
-              onClick={undoCompletion}
-              type="button"
-            >
-              <RotateCcw aria-hidden="true" />
-              {pending ? "Undoing…" : "Undo completion"}
-            </button>
-          ) : null}
-          <button
-            className="task-created-popup__continue"
-            disabled={pending && phase !== "undone"}
-            onClick={closePopup}
-            type="button"
-          >
-            Continue
-            {phase === "undone" ? (
-              <Check aria-hidden="true" />
+          <Fox />
+          <Dialog.Title>You’re all caught up!</Dialog.Title>
+          <Dialog.Description>
+            {count} of {count} {count === 1 ? "task" : "tasks"} complete{" "}
+            {reward}
+          </Dialog.Description>
+          <div aria-hidden className={styles.progress}>
+            {count <= 14 ? (
+              Array.from({ length: count }, (_, index) => <i key={index} />)
             ) : (
-              <ArrowRight aria-hidden="true" />
+              <>
+                <i style={{ flex: count - 1 }} />
+                <i />
+              </>
             )}
-          </button>
+          </div>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              onClick={undoCompletion}
+              aria-label="Undo completion"
+            >
+              <RotateCcw aria-hidden /> Undo
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                closePopup()
+                router.replace("/today")
+              }}
+            >
+              Back to Today <ArrowRight aria-hidden />
+            </button>
+          </div>
+          <Countdown />
+        </Dialog.Content>
+      </div>
+    </Dialog.Root>,
+    target,
+  )
+}
+
+function Fox() {
+  const reducedMotion = useReducedMotion()
+  const [happy, setHappy] = useState(Boolean(reducedMotion))
+  useEffect(() => {
+    if (happy) return
+    const timer = window.setTimeout(() => setHappy(true), 1350)
+    return () => window.clearTimeout(timer)
+  }, [happy])
+  return (
+    <div aria-hidden className={styles.fox}>
+      <div className={styles.clip}>
+        <div className={styles.rise}>
+          <CompanionFigure
+            peeking
+            celebrating
+            reacting={happy}
+            gazeStyle={happy ? {} : { x: 6, y: 3 }}
+          />
         </div>
+        <i />
+        <i />
+      </div>
+      <span />
+      <span />
+    </div>
+  )
+}
 
-        <p className="task-created-popup__hint">
-          {phase === "undone"
-            ? "Returning to your tasks…"
-            : "This screen closes automatically"}
-        </p>
-
-        <span
-          aria-hidden="true"
-          className="task-created-popup__timer"
-          key={`timer-${phase}`}
+function Countdown() {
+  const [seconds, setSeconds] = useState(taskCompletedResultDurationMs / 1000)
+  useEffect(() => {
+    const end = Date.now() + taskCompletedResultDurationMs
+    const timer = window.setInterval(() => {
+      setSeconds(Math.max(1, Math.ceil((end - Date.now()) / 1000)))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return (
+    <span className={styles.timer} role="timer">
+      <svg
+        aria-hidden
+        width="14"
+        height="14"
+        viewBox="0 0 14 14"
+        fill="none"
+        strokeWidth="2"
+      >
+        <circle cx="7" cy="7" r="5.5" stroke="#dbe5ff" />
+        <circle
+          cx="7"
+          cy="7"
+          r="5.5"
+          stroke="#477bff"
+          strokeLinecap="round"
+          pathLength="1"
+          strokeDasharray="1"
+          transform="rotate(-90 7 7)"
         />
-      </section>
-    </div>,
-    document.getElementById("app-device-viewport") ?? document.body,
+      </svg>
+      Closes in {seconds}s
+    </span>
   )
 }

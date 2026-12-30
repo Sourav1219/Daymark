@@ -246,6 +246,76 @@
       "when": 1789410111109,
       "tag": "0034_mute_the_initiative",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796408517072,
+      "tag": "0035_user_settings_consent_and_timezone_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796648658833,
+      "tag": "0036_attachment_erasure_and_guest_privacy_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796648673817,
+      "tag": "0037_allow_zero_xp_reversals",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796648818062,
+      "tag": "0038_persist_timer_settings_and_focus",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796648888437,
+      "tag": "0039_backfill_manual_timezones",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798636399148,
+      "tag": "0040_task_creation_origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798639670728,
+      "tag": "0041_offline_reward_reconciliation",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798639784677,
+      "tag": "0042_pending_recurring_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798655645119,
+      "tag": "0043_missed_penalty_refunds",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798656322060,
+      "tag": "0044_held_reminders",
+      "breakpoints": true
     }
   ]
 }

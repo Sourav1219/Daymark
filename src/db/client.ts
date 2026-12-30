@@ -27,11 +27,14 @@ function createPostgresClient(databaseUrl: string, verifyTls: boolean) {
     idle_timeout: keepDevelopmentConnectionsWarm ? 10 * 60 : 20,
     // The URL targets Supabase's transaction pooler. A tiny bounded pool keeps
     // background timer polling from serialising every page query behind it,
-    // while remaining conservative for serverless function instances.
-    max: keepDevelopmentConnectionsWarm ? 6 : 3,
+    // while remaining conservative for serverless function instances. In
+    // development every query crosses regions, so a page's parallel queries
+    // (about ten for Home) get enough connections to run in a single round
+    // trip instead of queueing in waves.
+    max: keepDevelopmentConnectionsWarm ? 12 : 3,
     max_lifetime: keepDevelopmentConnectionsWarm ? 30 * 60 : 60,
     prepare: false,
-    ...(verifyTls ? { ssl: "require" as const } : {}),
+    ...(verifyTls ? { ssl: "verify-full" as const } : {}),
   })
 }
 
@@ -72,20 +75,35 @@ export async function withTenantContext<T>(
   })
 }
 
-let database: Database | undefined
-let databaseClient: PostgresClient | undefined
+type SharedDatabase = { client: PostgresClient; database: Database }
+
+// In development the module can be evaluated again on hot reload. Keeping the
+// pool on globalThis reuses its warm connections instead of opening a second
+// pool and leaving the first one holding pooler slots until it times out.
+const sharedDatabaseKey = Symbol.for("traketo.database")
+const globalDatabase = globalThis as typeof globalThis & {
+  [sharedDatabaseKey]?: SharedDatabase
+}
+
+let shared: SharedDatabase | undefined =
+  process.env.NODE_ENV === "development"
+    ? globalDatabase[sharedDatabaseKey]
+    : undefined
 
 export function getDatabase(): Database {
   const env = readServerEnv()
-  if (!database || !databaseClient) {
-    databaseClient = createPostgresClient(
+  if (!shared) {
+    const client = createPostgresClient(
       env.DATABASE_URL,
       shouldVerifyDatabaseTls(env),
     )
-    database = drizzle(databaseClient, { schema })
+    shared = { client, database: drizzle(client, { schema }) }
+    if (process.env.NODE_ENV === "development") {
+      globalDatabase[sharedDatabaseKey] = shared
+    }
   }
 
-  return database
+  return shared.database
 }
 
 const databaseProbeTimeoutMilliseconds = 8_000

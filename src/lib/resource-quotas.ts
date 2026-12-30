@@ -68,7 +68,13 @@ export async function attachmentQuotaAvailable(
   )
 }
 
-export function reminderQuotaAvailable(
+export async function reminderQuotaAvailable(
+  database: DatabaseExecutor,
+  workspaceId: string,
+) {
+  return (await remainingReminderSlots(database, workspaceId)) > 0
+}
+export function remainingReminderSlots(
   database: DatabaseExecutor,
   workspaceId: string,
 ) {
@@ -80,10 +86,13 @@ export function reminderQuotaAvailable(
         and(
           eq(reminders.workspaceId, workspaceId),
           isNull(reminders.deletedAt),
+          isNull(reminders.heldAt),
           inArray(reminders.status, ["pending", "processing", "retrying"]),
         ),
       ),
-  ).then((value) => value < resourceQuotas.activeRemindersPerWorkspace)
+  ).then((value) =>
+    Math.max(0, resourceQuotas.activeRemindersPerWorkspace - value),
+  )
 }
 
 export function taskQuotaAvailable(

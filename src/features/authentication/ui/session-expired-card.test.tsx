@@ -20,11 +20,9 @@ describe("SessionExpiredCard", () => {
       }),
     ).toBeInTheDocument()
 
-    expect(
-      screen.getByText("401 · Authentication Required"),
-    ).toBeInTheDocument()
+    expect(screen.getByText("Sign in required")).toBeInTheDocument()
     expect(screen.getByText("Session Ended")).toBeInTheDocument()
-    expect(screen.getByText("Security Protected")).toBeInTheDocument()
+    expect(screen.queryByText("Security Protected")).not.toBeInTheDocument()
     expect(screen.getByText("Quick Re-auth")).toBeInTheDocument()
     expect(
       screen.getByText(

@@ -1,23 +1,11 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
-import { BellOff, BellRing, ShieldCheck } from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import Image from "next/image"
+import Link from "next/link"
+import { BellOff, CalendarClock, ChevronRight, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   disablePushNotifications,
   enablePushNotifications,
@@ -39,13 +27,16 @@ export function PushNotificationControl({
   const [status, setStatus] = useState<PushStatus>("checking")
   const [busy, setBusy] = useState(false)
 
+  const revision = useRef(0)
   const refreshStatus = useCallback(async () => {
     if (!publicKey || !supportsPushNotifications()) {
       setStatus("unavailable")
       return
     }
 
+    const check = ++revision.current
     const subscription = await getActivePushSubscription().catch(() => null)
+    if (check !== revision.current) return
     if (Notification.permission === "denied") {
       setStatus(subscription ? "blocked-with-subscription" : "blocked")
       return
@@ -70,6 +61,7 @@ export function PushNotificationControl({
   const enable = async () => {
     if (!publicKey || !supportsPushNotifications()) return
 
+    revision.current++
     setBusy(true)
     try {
       const permission =
@@ -96,11 +88,13 @@ export function PushNotificationControl({
       toast.error("Notifications could not be enabled. Please try again.")
       await refreshStatus()
     } finally {
+      revision.current++
       setBusy(false)
     }
   }
 
   const disable = async () => {
+    revision.current++
     setBusy(true)
     try {
       const disabled = await disablePushNotifications()
@@ -114,109 +108,92 @@ export function PushNotificationControl({
     } catch {
       toast.error("Notifications could not be disabled. Please try again.")
     } finally {
+      revision.current++
       setBusy(false)
     }
   }
 
   const enabled = status === "enabled"
-  const canDisable = enabled || status === "blocked-with-subscription"
-  const statusLabel =
-    status === "checking"
-      ? "Checking"
-      : enabled
-        ? "Enabled"
-        : status === "blocked" || status === "blocked-with-subscription"
-          ? "Blocked"
-          : status === "unavailable"
-            ? "Unavailable"
-            : "Off"
-
+  const blocked = status === "blocked" || status === "blocked-with-subscription"
+  const available = enabled || status === "disabled"
   return (
-    <section
-      aria-labelledby="push-notifications-heading"
-      className="rounded-panel border border-border-soft bg-surface-inset p-4"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-system-blue/10 text-system-blue">
-            {enabled ? (
-              <BellRing aria-hidden="true" className="size-4" />
-            ) : (
-              <BellOff aria-hidden="true" className="size-4" />
-            )}
-          </span>
-          <div>
-            <h3 className="font-semibold" id="push-notifications-heading">
-              Browser notifications
-            </h3>
-            <p className="mt-1 max-w-xl text-sm text-ink-muted">
-              {status === "unavailable"
-                ? "Push notifications are not available in this browser or deployment. In-app reminders still work."
-                : status === "blocked" || status === "blocked-with-subscription"
-                  ? "Notifications are blocked by your browser. Allow them in this site's browser settings, then check again."
-                  : enabled
-                    ? "Task reminders can appear even when Traketo is not open."
-                    : "Get an alert when a reminder is due, even when Traketo is not open."}
-            </p>
+    <div className="pn-sheet">
+      <div className="pn-control">
+        <div>
+          <strong>Browser notifications</strong>
+          <small id="pn-detail" aria-live="polite">
+            {busy
+              ? "Updating…"
+              : status === "checking"
+                ? "Checking browser settings…"
+                : blocked
+                  ? "In-app reminders still work."
+                  : status === "unavailable"
+                    ? "Unavailable here. In-app reminders still work."
+                    : enabled
+                      ? "Get reminders even with Traketo closed."
+                      : "Only reminders you create are sent. Your browser may ask for permission."}
+          </small>
+        </div>
+        {available && (
+          <button
+            type="button"
+            className="pn-toggle"
+            role="switch"
+            aria-checked={enabled}
+            aria-label="Browser notifications"
+            aria-describedby="pn-detail"
+            disabled={busy}
+            onClick={enabled ? disable : enable}
+          />
+        )}
+      </div>
+      {available && (
+        <div className="pn-sample">
+          <div className="pn-label">Notification preview</div>
+          <div className="pn-preview">
+            <Image
+              src="/icons/traketo-icon-192.png"
+              alt=""
+              width={36}
+              height={36}
+              unoptimized
+            />
+            <div>
+              <b>
+                Traketo reminder <small>now</small>
+              </b>
+              <p>A task reminder is due. Open Traketo to review it.</p>
+            </div>
           </div>
         </div>
-        <Badge aria-live="polite" variant="outline">
-          {statusLabel}
-        </Badge>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {canDisable ? (
-          <Button
-            disabled={busy}
-            onClick={() => void disable()}
-            type="button"
-            variant="outline"
-          >
-            <BellOff aria-hidden="true" />
-            {busy ? "Disabling…" : "Disable notifications"}
-          </Button>
-        ) : status === "blocked" ? (
-          <Button
-            disabled={busy}
-            onClick={() => void refreshStatus()}
-            type="button"
-            variant="outline"
-          >
+      )}
+      {blocked && (
+        <div className="pn-blocked">
+          <b>
+            <BellOff size={17} />
+            Blocked by your browser
+          </b>
+          <p>
+            Open site settings in your browser, allow notifications for Traketo,
+            then check again.
+          </p>
+          <button type="button" disabled={busy} onClick={refreshStatus}>
+            <RefreshCw size={14} />
             Check again
-          </Button>
-        ) : status === "disabled" ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button disabled={busy} type="button">
-                <BellRing aria-hidden="true" />
-                Enable notifications
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogMedia className="bg-system-blue/10 text-system-blue">
-                  <ShieldCheck aria-hidden="true" />
-                </AlertDialogMedia>
-                <AlertDialogTitle>
-                  Enable browser notifications?
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  Traketo uses notifications to alert you when a reminder is
-                  due, even if this tab is closed. Only reminders you create are
-                  sent, and you can turn them off here at any time.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Not now</AlertDialogCancel>
-                <AlertDialogAction onClick={() => void enable()}>
-                  Continue to browser
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : null}
-      </div>
-    </section>
+          </button>
+          {status === "blocked-with-subscription" && (
+            <button type="button" disabled={busy} onClick={disable}>
+              Remove subscription
+            </button>
+          )}
+        </div>
+      )}
+      <Link className="pn-manage" href="/settings#task-reminders">
+        <CalendarClock size={19} />
+        Manage task reminders
+        <ChevronRight size={17} />
+      </Link>
+    </div>
   )
 }

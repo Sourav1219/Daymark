@@ -20,7 +20,3 @@ export async function resolveRequestId(): Promise<string> {
   }
   return `req_${randomUUID()}`
 }
-
-export function newRequestId(): string {
-  return `req_${randomUUID()}`
-}

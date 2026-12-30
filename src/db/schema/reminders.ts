@@ -39,6 +39,7 @@ export const reminders = pgTable(
       .$type<ReminderStatus>()
       .default("pending")
       .notNull(),
+    heldAt: timestamp("held_at", { withTimezone: true }),
     remindAt: timestamp("remind_at", {
       mode: "date",
       withTimezone: true,

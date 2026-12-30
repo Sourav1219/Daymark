@@ -12,6 +12,8 @@ import type { AccessContext } from "@/features/authentication/authorization/acce
 import { findGateRecord } from "@/features/gates/repositories/gate-repository"
 import { authorizeQuestAccess } from "@/features/quests/authorization/quest-authorization"
 import { QuestServiceError } from "@/features/quests/domain/errors"
+import { getTodayWindow } from "@/features/quests/domain/today-window"
+import { questManualOrderLimit } from "@/features/quests/domain/types"
 import {
   canRestoreTrashedTask,
   canUseRestorationTimeline,
@@ -26,12 +28,18 @@ import {
   createQuestRecord,
   editQuestRecord,
   failQuestRecord,
+  firstCaughtUpCount,
   findQuestByOfflineMutationId,
   findQuestRecord,
   getQuestAncestorIds,
+  hasLaterRecurringQuestRecord,
   listOverdueQuestRecords,
+  pendingScheduleCandidates,
+  setPendingSchedule,
   listQuestOrderRecordsForUpdate,
   purgeQuestDescendants,
+  readTrashSnapshot,
+  purgeTrashRecords,
   purgeQuestRecord,
   reopenQuestRecord,
   reorderQuestRecords,
@@ -40,17 +48,23 @@ import {
   restoreQuestWithScheduleRecord,
   softDeleteQuestDescendants,
   softDeleteQuestRecord,
+  type QuestRecord,
 } from "@/features/quests/repositories/quest-repository"
-import { calculateNextOccurrence } from "@/features/reminders/domain/recurrence"
+import { calculateNextSeriesOccurrence } from "@/features/reminders/domain/recurrence"
 import { findUserSettingsRecord } from "@/features/reminders/repositories/user-settings-repository"
-import { clonePendingRemindersForOccurrence } from "@/features/reminders/repositories/reminder-repository"
+import {
+  recurringReminderTemplates,
+  scheduleRecurringReminders,
+} from "@/features/reminders/repositories/reminder-repository"
 import {
   calculateFailurePenalty,
-  calculateQuestXp,
   localDateForInstant,
 } from "@/features/progression/domain/progression"
 import {
   countFailurePenalties,
+  findAwardableQuestXp,
+  findMissedEvent,
+  reverseMissedPenalty,
   findProgressionEventFeedback,
   recordQuestProgression,
   type ProgressionMutationFeedback,
@@ -61,9 +75,14 @@ import type {
   EditQuestScheduleCommand,
   QuestReorderCommand,
   QuestTransitionCommand,
-  RestoreQuestScheduleCommand,
+  RescheduleQuestCommand,
+  RestoreQuestCommand,
 } from "@/features/quests/validation/quest-validation"
-import { lockWorkspaceForMutation } from "@/features/workspaces/infrastructure/workspace-access-repository"
+import {
+  findWorkspaceAccess,
+  lockWorkspaceForMutation,
+} from "@/features/workspaces/infrastructure/workspace-access-repository"
+import { logger } from "@/lib/observability/logger"
 import { taskQuotaAvailable } from "@/lib/resource-quotas"
 
 export type QuestMutationSummary = Readonly<{
@@ -77,16 +96,29 @@ export type QuestReorderSummary = Readonly<{
   quests: readonly QuestMutationSummary[]
 }>
 
-const reorderLimit = 200
-
 async function recurrenceFields(
   database: DatabaseExecutor,
   access: AccessContext,
   command: Pick<CreateQuestCommand, "dueAt" | "recurrenceRule" | "startAt">,
   current?: Awaited<ReturnType<typeof findQuestRecord>>,
 ) {
+  const settings = await findUserSettingsRecord(database, access)
+  if (!settings)
+    throw new QuestServiceError(
+      "FORBIDDEN",
+      "Timezone settings are unavailable for this workspace.",
+    )
+  const sameSchedule =
+    current &&
+    current.dueAt?.getTime() === command.dueAt?.getTime() &&
+    current.startAt?.getTime() === command.startAt?.getTime()
+  const scheduleTimezone =
+    (sameSchedule &&
+      (current.scheduleTimezone ?? current.recurrenceTimezone)) ||
+    settings.timezone
   if (!command.recurrenceRule) {
     return {
+      scheduleTimezone,
       recurrenceOccurrenceAt: null,
       recurrenceRule: null,
       recurrenceSequence: null,
@@ -94,22 +126,167 @@ async function recurrenceFields(
       recurrenceTimezone: null,
     } as const
   }
-
-  const settings = await findUserSettingsRecord(database, access)
-  if (!settings) {
-    throw new QuestServiceError(
-      "FORBIDDEN",
-      "Timezone settings are unavailable for this workspace.",
-    )
-  }
-
   return {
     recurrenceOccurrenceAt: command.dueAt ?? command.startAt,
     recurrenceRule: command.recurrenceRule,
     recurrenceSequence: current?.recurrenceSequence ?? 0,
     recurrenceSeriesId: current?.recurrenceSeriesId ?? randomUUID(),
-    recurrenceTimezone: settings.timezone,
+    scheduleTimezone,
+    recurrenceTimezone: scheduleTimezone,
   } as const
+}
+
+async function advanceRecurringQuest(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  quest: QuestRecord,
+  advancedAt: Date,
+) {
+  const {
+    recurrenceRule,
+    recurrenceTimezone,
+    recurrenceOccurrenceAt,
+    recurrenceSequence,
+  } = quest
+  if (
+    !recurrenceRule ||
+    !recurrenceTimezone ||
+    !recurrenceOccurrenceAt ||
+    recurrenceSequence === null ||
+    (await hasLaterRecurringQuestRecord(database, access, quest))
+  )
+    return
+
+  const next = calculateNextSeriesOccurrence(
+    recurrenceRule,
+    recurrenceTimezone,
+    recurrenceOccurrenceAt,
+    advancedAt > recurrenceOccurrenceAt ? advancedAt : recurrenceOccurrenceAt,
+    recurrenceSequence,
+  )
+  const queued = quest.pendingSchedule
+  if (!next) {
+    // An end date or occurrence limit may have passed during the pause.
+    if (queued) await setPendingSchedule(database, access, quest.id, null)
+    return
+  }
+
+  const reminders = queued?.advanceAt
+    ? queued.reminders
+    : [
+        ...(queued?.reminders ?? []),
+        ...(await recurringReminderTemplates(
+          database,
+          access,
+          quest.id,
+          recurrenceOccurrenceAt,
+        )),
+      ]
+  if (!(await taskQuotaAvailable(database, access.workspaceId))) {
+    await setPendingSchedule(database, access, quest.id, {
+      advanceAt: queued?.advanceAt ?? advancedAt.toISOString(),
+      retryAt: new Date().toISOString(),
+      reminders,
+    })
+    return
+  }
+
+  const successor = await createNextRecurringQuestRecord(
+    database,
+    access,
+    quest,
+    next,
+  )
+  if (!successor) return
+
+  if (queued) await setPendingSchedule(database, access, quest.id, null)
+  const waiting = await scheduleRecurringReminders(
+    database,
+    access,
+    successor.id,
+    next.at,
+    reminders,
+    advancedAt,
+  )
+  if (waiting.length)
+    await setPendingSchedule(database, access, successor.id, {
+      advanceAt: null,
+      retryAt: new Date().toISOString(),
+      reminders: waiting,
+    })
+}
+
+// Each retry re-reads the intent under the same lock as completion and
+// manual creation. Moving blocked items to the back keeps other owners moving.
+export async function resumePendingSchedules(
+  database: Database,
+  deadline: number,
+  options: { now?: Date | undefined; owner?: AccessContext } = {},
+) {
+  const candidates = await pendingScheduleCandidates(
+    database,
+    50,
+    options.owner,
+  )
+  for (const candidate of candidates) {
+    if (Date.now() >= deadline) break
+    const access =
+      options.owner ??
+      (await findWorkspaceAccess(database, {
+        workspaceId: candidate.workspaceId,
+        userId: candidate.userId,
+      }))
+    if (!access) continue
+    await withWorkspaceMutation(
+      database,
+      access,
+      async (tx) => {
+        const quest = await findQuestRecord(tx, access, candidate.id)
+        const queue = quest?.pendingSchedule
+        if (!quest || !queue) return
+        if (
+          !quest.recurrenceRule ||
+          !quest.recurrenceOccurrenceAt ||
+          (!queue.advanceAt && quest.status !== "open") ||
+          (queue.advanceAt &&
+            (quest.status === "open" ||
+              (await hasLaterRecurringQuestRecord(tx, access, quest))))
+        ) {
+          return setPendingSchedule(tx, access, quest.id, null)
+        }
+        const now = options.now ?? new Date()
+        // Keep the original recurrence anchor but skip unavailable dates.
+        // A retry must never create a task already overdue at recovery.
+        if (queue.advanceAt)
+          return advanceRecurringQuest(
+            tx,
+            access,
+            quest,
+            new Date(Math.max(now.getTime(), Date.parse(queue.advanceAt))),
+          )
+        const reminders = await scheduleRecurringReminders(
+          tx,
+          access,
+          quest.id,
+          quest.recurrenceOccurrenceAt,
+          queue.reminders,
+          now,
+        )
+        await setPendingSchedule(
+          tx,
+          access,
+          quest.id,
+          reminders.length
+            ? { ...queue, retryAt: now.toISOString(), reminders }
+            : null,
+        )
+      },
+      { unavailable: undefined },
+    )
+  }
+  return (
+    (await pendingScheduleCandidates(database, 1, options.owner)).length > 0
+  )
 }
 
 async function mutationFailure(
@@ -219,6 +396,7 @@ function withWorkspaceMutation<T>(
   database: Database,
   access: AccessContext,
   mutation: (transaction: DatabaseExecutor) => Promise<T>,
+  background?: { unavailable: T },
 ): Promise<T> {
   return database.transaction(async (transaction) => {
     // Stamp the verified context for row-level security policies before any
@@ -228,7 +406,12 @@ function withWorkspaceMutation<T>(
              set_config('app.workspace_id', ${access.workspaceId}, true)
     `)
 
-    if (!(await lockWorkspaceForMutation(transaction, access))) {
+    // A background sweep must not wait behind an active edit or provider call.
+    const locked = background
+      ? await lockWorkspaceForMutation(transaction, access, true)
+      : await lockWorkspaceForMutation(transaction, access)
+    if (!locked) {
+      if (background) return background.unavailable
       throw new QuestServiceError(
         "FORBIDDEN",
         "Workspace access is no longer active.",
@@ -245,6 +428,7 @@ export async function createQuest(
   command: CreateQuestCommand,
   offlineMutationId?: string,
   questId?: string,
+  offlineCreatedAt?: Date,
 ): Promise<QuestMutationSummary> {
   authorizeQuestAccess(access)
   return withWorkspaceMutation(database, access, async (transaction) => {
@@ -273,6 +457,10 @@ export async function createQuest(
       ...command,
       ...(questId ? { id: questId } : {}),
       offlineMutationId: offlineMutationId ?? null,
+      offlineCreatedAt:
+        offlineCreatedAt && offlineCreatedAt <= new Date()
+          ? offlineCreatedAt
+          : null,
       ...(await recurrenceFields(transaction, access, command)),
     })
 
@@ -303,6 +491,28 @@ export async function editQuest(
 
     if (offlineMutationId && current.offlineMutationId === offlineMutationId) {
       return summary(current)
+    }
+
+    const now = new Date()
+    const rescheduled =
+      current.dueAt?.getTime() !== command.dueAt?.getTime() ||
+      current.startAt?.getTime() !== command.startAt?.getTime()
+    if (
+      rescheduled &&
+      current.status === "open" &&
+      current.dueAt &&
+      current.dueAt < now
+    ) {
+      throw new QuestServiceError(
+        "CONFLICT",
+        "Use the missed task reschedule flow to change an elapsed deadline.",
+      )
+    }
+    if (rescheduled && command.dueAt && command.dueAt < now) {
+      throw new QuestServiceError(
+        "VALIDATION_ERROR",
+        "That due time has already passed. Pick a later time.",
+      )
     }
 
     await validatePlacement(transaction, access, {
@@ -452,7 +662,7 @@ export async function classifyQuest(
 export async function rescheduleMissedQuest(
   database: Database,
   access: AccessContext,
-  command: RestoreQuestScheduleCommand,
+  command: RescheduleQuestCommand,
 ): Promise<QuestMutationSummary> {
   authorizeQuestAccess(access)
   return withWorkspaceMutation(database, access, async (transaction) => {
@@ -468,8 +678,24 @@ export async function rescheduleMissedQuest(
         "Only missed tasks can be rescheduled here.",
       )
     }
+    // A repeating task follows its times, so it can't move to Anytime.
+    if (!command.startAt && !command.dueAt && current.recurrenceRule) {
+      throw new QuestServiceError(
+        "CONFLICT",
+        "Repeating tasks need a time. Pick a day and time instead.",
+      )
+    }
     if (current.version !== command.expectedVersion)
       return mutationFailure(transaction, access, command)
+    // The scheduled successor owns the remaining series after a miss has
+    // already advanced it. Rescheduling this missed item is a one-time retry.
+    const recurrenceRule = (await hasLaterRecurringQuestRecord(
+      transaction,
+      access,
+      current,
+    ))
+      ? null
+      : current.recurrenceRule
     const now = new Date()
     const settings = await findUserSettingsRecord(transaction, access)
     if (!settings)
@@ -480,21 +706,7 @@ export async function rescheduleMissedQuest(
     // Preserve an elapsed task's missed activity even if the periodic sweep
     // hasn't settled it yet. A reschedule must not bypass the failure policy.
     if (current.status === "open") {
-      const failuresToday = await countFailurePenalties(
-        transaction,
-        access,
-        localDateForInstant(now, settings.timezone),
-      )
-      await recordQuestProgression(transaction, access, {
-        eventType: "quest_failed",
-        idempotencyKey: `quest:${current.id}:failed:v${current.version}`,
-        occurredAt: now,
-        penalty: calculateFailurePenalty(current.priority, failuresToday),
-        quest: current,
-        reason: "quest_failure_penalty",
-        timezone: settings.timezone,
-        type: "penalty",
-      })
+      await recordMiss(transaction, access, current, settings.timezone, now)
     }
     const updated = await updateQuestRecord(
       transaction,
@@ -508,7 +720,7 @@ export async function rescheduleMissedQuest(
         ...(await recurrenceFields(
           transaction,
           access,
-          { ...command, recurrenceRule: current.recurrenceRule },
+          { ...command, recurrenceRule },
           current,
         )),
       },
@@ -527,12 +739,43 @@ export async function rescheduleMissedQuest(
   })
 }
 
+async function recordMiss(
+  transaction: DatabaseExecutor,
+  access: AccessContext,
+  quest: QuestRecord,
+  fallbackZone: string,
+  now: Date,
+  version = quest.version,
+) {
+  const timezone =
+    quest.scheduleTimezone ?? quest.recurrenceTimezone ?? fallbackZone
+  const missedAt = quest.dueAt ?? now
+  const failures = await countFailurePenalties(
+    transaction,
+    access,
+    localDateForInstant(missedAt, timezone),
+  )
+  return recordQuestProgression(transaction, access, {
+    eventType: "quest_failed",
+    idempotencyKey: `quest:${quest.id}:failed:v${version}`,
+    occurredAt: missedAt,
+    syncedAt: now,
+    previousUpdatedAt: quest.updatedAt,
+    penalty: calculateFailurePenalty(quest.priority, failures),
+    quest: { ...quest, version },
+    reason: "quest_failure_penalty",
+    timezone,
+    type: "penalty",
+  })
+}
+
 export async function completeQuest(
   database: Database,
   access: AccessContext,
-  command: QuestTransitionCommand,
-  completedAt: Date = new Date(),
+  command: QuestTransitionCommand & { previousMutationId?: string | undefined },
+  syncedAt: Date = new Date(),
   offlineMutationId?: string,
+  recordedAt?: Date,
 ): Promise<QuestMutationSummary> {
   authorizeQuestAccess(access)
   return withWorkspaceMutation(database, access, async (transaction) => {
@@ -552,55 +795,8 @@ export async function completeQuest(
         access,
         `quest:${current.id}:completed:v${current.version}`,
       )
-      return summary(current, progression ?? undefined)
-    }
-
-    const updated = await completeQuestRecord(
-      transaction,
-      access,
-      command.questId,
-      command.expectedVersion,
-      completedAt,
-      calculateQuestXp(current.priority),
-      offlineMutationId,
-    )
-
-    if (!updated) {
-      return mutationFailure(transaction, access, command)
-    }
-
-    if (
-      current.recurrenceRule &&
-      current.recurrenceTimezone &&
-      current.recurrenceOccurrenceAt
-    ) {
-      const next = calculateNextOccurrence(
-        current.recurrenceRule,
-        current.recurrenceTimezone,
-        current.recurrenceOccurrenceAt,
-        completedAt > current.recurrenceOccurrenceAt
-          ? completedAt
-          : current.recurrenceOccurrenceAt,
-      )
-
-      if (next) {
-        const successor = await createNextRecurringQuestRecord(
-          transaction,
-          access,
-          current,
-          next,
-        )
-
-        if (successor) {
-          await clonePendingRemindersForOccurrence(transaction, access, {
-            completedAt,
-            currentOccurrenceAt: current.recurrenceOccurrenceAt,
-            currentQuestId: current.id,
-            nextOccurrenceAt: next,
-            nextQuestId: successor.id,
-          })
-        }
-      }
+      if (!progression) return mutationFailure(transaction, access, command)
+      return summary(current, progression)
     }
 
     const settings = await findUserSettingsRecord(transaction, access)
@@ -610,13 +806,111 @@ export async function completeQuest(
         "Timezone settings are unavailable for this workspace.",
       )
     }
+    // Only a single, provable system miss may intervene between the queued
+    // version and replay. Never rebase a completion over a user's edit.
+    const missed =
+      offlineMutationId &&
+      current.status === "failed" &&
+      current.version === command.expectedVersion + 1
+        ? await findMissedEvent(transaction, access, current)
+        : undefined
+    if (
+      !missed &&
+      (current.status !== "open" || current.version !== command.expectedVersion)
+    )
+      return mutationFailure(transaction, access, command)
+    const overdue = current.dueAt && current.dueAt < syncedAt
+    if (!offlineMutationId && overdue)
+      throw new QuestServiceError(
+        "CONFLICT",
+        "This task was missed. Reschedule it before completing it.",
+      )
+    const timezone =
+      current.scheduleTimezone ??
+      current.recurrenceTimezone ??
+      settings.timezone
+    const created = current.offlineCreatedAt ?? current.createdAt
+    const lastChange = missed
+      ? missed.payload.previousUpdatedAt &&
+        new Date(missed.payload.previousUpdatedAt)
+      : current.updatedAt
+    const consistent =
+      recordedAt &&
+      created &&
+      recordedAt >= created &&
+      recordedAt <= syncedAt &&
+      (command.expectedVersion === 1 ||
+        !lastChange ||
+        recordedAt >= lastChange ||
+        // A queued edit may have reached the server just before this replay.
+        (command.previousMutationId &&
+          command.previousMutationId === current.offlineMutationId))
+    const completedAt = offlineMutationId && consistent ? recordedAt : syncedAt
+    const eligible =
+      !offlineMutationId ||
+      (consistent &&
+        syncedAt.getTime() - completedAt.getTime() <= 86_400_000 &&
+        (!current.dueAt || completedAt <= current.dueAt))
+    if (missed && eligible)
+      await reverseMissedPenalty(transaction, access, missed.id, syncedAt)
+    if (!missed && overdue && !eligible)
+      await recordMiss(
+        transaction,
+        access,
+        current,
+        settings.timezone,
+        syncedAt,
+      )
+    // The stored reward is what was really granted. Restoring a deleted task
+    // re-awards this stored value, so it must already reflect the daily cap
+    // and minimum-age rules.
+    const awardableXp = eligible
+      ? await findAwardableQuestXp(transaction, access, {
+          completedAt,
+          priority: current.priority,
+          questId: current.id,
+          timezone,
+        })
+      : 0
+
+    const updated = await completeQuestRecord(
+      transaction,
+      access,
+      command.questId,
+      current.version,
+      completedAt,
+      awardableXp,
+      offlineMutationId,
+      missed ? "failed" : "open",
+    )
+
+    if (!updated) {
+      return mutationFailure(transaction, access, command)
+    }
+
+    if (!missed)
+      await advanceRecurringQuest(transaction, access, current, syncedAt)
+
+    const day = getTodayWindow(completedAt, settings.timezone)
+    // Finishing a future task early or replaying an offline write is not
+    // clearing today's plan.
+    const scheduled = current.startAt ?? current.dueAt
+    const caughtUpCount =
+      !offlineMutationId &&
+      (!scheduled || scheduled < day.end) &&
+      (!current.dueAt || current.dueAt >= day.start)
+        ? await firstCaughtUpCount(transaction, access, completedAt, day)
+        : undefined
+
     const progression = await recordQuestProgression(transaction, access, {
+      caughtUpCount,
       eventType: "quest_completed",
       idempotencyKey: `quest:${updated.id}:completed:v${updated.version}`,
       occurredAt: completedAt,
       quest: updated,
       reason: "quest_completion",
-      timezone: settings.timezone,
+      ...(offlineMutationId ? { syncedAt } : {}),
+      timezone,
       type: "award",
     })
 
@@ -625,6 +919,7 @@ export async function completeQuest(
 }
 
 export type OverdueSweepSummary = Readonly<{
+  skipped?: boolean
   failed: number
   xpLost: number
 }>
@@ -645,85 +940,67 @@ export async function failOverdueQuests(
   database: Database,
   access: AccessContext,
   now: Date = new Date(),
+  budget?: { deadline: number; limit: number },
 ): Promise<OverdueSweepSummary> {
   authorizeQuestAccess(access)
 
-  return withWorkspaceMutation(database, access, async (transaction) => {
-    const overdue = await listOverdueQuestRecords(
-      transaction,
-      access,
-      now,
-      overdueSweepLimit,
-    )
-
-    if (overdue.length === 0) return { failed: 0, xpLost: 0 }
-
-    const settings = await findUserSettingsRecord(transaction, access)
-    if (!settings) {
-      throw new QuestServiceError(
-        "FORBIDDEN",
-        "Timezone settings are unavailable for this workspace.",
-      )
-    }
-
-    const localDate = localDateForInstant(now, settings.timezone)
-    let failuresToday = await countFailurePenalties(
-      transaction,
-      access,
-      localDate,
-    )
-    let failed = 0
-    let xpLost = 0
-
-    for (const quest of overdue) {
-      const updated = await failQuestRecord(
+  return withWorkspaceMutation<OverdueSweepSummary>(
+    database,
+    access,
+    async (transaction) => {
+      const overdue = await listOverdueQuestRecords(
         transaction,
         access,
-        quest.id,
-        quest.version,
+        now,
+        Math.min(budget?.limit ?? overdueSweepLimit, overdueSweepLimit),
       )
 
-      // Completed or edited between the read and the write: leave it alone.
-      if (!updated) continue
+      if (overdue.length === 0) return { failed: 0, xpLost: 0 }
 
-      failed += 1
+      const settings = await findUserSettingsRecord(transaction, access)
+      if (!settings) {
+        throw new QuestServiceError(
+          "FORBIDDEN",
+          "Timezone settings are unavailable for this workspace.",
+        )
+      }
 
-      if (
-        quest.recurrenceRule &&
-        quest.recurrenceTimezone &&
-        quest.recurrenceOccurrenceAt
-      ) {
-        const next = calculateNextOccurrence(
-          quest.recurrenceRule,
-          quest.recurrenceTimezone,
-          quest.recurrenceOccurrenceAt,
-          now,
+      let failed = 0
+      let xpLost = 0
+
+      for (const quest of overdue) {
+        if (budget && performance.now() >= budget.deadline) break
+        const updated = await failQuestRecord(
+          transaction,
+          access,
+          quest.id,
+          quest.version,
         )
 
-        if (next) {
-          await createNextRecurringQuestRecord(transaction, access, quest, next)
-        }
+        // Completed or edited between the read and the write: leave it alone.
+        if (!updated) continue
+
+        failed += 1
+
+        await advanceRecurringQuest(transaction, access, quest, now)
+
+        const progression = await recordMiss(
+          transaction,
+          access,
+          quest,
+          settings.timezone,
+          now,
+          updated.version,
+        )
+        if (progression.xpDelta < 0) xpLost += Math.abs(progression.xpDelta)
       }
 
-      const progression = await recordQuestProgression(transaction, access, {
-        eventType: "quest_failed",
-        idempotencyKey: `quest:${updated.id}:failed:v${updated.version}`,
-        occurredAt: now,
-        penalty: calculateFailurePenalty(quest.priority, failuresToday),
-        quest: updated,
-        reason: "quest_failure_penalty",
-        timezone: settings.timezone,
-        type: "penalty",
-      })
-
-      if (progression.xpDelta < 0) {
-        xpLost += Math.abs(progression.xpDelta)
-        failuresToday += 1
-      }
-    }
-
-    return { failed, xpLost }
-  })
+      return { failed, xpLost }
+    },
+    budget
+      ? { unavailable: { failed: 0, xpLost: 0, skipped: true } }
+      : undefined,
+  )
 }
 
 export async function reorderQuests(
@@ -737,10 +1014,10 @@ export async function reorderQuests(
     const current = await listQuestOrderRecordsForUpdate(
       transaction,
       access,
-      reorderLimit + 1,
+      questManualOrderLimit + 1,
     )
 
-    if (current.length > reorderLimit) {
+    if (current.length > questManualOrderLimit) {
       throw new QuestServiceError(
         "VALIDATION_ERROR",
         "Manual ordering supports up to 200 active tasks.",
@@ -854,6 +1131,36 @@ export async function reopenQuest(
   })
 }
 
+async function accountForCompletedChildren(
+  tx: DatabaseExecutor,
+  access: AccessContext,
+  children: readonly QuestRecord[],
+  timezone: string,
+  at: Date,
+  operation: "deleted" | "restored",
+) {
+  for (const child of children) {
+    if (!child.xpReward) continue
+    await recordQuestProgression(tx, access, {
+      idempotencyKey: `quest:${child.id}:${operation}:v${child.version}`,
+      occurredAt: at,
+      quest: child,
+      timezone,
+      ...(operation === "deleted"
+        ? {
+            eventType: "quest_deleted" as const,
+            reason: "quest_delete_reversal" as const,
+            type: "reverse" as const,
+          }
+        : {
+            eventType: "quest_restored" as const,
+            reason: "quest_restore" as const,
+            type: "award" as const,
+          }),
+    })
+  }
+}
+
 export async function softDeleteQuest(
   database: Database,
   access: AccessContext,
@@ -876,7 +1183,7 @@ export async function softDeleteQuest(
 
     if (!updated) return mutationFailure(transaction, access, command)
 
-    await softDeleteQuestDescendants(
+    const children = await softDeleteQuestDescendants(
       transaction,
       access,
       command.questId,
@@ -890,6 +1197,14 @@ export async function softDeleteQuest(
         "Timezone settings are unavailable for this workspace.",
       )
     }
+    await accountForCompletedChildren(
+      transaction,
+      access,
+      children,
+      settings.timezone,
+      deletedAt,
+      "deleted",
+    )
     const progression = await recordQuestProgression(transaction, access, {
       eventType: "quest_deleted",
       idempotencyKey: `quest:${updated.id}:deleted:v${updated.version}`,
@@ -951,7 +1266,7 @@ export async function restoreQuest(
       return mutationFailure(transaction, access, command, true)
     }
 
-    await restoreQuestDescendants(
+    const children = await restoreQuestDescendants(
       transaction,
       access,
       command.questId,
@@ -959,6 +1274,14 @@ export async function restoreQuest(
     )
 
     const restoreXp = current.status === "completed" && current.xpReward > 0
+    await accountForCompletedChildren(
+      transaction,
+      access,
+      children,
+      settings.timezone,
+      restoredAt,
+      "restored",
+    )
     const progression = await recordQuestProgression(transaction, access, {
       eventType: "quest_restored",
       idempotencyKey: `quest:${updated.id}:restored:v${updated.version}`,
@@ -974,6 +1297,45 @@ export async function restoreQuest(
   })
 }
 
+// Once a purge commits, give paused tasks a chance to use the new space
+// today. The scheduled worker can retry if the workspace is busy.
+async function resumeAfterPurge(database: Database, owner: AccessContext) {
+  try {
+    await resumePendingSchedules(database, Date.now() + 1000, { owner })
+  } catch (error) {
+    logger.error(
+      "Recurring task retry after purge failed",
+      error instanceof Error ? error : undefined,
+    )
+  }
+}
+
+export async function emptyTrash(
+  database: Database,
+  access: AccessContext,
+  revision: string,
+) {
+  authorizeQuestAccess(access)
+  const result = await withWorkspaceMutation(
+    database,
+    access,
+    async (transaction) => {
+      const now = new Date()
+      const snapshot = await readTrashSnapshot(transaction, access, now)
+      const conflict = new QuestServiceError(
+        "CONFLICT",
+        "Trash changed. Nothing was deleted. Review the updated list.",
+      )
+      if (!snapshot.count || snapshot.revision !== revision) throw conflict
+      const affected = await purgeTrashRecords(transaction, access, now)
+      if (affected !== snapshot.count) throw conflict
+      return { count: snapshot.count }
+    },
+  )
+  await resumeAfterPurge(database, access)
+  return result
+}
+
 export async function permanentlyDeleteQuest(
   database: Database,
   access: AccessContext,
@@ -981,47 +1343,53 @@ export async function permanentlyDeleteQuest(
   purgedAt: Date = new Date(),
 ): Promise<QuestMutationSummary> {
   authorizeQuestAccess(access)
-  return withWorkspaceMutation(database, access, async (transaction) => {
-    const current = await findQuestRecord(
-      transaction,
-      access,
-      command.questId,
-      true,
-    )
-    if (!current?.deletedAt) {
-      throw new QuestServiceError(
-        "NOT_FOUND",
-        "Only tasks currently in Trash can be permanently deleted.",
+  const result = await withWorkspaceMutation(
+    database,
+    access,
+    async (transaction) => {
+      const current = await findQuestRecord(
+        transaction,
+        access,
+        command.questId,
+        true,
       )
-    }
+      if (!current?.deletedAt) {
+        throw new QuestServiceError(
+          "NOT_FOUND",
+          "Only tasks currently in Trash can be permanently deleted.",
+        )
+      }
 
-    const purged = await purgeQuestRecord(
-      transaction,
-      access,
-      command.questId,
-      command.expectedVersion,
-      purgedAt,
-    )
-    if (!purged) {
-      return mutationFailure(transaction, access, command, true)
-    }
+      const purged = await purgeQuestRecord(
+        transaction,
+        access,
+        command.questId,
+        command.expectedVersion,
+        purgedAt,
+      )
+      if (!purged) {
+        return mutationFailure(transaction, access, command, true)
+      }
 
-    await purgeQuestDescendants(
-      transaction,
-      access,
-      command.questId,
-      current.deletedAt,
-      purgedAt,
-    )
+      await purgeQuestDescendants(
+        transaction,
+        access,
+        command.questId,
+        current.deletedAt,
+        purgedAt,
+      )
 
-    return summary(purged)
-  })
+      return summary(purged)
+    },
+  )
+  await resumeAfterPurge(database, access)
+  return result
 }
 
 export async function restoreQuestWithSchedule(
   database: Database,
   access: AccessContext,
-  command: RestoreQuestScheduleCommand,
+  command: RestoreQuestCommand,
   restoredAt: Date = new Date(),
 ): Promise<QuestMutationSummary> {
   authorizeQuestAccess(access)
@@ -1068,22 +1436,29 @@ export async function restoreQuestWithSchedule(
       )
     }
 
-    const updated = await restoreQuestWithScheduleRecord(
-      transaction,
-      access,
-      command,
-    )
+    const updated = await restoreQuestWithScheduleRecord(transaction, access, {
+      ...command,
+      scheduleTimezone: settings.timezone,
+    })
     if (!updated) {
       return mutationFailure(transaction, access, command, true)
     }
 
-    await restoreQuestDescendants(
+    const children = await restoreQuestDescendants(
       transaction,
       access,
       command.questId,
       current.deletedAt,
     )
 
+    await accountForCompletedChildren(
+      transaction,
+      access,
+      children,
+      settings.timezone,
+      restoredAt,
+      "restored",
+    )
     const progression = await recordQuestProgression(transaction, access, {
       eventType: "quest_restored",
       idempotencyKey: `quest:${updated.id}:restored:v${updated.version}`,

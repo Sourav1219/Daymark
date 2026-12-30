@@ -1,179 +1,166 @@
 import {
-  BadgeCheck,
-  Building2,
-  CalendarDays,
-  ChevronDown,
-  CircleHelp,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  Cookie,
+  FileText,
+  Globe,
+  Info,
   LogOut,
-  Mail,
+  MessageCircleMore,
+  MessageSquareWarning,
+  MonitorSmartphone,
   Pencil,
   ShieldCheck,
-  UserRound,
 } from "lucide-react"
+import type { ReactNode } from "react"
 
-import { LoadingPlaceholder } from "@/components/system/loading-placeholder"
+import "@/app/styles/profile-redesign.css"
 
+import { SkeletonLine } from "@/components/system/skeleton-line"
+import { ProfileHeading } from "./profile-heading"
+
+function Row({
+  icon,
+  sub,
+  title,
+  value,
+}: Readonly<{
+  icon: ReactNode
+  sub?: string
+  title: string
+  value?: boolean
+}>) {
+  return (
+    <li>
+      <span className="pf-row">
+        <span className="pf-row__icon">{icon}</span>
+        <span className="pf-row__copy">
+          <strong>{title}</strong>
+          {sub ? <small>{sub}</small> : null}
+        </span>
+        {value ? (
+          <span className="pf-row__value">
+            <SkeletonLine width="4rem" />
+          </span>
+        ) : null}
+        <ChevronRight className="pf-chevron" />
+      </span>
+    </li>
+  )
+}
+
+function Group({
+  children,
+  title,
+  tone,
+}: Readonly<{
+  children: ReactNode
+  title: string
+  tone?: "mint" | "lavender"
+}>) {
+  return (
+    <section className="pf-group" data-tone={tone}>
+      <h2>{title}</h2>
+      <ul className="pf-card pf-list">{children}</ul>
+    </section>
+  )
+}
+
+/**
+ * Profile while it loads, built from the page's own elements: the rows and
+ * their words are fixed, so they show as they are; only you (photo, name,
+ * email, joined) and the values on the right wait as bars.
+ */
 export function ProfileLoadingState() {
   return (
     <div
-      aria-label="Loading Your profile"
-      className="profile-page exact-route-loading"
+      aria-label="Loading Profile"
+      className="pf exact-route-loading"
       role="status"
     >
-      <span className="sr-only">Loading Your profile</span>
-      <header className="profile-header">
-        <div>
-          <span>Account</span>
-          <h2>Your profile</h2>
-          <p>Your personal details in one simple place.</p>
-        </div>
-        <button className="profile-edit-trigger" disabled type="button">
-          <Pencil /> <span>Edit profile</span>
-        </button>
-      </header>
-
-      <section aria-hidden="true" className="profile-hero">
-        <span className="profile-hero__glow profile-hero__glow--one" />
-        <span className="profile-hero__glow profile-hero__glow--two" />
-        <div className="profile-hero__topline">
-          <span className="profile-hero__workspace">
-            <Building2 />
-            <LoadingPlaceholder className="exact-loading__workspace" />
+      <span className="sr-only">Loading Profile</span>
+      <ProfileHeading />
+      <div aria-hidden="true" style={{ display: "contents" }}>
+        <section className="pf-card pf-me">
+          <span className="pf-me__avatar">
+            <span className="pf-me__photo skeleton-fill" />
           </span>
-          <span className="profile-hero__status">
-            <BadgeCheck /> Active
-          </span>
-        </div>
-        <div className="profile-hero__identity">
-          <div className="profile-hero__avatar-wrap">
-            <div className="profile-hero__avatar">
-              <LoadingPlaceholder className="exact-loading__avatar" />
-            </div>
-            <span className="profile-hero__verified">
-              <BadgeCheck />
-            </span>
-          </div>
-          <div className="profile-hero__copy">
-            <span>
-              <LoadingPlaceholder className="exact-loading__role" /> account
-            </span>
-            <h2>
-              <LoadingPlaceholder className="exact-loading__profile-name" />
-            </h2>
-            <p>
-              <Mail />
-              <LoadingPlaceholder className="exact-loading__email" />
-            </p>
-          </div>
-        </div>
-        <div className="profile-hero__meta">
-          <div>
-            <CalendarDays />
-            <span>
-              <small>Member since</small>
+          <span className="pf-me__open">
+            <span className="pf-me__copy">
               <strong>
-                <LoadingPlaceholder className="exact-loading__meta-value" />
+                <SkeletonLine width="9rem" />
               </strong>
+              <span className="pf-me__email">
+                <SkeletonLine width="11rem" />
+              </span>
+              <small>
+                <SkeletonLine width="7rem" />
+              </small>
             </span>
-          </div>
-          <div>
-            <ShieldCheck />
-            <span>
-              <small>Profile visibility</small>
-              <strong>Private to you</strong>
+            <span className="pf-edit" aria-hidden="true">
+              <Pencil size={15} />
             </span>
-          </div>
-        </div>
-      </section>
-
-      <section aria-hidden="true" className="profile-overview">
-        <div className="profile-section-heading">
-          <div>
-            <span>Profile details</span>
-            <h2>About this account</h2>
-            <p>Your saved information and workspace access.</p>
-          </div>
-          <UserRound />
-        </div>
-        <article className="profile-account-card">
-          <dl>
-            <ProfileRow icon="user" label="Display name" />
-            <ProfileRow icon="mail" label="Email address" />
-          </dl>
-        </article>
-      </section>
-
-      <details aria-hidden="true" className="profile-security-settings">
-        <summary className="profile-security-settings__trigger" tabIndex={-1}>
-          <span className="profile-security-settings__icon">
-            <ShieldCheck />
           </span>
-          <div>
-            <small>Account settings</small>
-            <strong>Security &amp; data</strong>
-            <p>Sessions, data export, and account deletion</p>
-          </div>
-          <span className="profile-security-settings__count">
-            <LoadingPlaceholder className="exact-loading__device-count" />{" "}
-            devices
-          </span>
-          <ChevronDown className="profile-security-settings__chevron" />
-        </summary>
-      </details>
+        </section>
 
-      <details aria-hidden="true" className="profile-help-settings">
-        <summary className="profile-help-settings__trigger" tabIndex={-1}>
-          <span className="profile-help-settings__icon">
-            <CircleHelp />
-          </span>
-          <div>
-            <small>Help &amp; information</small>
-            <strong>Contact &amp; about</strong>
-            <p>Support, app information, and policies</p>
-          </div>
-          <ChevronDown className="profile-help-settings__chevron" />
-        </summary>
-      </details>
-
-      <section aria-hidden="true" className="profile-session-tab">
-        <div className="profile-session-tab__intro">
-          <span className="profile-session-tab__icon">
-            <LogOut />
-          </span>
-          <div>
-            <small>Session</small>
-            <strong>Account access</strong>
-            <p>Safely leave Traketo on this device.</p>
-          </div>
-        </div>
-        <div className="profile-session-tab__action">
-          <LoadingPlaceholder className="exact-loading__session-action" />
-        </div>
-      </section>
+        <Group title="Preferences">
+          <Row icon={<Globe />} title="Time zone" value />
+          <Row
+            icon={<Bell />}
+            sub="Task reminders and alerts"
+            title="Notifications"
+          />
+        </Group>
+        <Group title="Privacy & security" tone="mint">
+          <Row icon={<MonitorSmartphone />} title="Devices" value />
+          <Row icon={<ShieldCheck />} title="Data & consent" />
+          <Row icon={<Cookie />} title="Cookie preferences" value />
+        </Group>
+        <Group title="Help" tone="lavender">
+          <Row icon={<MessageSquareWarning />} title="Report a problem" />
+          <Row icon={<MessageCircleMore />} title="Contact us" />
+          <Row icon={<Info />} title="About Traketo" />
+          <Row icon={<ShieldCheck />} title="Privacy" />
+          <Row icon={<FileText />} title="Terms of Service" />
+        </Group>
+        <span className="pf-card pf-signout">
+          <LogOut />
+          Sign out
+        </span>
+        <p className="pf-foot">Traketo · Private to you</p>
+      </div>
     </div>
   )
 }
 
-function ProfileRow({
-  icon,
-  label,
-}: Readonly<{
-  icon: "mail" | "user"
-  label: string
-}>) {
-  const Icon = icon === "user" ? UserRound : Mail
-
+/** Data & consent while it loads: its header and two groups. */
+export function ProfileDataLoadingState() {
   return (
-    <div>
-      <dt>
-        <span className="profile-account-card__icon">
-          <Icon />
+    <div
+      aria-label="Loading Data & consent"
+      className="pf pf-data exact-route-loading"
+      role="status"
+    >
+      <span className="sr-only">Loading Data &amp; consent</span>
+      <header className="pf-back">
+        <span aria-hidden="true" className="pf-back__link">
+          <ChevronLeft />
         </span>
-        <span>{label}</span>
-      </dt>
-      <dd>
-        <LoadingPlaceholder className="exact-loading__account-value" />
-      </dd>
+        <h1>Data &amp; consent</h1>
+      </header>
+      {["Preferences", "Account data"].map((title, index) => (
+        <section aria-hidden="true" className="pf-group" key={title}>
+          <h2>{title}</h2>
+          <span
+            className="pf-card skeleton-fill"
+            style={{
+              display: "block",
+              height: index === 0 ? "9rem" : "13.5rem",
+            }}
+          />
+        </section>
+      ))}
     </div>
   )
 }

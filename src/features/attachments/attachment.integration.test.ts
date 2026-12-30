@@ -27,7 +27,11 @@ import type {
   AttachmentObjectInspection,
   AttachmentStorage,
 } from "@/features/attachments/storage/attachment-storage"
-import { createQuest } from "@/features/quests/mutations/quest-mutation-service"
+import {
+  createQuest,
+  softDeleteQuest,
+  permanentlyDeleteQuest,
+} from "@/features/quests/mutations/quest-mutation-service"
 import { createQuestSchema } from "@/features/quests/validation/quest-validation"
 import { provisionPersonalWorkspace } from "@/features/workspaces/application/provision-personal-workspace"
 import { findWorkspaceAccess } from "@/features/workspaces/infrastructure/workspace-access-repository"
@@ -219,6 +223,45 @@ integrationDescribe("secure attachments", () => {
         storage,
       ),
     ).rejects.toMatchObject({ code: "NOT_FOUND" })
+  })
+
+  it("preserves files in Trash and queues erasure on permanent deletion", async () => {
+    const quest = await createQuest(database, first, questCommand)
+    const receipt = await requestAttachmentUpload(
+      database,
+      first,
+      { byteSize: 5, mimeType: "application/pdf", questId: quest.id },
+      storage,
+    )
+    storage.objects.set(storage.lastUploadKey!, {
+      byteSize: 5,
+      eTag: "pdf-etag",
+      prefix: Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d]),
+    })
+    const input = { attachmentId: receipt.attachment.id }
+    await finalizeAttachmentUpload(database, first, input, storage)
+    const deleted = await softDeleteQuest(database, first, {
+      questId: quest.id,
+      expectedVersion: quest.version,
+    })
+    await expect(
+      requestAttachmentDownload(database, first, input, storage),
+    ).resolves.toHaveProperty("url")
+    await permanentlyDeleteQuest(database, first, {
+      questId: quest.id,
+      expectedVersion: deleted.version,
+    })
+    await expect(
+      requestAttachmentDownload(database, first, input, storage),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" })
+    const { processAttachmentErasures } =
+      await import("./mutations/attachment-erasure-service")
+    await processAttachmentErasures(
+      database,
+      storage,
+      new Date(Date.now() + 3600000),
+    )
+    expect(storage.objects.size).toBe(0)
   })
 
   it("rejects spoofed and oversized stored objects after byte inspection", async () => {

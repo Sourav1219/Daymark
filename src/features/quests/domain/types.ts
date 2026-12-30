@@ -96,6 +96,7 @@ export const defaultQuestFilters: QuestListFilters = {
 
 /** Page size used by task-list routes; one extra row is read to detect more. */
 export const questPageSize = 50
+export const questManualOrderLimit = 200
 /** Bounded mutation/helper reads are separate from user-visible pagination. */
 export const questMutationBatchLimit = 1_000
 

@@ -37,12 +37,11 @@ test("Home classification, independent history pages, and recovery", async ({
   await page
     .getByLabel("Password", { exact: true })
     .fill("Traketo-classification-test-2026!")
-  await page.getByRole("button", { name: "Enter", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(page).toHaveURL(/\/today$/u, { timeout: 30_000 })
 
   // Create through the real form, exercising the generated INSERT and rules.
   await page.goto("/quests")
-  await page.getByRole("tab", { name: /Create/u }).click()
   await page
     .getByLabel("Task title", { exact: true })
     .fill("Reply to client email")
@@ -160,16 +159,21 @@ test("Home classification, independent history pages, and recovery", async ({
     await expect(page.getByText("Deleted fixture 0")).toHaveCount(0)
     await expect(page.getByText("Expired recovery fixture")).toHaveCount(0)
 
+    await page.getByRole("button", { name: "Search and filter tasks" }).click()
+    await page.getByRole("button", { name: "Filters", exact: true }).click()
     await page.getByRole("button", { name: "Type", exact: true }).click()
-    await page
-      .getByRole("region", { name: "Task type", exact: true })
-      .getByRole("button", { name: "Study", exact: true })
-      .click()
+    const typeFilter = page.getByRole("group", {
+      name: "Task type",
+      exact: true,
+    })
+    await typeFilter.getByRole("button", { name: "Study", exact: true }).click()
     await expect(
       page.getByRole("article", { name: "Buy detergent", exact: true }),
     ).toHaveCount(0)
     await expect(work).toBeVisible()
-    await page.getByRole("button", { name: "All", exact: true }).click()
+    // Tapping the picked type again turns the filter off.
+    await page.getByRole("button", { name: "Type, Study", exact: true }).click()
+    await typeFilter.getByRole("button", { name: "Study", exact: true }).click()
     await expect(work).toBeAttached()
 
     const missed = page.getByRole("article", {
@@ -179,6 +183,9 @@ test("Home classification, independent history pages, and recovery", async ({
     await missed
       .getByRole("button", { name: "Reschedule", exact: true })
       .click()
+    // In the final hour the suggested date rolls to tomorrow. Keep this
+    // journey on today's list by explicitly selecting the flexible option.
+    await page.getByRole("button", { name: "Anytime", exact: true }).click()
     await page
       .getByRole("button", { name: "Reschedule task", exact: true })
       .click()
@@ -205,7 +212,7 @@ test("Home classification, independent history pages, and recovery", async ({
     ).toBeVisible()
 
     await page.goto("/quests")
-    await page.getByRole("tab", { name: /Trash/u }).click()
+    await page.getByRole("button", { name: /^Trash/u }).click()
     const deleted = page.getByRole("article", {
       name: "Deleted fixture 0",
       exact: true,
@@ -224,8 +231,10 @@ test("Home classification, independent history pages, and recovery", async ({
     ).toBeVisible()
 
     await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole("button", { name: "Search and filter tasks" }).click()
+    await page.getByRole("button", { name: "Filters", exact: true }).click()
     await page.getByRole("button", { name: "Type", exact: true }).click()
-    await expect(page.getByRole("region", { name: "Task type" })).toBeVisible()
+    await expect(page.getByRole("group", { name: "Task type" })).toBeVisible()
     await page.screenshot({
       path: "/tmp/traketo-home-mobile.png",
       fullPage: true,

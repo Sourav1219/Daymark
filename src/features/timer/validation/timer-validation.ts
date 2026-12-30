@@ -1,4 +1,20 @@
 import { z } from "zod"
+import { timerModes } from "@/features/timer/domain/types"
+
+const timerSettingsSchema = z
+  .object({
+    mode: z.enum(timerModes),
+    durationMinutes: z.number().int(),
+  })
+  .refine(
+    ({ mode, durationMinutes }) => {
+      if (mode === "stopwatch") return durationMinutes === 0
+      if (mode === "short-break")
+        return durationMinutes >= 1 && durationMinutes <= 30
+      return durationMinutes >= 5 && durationMinutes <= 180
+    },
+    { message: "Choose a valid duration for this timer mode." },
+  )
 
 export const timerSubjectSchema = z
   .string()
@@ -7,6 +23,7 @@ export const timerSubjectSchema = z
   .max(160, "Subject must be 160 characters or fewer")
 
 export const startTimerSchema = z.object({
+  settings: timerSettingsSchema.optional(),
   subject: timerSubjectSchema,
 })
 
@@ -57,6 +74,10 @@ export const moderateGroupStudyParticipantSchema =
     action: z.enum(["removed", "blocked"]),
     participantId: z.uuid(),
   })
+
+export const cancelJoinRequestSchema = z.object({
+  requestId: z.uuid(),
+})
 
 export const respondToJoinRequestSchema = groupStudyRoomControlSchema.extend({
   action: z.enum(["approve", "reject"]),

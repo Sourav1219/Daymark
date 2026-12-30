@@ -5,8 +5,6 @@ import {
   e2eVerificationCode,
 } from "./helpers/complete-email-verification"
 
-test.describe.configure({ mode: "serial" })
-
 test.describe("Phase 4 — Authentication, Session & Access Control Audit", () => {
   test.setTimeout(120_000)
 
@@ -16,7 +14,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
   }) => {
     await page.goto("/sign-up")
     await expect(
-      page.getByRole("heading", { name: /Start building/iu }),
+      page.getByRole("heading", { name: /Create your account/iu }),
     ).toBeVisible()
 
     // 1.1 Agreements Guard: Submit button is disabled until both agreements are checked
@@ -54,6 +52,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     // 1.3 Valid Registration
     const validEmail = `sec-audit-${randomUUID().slice(0, 8)}@example.com`
     const validPassword = "CorrectHorseBattery99!"
+    await page.getByLabel("Email").fill(validEmail)
     await page.locator("#termsAccepted").check()
     await page.locator("#privacyNoticeAcknowledged").check()
     await page.getByLabel("Password", { exact: true }).fill(validPassword)
@@ -66,7 +65,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
 
     // 1.4 Duplicate Email Registration (Non-Enumeration)
     await page.goto("/sign-up")
-    await page.getByLabel("Name").fill("Imposter Tester")
+    await page.getByLabel("Name").fill("Verified Owner")
     await page.getByLabel("Email").fill(validEmail)
     await page
       .getByLabel("Password", { exact: true })
@@ -79,6 +78,25 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     await expect(
       page.getByRole("heading", { name: "Check your inbox." }),
     ).toBeVisible()
+    await completeEmailVerification(page)
+    await page.goto("/profile", { waitUntil: "networkidle" })
+    await expect(
+      page.getByRole("button", { name: /Edit profile: Verified Owner/ }),
+    ).toBeVisible()
+    await page.getByRole("button", { name: "Sign out", exact: true }).click()
+    await page.waitForURL("**/sign-out*")
+    await page.goto("/sign-in?mode=login", { waitUntil: "networkidle" })
+    const signIn = page.getByRole("button", { name: "Sign in", exact: true })
+    await page.getByLabel("Email").fill(validEmail)
+    await page.getByLabel("Password", { exact: true }).fill(validPassword)
+    await signIn.click()
+    await expect(page.getByText(/Sign-in was unsuccessful/)).toBeVisible()
+    await page.getByLabel("Email").fill(validEmail)
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("AnotherStrongP@ss123!")
+    await signIn.click()
+    await expect(page).toHaveURL(/\/today$/u)
   })
 
   // ─── 2. EMAIL VERIFICATION & OTP BRUTE FORCE ───
@@ -137,7 +155,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
 
     // Sign out to test sign-in
     await page.goto("/profile")
-    await page.getByRole("button", { name: "Log out" }).click()
+    await page.getByRole("button", { name: "Sign out" }).click()
     await page.waitForURL("**/sign-out*")
 
     // Direct navigation to login form
@@ -149,7 +167,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
       .getByLabel("Email")
       .fill(`fake-${randomUUID().slice(0, 8)}@example.com`)
     await page.getByLabel("Password", { exact: true }).fill("WrongPassword123!")
-    await page.getByRole("button", { name: "Enter" }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
 
     await expect(page.locator(".auth__error").first()).toBeVisible()
     const nonexistentError = await page
@@ -160,7 +178,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     // 3.2 Real Email with Wrong Password Login Attempt
     await page.getByLabel("Email").fill(email)
     await page.getByLabel("Password", { exact: true }).fill("WrongPassword123!")
-    await page.getByRole("button", { name: "Enter" }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
 
     await expect(page.locator(".auth__error").first()).toBeVisible()
     const wrongPasswordError = await page
@@ -175,13 +193,15 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     // 3.3 Successful Login & Cookie Verification
     await page.getByLabel("Email").fill(email)
     await page.getByLabel("Password", { exact: true }).fill(password)
-    await page.getByRole("button", { name: "Enter" }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(page).toHaveURL(/\/today$/u, { timeout: 30_000 })
 
     // Inspect Session Cookie
     const cookies = await context.cookies()
     const sessionCookie = cookies.find(
-      (c) => c.name === "questly.session_token",
+      (c) =>
+        c.name === "questly.session_token" ||
+        c.name === "__Secure-questly.session_token",
     )
     expect(sessionCookie).toBeDefined()
     expect(sessionCookie?.httpOnly).toBe(true)
@@ -209,17 +229,19 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     // Capture active session cookie
     const cookiesBefore = await context.cookies()
     const sessionCookie = cookiesBefore.find(
-      (c) => c.name === "questly.session_token",
+      (c) =>
+        c.name === "questly.session_token" ||
+        c.name === "__Secure-questly.session_token",
     )
     expect(sessionCookie).toBeDefined()
 
     // Perform Logout via UI button on /profile
     await page.goto("/profile")
     await page.waitForLoadState("networkidle")
-    await page.getByRole("button", { name: "Log out" }).click()
+    await page.getByRole("button", { name: "Sign out" }).click()
     await page.waitForURL("**/sign-out*", { timeout: 30_000 })
     await expect(
-      page.getByRole("heading", { name: /You have been signed out/iu }),
+      page.getByRole("heading", { name: /You’re signed out/iu }),
     ).toBeVisible()
 
     // Attempt Replay Attack: Re-inject the revoked session cookie
@@ -335,22 +357,16 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     await page.getByRole("button", { name: "Create" }).click()
     await completeEmailVerification(page)
 
-    // Navigate to profile Security & data tab
+    // Data & consent, opened from Profile, holds Delete account.
     await page.goto("/profile")
     await page.waitForLoadState("networkidle")
-
-    const securityDetails = page.locator(".profile-security-settings__trigger")
-    await securityDetails.click()
-
-    // Verify Active Sessions Tab is visible
-    await expect(page.locator("#security-tab-sessions")).toBeVisible()
-    await expect(page.locator("#security-tab-consent")).toBeVisible()
-
-    // Switch to Consent & Data tab
-    await page.locator("#security-tab-consent").click()
+    await page.getByRole("link", { name: /Data & consent/u }).click()
+    await expect(page).toHaveURL(/\/profile\/data$/u)
 
     // Scroll to Delete Account section
-    const deleteButton = page.getByRole("button", { name: "Delete my account" })
+    const deleteButton = page.getByRole("button", {
+      name: /^Delete account Permanently/u,
+    })
     await expect(deleteButton).toBeVisible()
     await deleteButton.click()
 
@@ -369,7 +385,11 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     await page.getByLabel("Password", { exact: true }).fill(password)
     await page.getByRole("button", { name: "Permanently delete" }).click()
 
-    // Confirm deletion succeeds and user is redirected to sign-out / sign-in
-    await page.waitForURL("**/sign-out*", { timeout: 30_000 })
+    await page.waitForURL("**/sign-out?reason=deleted", { timeout: 30_000 })
+    await expect(
+      page.getByRole("heading", { name: "Account deleted" }),
+    ).toBeVisible()
+    await page.reload()
+    await expect(page).toHaveURL(/\/sign-out\?reason=deleted$/u)
   })
 })

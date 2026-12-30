@@ -146,6 +146,7 @@ describe("redirect validation", () => {
     expect(safeRedirectPath("/app")).toBe("/today")
     expect(safeRedirectPath("/today")).toBe("/today")
     expect(safeRedirectPath("/profile")).toBe("/profile")
+    expect(safeRedirectPath("/trash?page=2")).toBe("/trash?page=2")
     expect(safeRedirectPath("//attacker.example/path")).toBe("/today")
     expect(safeRedirectPath("https://attacker.example/path")).toBe("/today")
     expect(safeRedirectPath("/today-attacker")).toBe("/today")

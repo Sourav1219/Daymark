@@ -17,17 +17,20 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useNewTask } from "./new-task-provider"
 
+const createTaskHref = "/quests#create-quest-title"
+const allTasksHref = "/quests?view=all"
 const commands = [
   {
-    href: "/quests#create-quest-title",
+    href: createTaskHref,
     icon: Plus,
     label: "Create Task",
     shortcut: "N",
   },
   { href: "/today", icon: House, label: "Go to Home", shortcut: "G H" },
   {
-    href: "/quests",
+    href: allTasksHref,
     icon: ListChecks,
     label: "Go to All Tasks",
     shortcut: "G Q",
@@ -55,19 +58,13 @@ const commands = [
 const navigationShortcuts = new Map<string, Route>([
   ["h", "/today"],
   ["t", "/today"],
-  ["q", "/quests"],
+  ["q", allTasksHref],
   ["g", "/gates"],
   ["c", "/cleared"],
   ["s", "/settings"],
 ])
 
 export const OPEN_COMMAND_MENU_EVENT = "traketo:open-command-menu"
-
-export function openCommandMenu() {
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(OPEN_COMMAND_MENU_EVENT))
-  }
-}
 
 function isEditingTarget(target: EventTarget | null) {
   return (
@@ -84,11 +81,13 @@ export function CommandMenu({
   trigger?: boolean
 }> = {}) {
   const router = useRouter()
+  const openNewTask = useNewTask()?.open
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   const awaitingNavigation = useRef(false)
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const previouslyFocused = useRef<HTMLElement | null>(null)
   const visibleCommands = useMemo(() => {
     const term = query.trim().toLowerCase()
     return term
@@ -100,9 +99,14 @@ export function CommandMenu({
     (href: Route) => {
       setOpen(false)
       setQuery("")
+      if (href === createTaskHref && openNewTask) {
+        previouslyFocused.current = null
+        openNewTask()
+        return
+      }
       router.push(href)
     },
-    [router],
+    [openNewTask, router],
   )
 
   useEffect(() => {
@@ -133,9 +137,7 @@ export function CommandMenu({
 
       if (key === "n") {
         event.preventDefault()
-        setOpen(false)
-        setQuery("")
-        router.push("/quests#create-quest-title")
+        run(createTaskHref)
         return
       }
 
@@ -145,9 +147,7 @@ export function CommandMenu({
         const href = navigationShortcuts.get(key)
         if (href) {
           event.preventDefault()
-          setOpen(false)
-          setQuery("")
-          router.push(href)
+          run(href)
         }
         return
       }
@@ -169,7 +169,7 @@ export function CommandMenu({
       window.removeEventListener(OPEN_COMMAND_MENU_EVENT, handleOpen)
       if (navigationTimer.current) clearTimeout(navigationTimer.current)
     }
-  }, [router])
+  }, [run])
 
   return (
     <Dialog.Root onOpenChange={setOpen} open={open}>
@@ -194,10 +194,14 @@ export function CommandMenu({
           className="fixed top-1/2 left-1/2 z-90 grid max-h-[80svh] w-[min(92vw,32rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-hidden rounded-panel border border-border-strong bg-surface-overlay p-4 shadow-float outline-none"
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            triggerRef.current?.focus()
+            const target = triggerRef.current ?? previouslyFocused.current
+            target?.focus({ preventScroll: true })
           }}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
+            const target = document.activeElement
+            previouslyFocused.current =
+              target instanceof HTMLElement ? target : null
             document.getElementById("command-search")?.focus()
           }}
         >
@@ -251,7 +255,7 @@ export function CommandMenu({
               >
                 <Icon aria-hidden="true" />
                 <span className="flex-1">{label}</span>
-                <kbd className="rounded-control border border-border-soft px-1.5 py-0.5 font-mono text-[0.65rem] text-ink-muted">
+                <kbd className="rounded-control border border-border-soft px-1.5 py-0.5 font-mono text-xs text-ink-muted">
                   {shortcut}
                 </kbd>
               </Button>

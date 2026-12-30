@@ -36,7 +36,10 @@ test("previews recurrence, creates the next Quest, and manages a reminder", asyn
     has: page.getByRole("button", { name: "Create Task" }),
   })
   await createForm.getByLabel("Task title").fill(title)
-  await createForm.getByRole("button", { name: "Tomorrow · 9–5" }).click()
+  await createForm
+    .getByRole("group", { name: "Day" })
+    .getByRole("button", { name: "Tomorrow", exact: true })
+    .click()
   await createForm.getByText("More options", { exact: true }).click()
   await createForm.getByLabel("Repeat").selectOption("RRULE:FREQ=DAILY")
   await expect(
@@ -46,8 +49,7 @@ test("previews recurrence, creates the next Quest, and manages a reminder", asyn
   ).toBeVisible()
   await createForm.getByRole("button", { name: "Create Task" }).click()
   await page.getByRole("link", { name: "Continue" }).click()
-  await page.goto("/quests")
-  await page.getByRole("tab", { name: /Search/u }).click()
+  await page.goto("/quests?view=all")
   await page.getByRole("searchbox", { name: "Search" }).fill(title)
 
   let quest = page.getByRole("article", { name: title })
@@ -55,13 +57,24 @@ test("previews recurrence, creates the next Quest, and manages a reminder", asyn
   await quest.getByRole("button", { name: `Complete ${title}` }).click()
   const completion = page.getByRole("dialog").filter({ hasText: title })
   await expect(completion).toBeVisible()
-  await completion.getByRole("button", { name: /Keep going|Continue/u }).click()
+  await completion.getByRole("button", { name: /Done|Continue/u }).click()
   quest = page.getByRole("article", { name: title })
   await expect(quest).toBeVisible()
   await expect(quest.getByText("Recurring", { exact: true })).toBeVisible()
 
   await page.goto("/settings")
-  await page.getByLabel("Task").selectOption({ label: title })
+  await page
+    .getByRole("combobox", { name: "Task", exact: true })
+    .selectOption({ label: title })
+  const deadlineMessage =
+    "Choose a reminder time at or before the task deadline."
+  await page.getByLabel("Remind at · IST").fill(futureLocalInput(4, 8))
+  await page.getByLabel("Channel").selectOption("in_app")
+  await page.getByRole("button", { name: "Create reminder" }).click()
+  await expect(page.getByText(deadlineMessage)).toBeVisible()
+  await page
+    .getByRole("combobox", { name: "Task", exact: true })
+    .selectOption({ label: title })
   await page.getByLabel("Remind at · IST").fill(futureLocalInput(1, 8))
   await page.getByLabel("Channel").selectOption("in_app")
   await page.getByRole("button", { name: "Create reminder" }).click()
@@ -75,6 +88,9 @@ test("previews recurrence, creates the next Quest, and manages a reminder", asyn
     /\/today\?task=[0-9a-f-]{36}$/u,
   )
   await schedule.getByText("Edit reminder", { exact: true }).click()
+  await schedule.getByLabel("Remind at · IST").fill(futureLocalInput(4, 8))
+  await schedule.getByRole("button", { name: "Save reminder" }).click()
+  await expect(schedule.getByText(deadlineMessage)).toBeVisible()
   await schedule.getByRole("button", { name: "Cancel reminder" }).click()
   await expect(
     page.getByText("Reminder cancelled", { exact: true }),

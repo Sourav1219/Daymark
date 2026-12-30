@@ -1,11 +1,12 @@
 "use client"
 
-import type { MouseEvent } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowRight, CheckCircle2, Lock, Shield, Sparkles } from "lucide-react"
+import { ArrowRight, CheckCircle2, Lock, Sparkles } from "lucide-react"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
 import "@/app/styles/session-expired.css"
 
 type SessionExpiredCardProps = Readonly<{
@@ -18,6 +19,7 @@ type SessionExpiredCardProps = Readonly<{
   heading?: string
   nextPath?: string
   securityNote?: string
+  switchAccountControl?: ReactNode
   switchAccountHref?: Route | string
   switchAccountLabel?: string
   switchAccountText?: string
@@ -33,10 +35,11 @@ export function SessionExpiredCard({
   badgeLabel = "Session Ended",
   chipLabel = "Quick Re-auth",
   description = "You were signed out, or your previous session has ended for your security. Sign in again to get straight back to your quests and workspace.",
-  eyebrow = "401 · Authentication Required",
+  eyebrow = "Sign in required",
   heading = "Your session is missing or expired.",
   nextPath,
   securityNote = "Sessions end automatically when signed out on another device or after inactivity.",
+  switchAccountControl,
   switchAccountHref,
   switchAccountLabel = "Switch account",
   switchAccountText = "Using a different account?",
@@ -57,7 +60,7 @@ export function SessionExpiredCard({
   }
 
   return (
-    <div className="session-expired">
+    <main className="session-expired">
       <div className="session-expired__backdrop-grid" aria-hidden="true" />
 
       <section
@@ -72,8 +75,7 @@ export function SessionExpiredCard({
               href="/sign-in"
               title="Traketo Home"
             >
-              <span className="session-expired__diamond" aria-hidden="true" />
-              <span>Traketo</span>
+              <BrandLockup size={28} />
             </Link>
 
             <span className="session-expired__badge" role="status">
@@ -87,11 +89,6 @@ export function SessionExpiredCard({
             <div className="session-expired__halo" />
             <div className="session-expired__ring session-expired__ring--outer" />
             <div className="session-expired__ring session-expired__ring--inner" />
-
-            <div className="session-expired__chip session-expired__chip--top">
-              <Shield aria-hidden="true" />
-              <span>Security Protected</span>
-            </div>
 
             <div className="session-expired__icon-box">
               <Lock aria-hidden="true" />
@@ -140,13 +137,15 @@ export function SessionExpiredCard({
           <footer className="session-expired__footer">
             <p className="session-expired__switch">
               {switchAccountText}{" "}
-              <Link
-                className="session-expired__link"
-                href={resolvedSwitchHref}
-                prefetch
-              >
-                {switchAccountLabel}
-              </Link>
+              {switchAccountControl ?? (
+                <Link
+                  className="session-expired__link"
+                  href={resolvedSwitchHref}
+                  prefetch
+                >
+                  {switchAccountLabel}
+                </Link>
+              )}
             </p>
             {securityNote ? (
               <p className="session-expired__security-note">{securityNote}</p>
@@ -154,6 +153,6 @@ export function SessionExpiredCard({
           </footer>
         </div>
       </section>
-    </div>
+    </main>
   )
 }

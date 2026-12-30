@@ -50,6 +50,7 @@ async function deliverSubscription(
       },
     )
     await recordPushDeliverySuccess(database, subscription.endpoint)
+    return true
   } catch (error) {
     const statusCode =
       error && typeof error === "object" && "statusCode" in error
@@ -61,7 +62,7 @@ async function deliverSubscription(
       statusCode === 410
     ) {
       await deletePushSubscriptionByEndpoint(database, subscription.endpoint)
-      return
+      return false
     }
     const removed = await recordPushDeliveryFailure(
       database,
@@ -72,6 +73,7 @@ async function deliverSubscription(
       removed,
       statusCode: statusCode || "provider_failure",
     })
+    return false
   } finally {
     agent?.destroy()
   }
@@ -92,17 +94,19 @@ export async function sendPushReminder(
   })
 
   let index = 0
+  let failed = 0
   async function worker() {
     while (index < subscriptions.length) {
       const subscription = subscriptions[index]
       index += 1
       if (subscription) {
-        await deliverSubscription(
+        const delivered = await deliverSubscription(
           database,
           subscription,
           payload,
           configuration,
         )
+        if (!delivered) failed++
       }
     }
   }
@@ -113,4 +117,5 @@ export async function sendPushReminder(
       worker,
     ),
   )
+  return failed
 }

@@ -1,6 +1,11 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Type scale. Nothing renders below --text-xs (12px). */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
   /* Core palette — bright habit tracker: white/soft-blue surfaces, one blue
      accent, warm orange reserved for streaks and celebration. The token names
      (system-blue/mana-violet/spectral-cyan) are kept for internal + stored-data
@@ -509,44 +514,10 @@ nav,
   text-align: center;
 }
 
-.system-mark {
-  display: flex;
-  width: 3rem;
-  height: 3rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  margin: 0 auto 2rem;
-  border: 1px solid color-mix(in oklch, var(--system-blue) 45%, transparent);
-  border-radius: 0.9rem;
-  transform: rotate(45deg);
-  box-shadow: 0 0.75rem 1.5rem -0.5rem
-    color-mix(in oklch, var(--system-blue) 45%, transparent);
-}
-
-.system-mark span {
-  width: 0.18rem;
-  border-radius: 999px;
-  background: linear-gradient(var(--glow-cyan), var(--glow-violet));
-  box-shadow: 0 0 0.8rem var(--glow-blue);
-}
-
-.system-mark span:nth-child(1) {
-  height: 0.8rem;
-}
-
-.system-mark span:nth-child(2) {
-  height: 1.45rem;
-}
-
-.system-mark span:nth-child(3) {
-  height: 1.05rem;
-}
-
 .eyebrow {
   margin: 0 0 1rem;
   color: var(--glow-cyan);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -579,7 +550,7 @@ nav,
   gap: 0.65rem;
   margin-top: 2rem;
   color: var(--foreground);
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -603,7 +574,7 @@ nav,
   background: color-mix(in oklch, var(--system-blue) 8%, transparent);
   color: var(--system-blue);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   text-decoration: none;
   transition:
     border-color var(--motion-fast) ease,
@@ -622,7 +593,7 @@ nav,
   bottom: 1.25rem;
   margin: 0;
   color: rgba(16, 35, 63, 0.42);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -665,24 +636,8 @@ nav,
   flex: none;
 }
 
-.recovery-brand-mark {
-  display: grid;
-  width: 1.8rem;
-  height: 1.8rem;
-  place-items: center;
-  border-radius: 0.55rem;
-  background: var(--system-blue);
-  box-shadow: 0 0.45rem 1rem rgba(47, 107, 246, 0.24);
-  color: white;
-  font-size: 0.8rem;
-  font-weight: 850;
-}
-
 .recovery-brand-name {
   color: var(--text-primary);
-  font-size: 0.95rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
 }
 
 .recovery-status {
@@ -692,7 +647,7 @@ nav,
   border-radius: 999px;
   background: color-mix(in srgb, var(--status-warning) 9%, white);
   color: #a15c00;
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -745,7 +700,7 @@ nav,
 .recovery-eyebrow {
   margin: 0 0 0.75rem;
   color: var(--system-blue);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.17em;
   text-transform: uppercase;
@@ -764,7 +719,7 @@ nav,
 .recovery-description {
   margin: 1rem 0 0;
   color: var(--text-muted);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   line-height: 1.65;
   text-wrap: pretty;
 }
@@ -780,7 +735,7 @@ nav,
   padding: 0.75rem 1rem;
   border-radius: 0.75rem;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--text-sm);
   font-weight: 800;
   cursor: pointer;
   transition:
@@ -816,7 +771,7 @@ nav,
 .recovery-hint {
   margin: 1.25rem 0 0;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 
@@ -882,7 +837,7 @@ nav,
   --app-border: rgba(30, 64, 140, 0.1);
   --app-text: #10233f;
   --app-text-sub: #45597a;
-  --app-text-muted: #6b7fa0;
+  --app-text-muted: #5b6e8f;
   --accent-blue: #2f6bf6;
   --accent-blue-strong: #1f52d4;
   --accent-blue-dim: rgba(47, 107, 246, 0.1);
@@ -904,8 +859,8 @@ nav,
   --app-surface-2: #13233f;
   --app-border: rgba(140, 178, 255, 0.14);
   --app-text: #eaf1ff;
-  --app-text-sub: #a7bde0;
-  --app-text-muted: #6a80a6;
+  --app-text-sub: #5b6e8f;
+  --app-text-muted: #596e93;
   --accent-blue: #4f8dff;
   --accent-blue-strong: #2f6bdb;
   --accent-blue-dim: rgba(79, 141, 255, 0.16);
@@ -936,7 +891,7 @@ nav,
   --app-border: rgba(30, 64, 140, 0.1);
   --app-text: #10233f;
   --app-text-sub: #45597a;
-  --app-text-muted: #6b7fa0;
+  --app-text-muted: #5b6e8f;
   --accent-blue: #2f6bf6;
   --accent-blue-strong: #1f52d4;
   --accent-blue-dim: rgba(47, 107, 246, 0.1);
@@ -1099,16 +1054,6 @@ nav,
     );
 }
 
-.app-login-content {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 32px 28px;
-  overflow-y: auto;
-}
-
 .app-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -1227,33 +1172,6 @@ nav,
   letter-spacing: 0;
 }
 
-.app-login-title-block {
-  margin-bottom: 36px;
-}
-
-.app-login-title-block h1 {
-  margin: 0 0 10px;
-  color: var(--app-text);
-  font:
-    800 clamp(34px, 11vw, 48px) / 1 var(--font-baloo),
-    var(--font-sans);
-  letter-spacing: -0.4px;
-}
-
-.app-login-title-block h1 span {
-  color: var(--accent-blue);
-}
-
-.app-login-title-block p {
-  margin: 0;
-  color: var(--app-text-sub);
-  font: italic 15px var(--font-serif);
-}
-
-.app-login-form {
-  width: 100%;
-}
-
 .app-field {
   margin-bottom: 14px;
 }
@@ -1319,16 +1237,6 @@ nav,
   color: var(--app-text-muted);
 }
 
-.app-login-error {
-  margin-bottom: 16px;
-  padding: 10px 14px;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: 8px;
-  background: rgba(239, 68, 68, 0.1);
-  color: var(--app-red);
-  font: 13px var(--font-sans);
-}
-
 /* Tactile "press-down" CTA: a darker same-hue lip that collapses on tap. */
 .app-submit-button {
   position: relative;
@@ -1392,41 +1300,6 @@ nav,
   height: 16px;
 }
 
-.app-login-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 28px;
-}
-
-.app-login-divider span {
-  height: 1px;
-  flex: 1;
-  background: var(--app-border);
-}
-
-.app-login-divider em {
-  color: var(--app-text-muted);
-  font: italic 12px var(--font-serif);
-  white-space: nowrap;
-}
-
-.app-login-switch {
-  margin-top: 28px;
-  color: var(--app-text-muted);
-  font: 12px var(--font-sans);
-  text-align: center;
-}
-
-.app-login-switch a {
-  color: var(--app-orange);
-  text-decoration: none;
-}
-
-.app-login-switch a:hover {
-  text-decoration: underline;
-}
-
 /* Blue focus ring on the auth surface (overrides the global orange). */
 .app-auth-page :focus-visible {
   outline: 2px solid var(--accent-blue);
@@ -1435,25 +1308,6 @@ nav,
 
 /* Staggered upward fade for the card's content, echoing the reference
    apps' list entrances. Collapsed by the global reduced-motion block. */
-.app-login-content > * {
-  animation: enter-up 0.5s var(--ease-system) both;
-}
-.app-login-content > *:nth-child(1) {
-  animation-delay: 0.06s;
-}
-.app-login-content > *:nth-child(2) {
-  animation-delay: 0.12s;
-}
-.app-login-content > *:nth-child(3) {
-  animation-delay: 0.18s;
-}
-.app-login-content > *:nth-child(4) {
-  animation-delay: 0.24s;
-}
-.app-login-content > *:nth-child(n + 5) {
-  animation-delay: 0.3s;
-}
-
 @media (max-width: 440px) {
   .app-phone-shell {
     width: 100%;
@@ -1547,7 +1401,7 @@ nav,
 
 .welcome__wordmark {
   color: #fff;
-  font-size: 1.05rem;
+  font-size: var(--text-base);
   text-shadow: 0 0.2rem 0.8rem rgba(18, 44, 121, 0.2);
 }
 
@@ -1558,7 +1412,7 @@ nav,
 
 .welcome__edition {
   color: rgba(255, 255, 255, 0.75);
-  font-size: 0.62rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -1658,7 +1512,7 @@ nav,
 .welcome__eyebrow {
   margin-bottom: 0.42rem;
   color: #4a6fdb;
-  font-size: 0.6rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.14em;
 }
 
@@ -1677,8 +1531,8 @@ nav,
 .welcome__tagline {
   max-width: 31rem;
   margin: 0.55rem 0 0;
-  color: #71809b;
-  font-size: 0.78rem;
+  color: #5f6e8a;
+  font-size: var(--text-xs);
   line-height: 1.48;
   text-align: left;
   text-wrap: pretty;
@@ -1692,7 +1546,7 @@ nav,
 .welcome__cta {
   min-height: 3.2rem;
   border-radius: 15px;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
 }
 
 .welcome__cta--secondary {
@@ -1703,13 +1557,13 @@ nav,
 
 .welcome__trust {
   margin-top: 0.62rem;
-  color: #7b8ba5;
+  color: #5e6e8a;
 }
 
 .welcome__legal {
   margin-top: 0.42rem;
-  color: #a1adbf;
-  font-size: 0.56rem;
+  color: #5f6d86;
+  font-size: var(--text-xs);
 }
 
 @media (min-width: 48rem) {
@@ -1751,7 +1605,7 @@ nav,
   }
 
   .welcome__tagline {
-    font-size: 0.9rem;
+    font-size: var(--text-sm);
   }
 }
 
@@ -1803,5 +1657,57 @@ nav,
   textarea,
   select {
     font-size: 16px;
+  }
+}
+
+/* Touch targets: on touch screens every control gets at least a 44px hit area.
+   Buttons grow; text links keep their look and gain an invisible padded area. */
+@media (pointer: coarse) {
+  .auth__tab,
+  .auth__password-toggle,
+  .privacy-centre-back-btn,
+  .terms-back-btn,
+  .about-back-btn,
+  .contact-back-btn,
+  .privacy-toggle-all-btn,
+  .privacy-centre-copy-btn,
+  .privacy-centre-email-btn,
+  .terms-filter-btn,
+  .terms-copy-btn,
+  .contact-copy-btn,
+  .cookie-consent__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .auth__submit--link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+  }
+
+  .auth__text-link,
+  .auth__help-link,
+  .auth__back-link,
+  .session-expired__wordmark,
+  .session-expired__link,
+  .about-trust-card__link,
+  .unauth__wordmark,
+  .unauth__footer-link {
+    position: relative;
+  }
+
+  .auth__text-link::after,
+  .auth__help-link::after,
+  .auth__back-link::after,
+  .session-expired__wordmark::after,
+  .session-expired__link::after,
+  .about-trust-card__link::after,
+  .unauth__wordmark::after,
+  .unauth__footer-link::after {
+    position: absolute;
+    inset: -14px -8px;
+    content: "";
   }
 }

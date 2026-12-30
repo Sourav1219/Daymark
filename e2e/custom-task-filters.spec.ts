@@ -37,9 +37,9 @@ test("creates a named custom task and limits Home filter facets", async ({
     await page.goto("/sign-in?mode=login")
     await page.getByLabel("Email", { exact: true }).fill(email)
     await page.getByLabel("Password", { exact: true }).fill(password)
-    await page.getByRole("button", { name: "Enter", exact: true }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(page).toHaveURL(/\/today$/u, { timeout: 30_000 })
-    await expect(page.getByText("Keep your streak alive")).toBeVisible()
+    await expect(page.getByText("Start your streak")).toBeVisible()
 
     const repeatClaim = page.waitForResponse(
       (response) =>
@@ -49,7 +49,7 @@ test("creates a named custom task and limits Home filter facets", async ({
     )
     await page.reload()
     await repeatClaim
-    await expect(page.getByText("Keep your streak alive")).toHaveCount(0)
+    await expect(page.getByText("Start your streak")).toHaveCount(0)
 
     await database`update user_settings set today_promo_shown_on = '2000-01-01' where user_id = ${userId}`
     const nextDayClaim = page.waitForResponse(
@@ -60,15 +60,14 @@ test("creates a named custom task and limits Home filter facets", async ({
     )
     await page.reload()
     await nextDayClaim
-    await expect(page.getByText("Keep your streak alive")).toBeVisible()
+    await expect(page.getByText("Start your streak")).toBeVisible()
 
     await page.goto("/quests")
-    await page.getByRole("tab", { name: /Create/u }).click()
     const form = page.locator("form", {
       has: page.getByRole("button", { name: "Create Task", exact: true }),
     })
     await form.getByLabel("Task title", { exact: true }).fill("Morning run")
-    await form.getByText("Custom", { exact: true }).click()
+    await form.getByRole("combobox", { name: "Type" }).selectOption("custom")
     await form.getByPlaceholder("Enter custom task type…").fill("Fitness")
     await form.getByRole("button", { name: "Create Task", exact: true }).click()
     await expect(
@@ -104,12 +103,13 @@ test("creates a named custom task and limits Home filter facets", async ({
     await expect(
       page.getByRole("article", { name: "Morning run", exact: true }),
     ).toBeVisible()
+    await page.getByRole("button", { name: "Search and filter tasks" }).click()
+    await page.getByRole("button", { name: "Filters", exact: true }).click()
     await page.getByRole("button", { name: "Type", exact: true }).click()
-    const typePanel = page.getByRole("region", {
+    const typePanel = page.getByRole("group", {
       name: "Task type",
       exact: true,
     })
-    await expect(typePanel.getByRole("button", { name: "Any" })).toBeVisible()
     await expect(
       typePanel.getByRole("button", { name: "Fitness" }),
     ).toBeVisible()
@@ -120,18 +120,19 @@ test("creates a named custom task and limits Home filter facets", async ({
       typePanel.getByRole("button", { name: "Personal" }),
     ).toBeVisible()
     await typePanel.getByRole("button", { name: "Fitness" }).click()
-
+    await page
+      .getByRole("button", { name: "Type, Fitness", exact: true })
+      .click()
     await expect(
-      page.getByRole("button", { name: "Fitness", exact: true }),
-    ).toHaveAttribute("data-type", "custom")
+      typePanel.getByRole("button", { name: "Fitness" }),
+    ).toHaveAttribute("aria-pressed", "true")
+
+    await page.keyboard.press("Escape")
     await page.getByRole("button", { name: "Priority", exact: true }).click()
-    const priorityPanel = page.getByRole("region", {
+    const priorityPanel = page.getByRole("group", {
       name: "Priority",
       exact: true,
     })
-    await expect(
-      priorityPanel.getByRole("button", { name: "Any" }),
-    ).toBeVisible()
     await expect(
       priorityPanel.getByRole("button", { name: "Medium" }),
     ).toBeVisible()
@@ -140,17 +141,18 @@ test("creates a named custom task and limits Home filter facets", async ({
     ).toBeVisible()
     await priorityPanel.getByRole("button", { name: "Medium" }).click()
 
-    await page.getByRole("button", { name: "Fitness", exact: true }).click()
+    // Closing the card leaves the filters as removable chips.
+    await page.getByRole("button", { name: "Filters", exact: true }).click()
+    const activeFilters = page.getByRole("group", { name: "Active filters" })
     await expect(
-      typePanel.getByRole("button", { name: "Personal" }),
+      activeFilters.getByRole("button", { name: "Remove Fitness filter" }),
     ).toBeVisible()
-    await typePanel.getByRole("button", { name: "Close filters" }).click()
-    await page.getByRole("button", { name: "Medium", exact: true }).click()
     await expect(
-      priorityPanel.getByRole("button", { name: "Low" }),
+      activeFilters.getByRole("button", { name: "Remove Medium filter" }),
     ).toBeVisible()
-    await priorityPanel.getByRole("button", { name: "Close filters" }).click()
-    await page.getByRole("button", { name: "All", exact: true }).click()
+    await activeFilters.getByRole("button", { name: "Clear" }).click()
+    await expect(activeFilters).toHaveCount(0)
+    await page.getByRole("button", { name: "Close search" }).click()
 
     const task = page.getByRole("article", {
       name: "Morning run",

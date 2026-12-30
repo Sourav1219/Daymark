@@ -2,10 +2,6 @@ import { z } from "zod"
 
 import { reminderChannels } from "@/features/reminders/domain/types"
 import {
-  normalizeRecurrenceRule,
-  RecurrenceRuleError,
-} from "@/features/reminders/domain/recurrence"
-import {
   isValidTimezone,
   parseZonedLocalDateTime,
 } from "@/features/reminders/domain/timezone"
@@ -41,12 +37,21 @@ export const cancelReminderSchema = z
   })
   .strict()
 export const markNotificationReadSchema = z
-  .object({ notificationId: z.uuid() })
+  .object({
+    notificationId: z.union([z.uuid(), z.array(z.uuid()).min(1).max(20)]),
+  })
   .strict()
 export const updateTimezoneSchema = z
   .object({
     expectedVersion: z.coerce.number().int().positive(),
     timezone: timezoneSchema,
+  })
+  .strict()
+
+export const updateEmailRemindersSchema = z
+  .object({
+    enabled: z.boolean(),
+    expectedVersion: z.number().int().positive(),
   })
   .strict()
 
@@ -62,15 +67,4 @@ export function parseReminderLocalDateTime(
   if (typeof value !== "string" || !localDateTimePattern.test(value))
     return null
   return parseZonedLocalDateTime(value, timezone)
-}
-
-export function validateRecurrenceRule(value: unknown): string | null {
-  if (value === null || value === undefined || value === "") return null
-  if (typeof value !== "string") return null
-
-  try {
-    return normalizeRecurrenceRule(value) || null
-  } catch (error) {
-    return error instanceof RecurrenceRuleError ? null : null
-  }
 }

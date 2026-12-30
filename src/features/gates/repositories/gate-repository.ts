@@ -284,6 +284,7 @@ export async function countGateQuests(
     .where(
       and(
         eq(tasks.projectId, gateId),
+        isNull(tasks.purgedAt),
         eq(tasks.workspaceId, access.workspaceId),
       ),
     )

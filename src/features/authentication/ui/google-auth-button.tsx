@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 
 import { authClient } from "@/features/authentication/client/auth-client"
+import { markArrival } from "@/features/authentication/client/arrival-signal"
 import { prepareGoogleRegistrationAction } from "@/features/authentication/application/actions"
 import { safeRedirectPath } from "@/features/authentication/application/validation"
 import {
@@ -110,12 +111,16 @@ export function GoogleAuthButton({
         }
       }
 
+      const destination = markArrival(
+        mode === "register" ? "signup" : "signin",
+        nextPath,
+      )
       const isNative = isCapacitorNative()
       const errorPath = mode === "register" ? "/sign-up" : "/sign-in"
 
       if (isNative) {
         // Native Android container: use custom scheme callback and open in Chrome Custom Tabs
-        const nativeCallbackUrl = `daymark://auth/callback?next=${encodeURIComponent(nextPath)}`
+        const nativeCallbackUrl = `daymark://auth/callback?next=${encodeURIComponent(destination)}`
         const nativeErrorUrl = `daymark://auth/callback?authError=google&next=${encodeURIComponent(nextPath)}`
 
         const result = await authClient.signIn.social({
@@ -143,9 +148,9 @@ export function GoogleAuthButton({
       } else {
         // Standard Web browser: identical to existing flow
         const result = await authClient.signIn.social({
-          callbackURL: nextPath,
+          callbackURL: destination,
           errorCallbackURL: `${errorPath}?authError=google&next=${encodeURIComponent(nextPath)}`,
-          newUserCallbackURL: nextPath,
+          newUserCallbackURL: destination,
           provider: "google",
           requestSignUp: mode === "register",
         })
@@ -164,7 +169,7 @@ export function GoogleAuthButton({
   const error =
     clientError ??
     (oauthError === "signup-required"
-      ? "No Traketo account exists for that Google email yet. Select Register, then use Sign up with Google first."
+      ? "We couldn't find a Traketo account for that Google email. Tap Create an account below, then sign up with Google."
       : oauthError === "generic"
         ? "Google sign-in was not completed. Please try again."
         : null)

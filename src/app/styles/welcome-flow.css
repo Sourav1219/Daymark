@@ -1,0 +1,207 @@
+/* Welcome flow: first-launch intro pages and the sign-in sheet (/sign-in).
+   Full screen on phones; on desktop the same centred phone frame as every
+   other screen (--phone-* tokens from phone-screen.css). */
+
+.wl-live {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+}
+
+.wl-flow {
+  --wl-ink: #0f1b3d;
+  --wl-muted: #5b6b8c;
+  --wl-blue: #2f6bf6;
+  --wl-blue-deep: #1d4fd8;
+  --wl-surface: #f4f7ff;
+  --wl-inset-top: max(14px, env(safe-area-inset-top));
+  --wl-inset-bottom: max(16px, env(safe-area-inset-bottom));
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #fff;
+  color: var(--wl-ink);
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+
+@media (min-width: 640px) {
+  .wl-live {
+    padding: 1.75rem 1rem;
+  }
+
+  .wl-flow {
+    --wl-inset-top: 18px;
+    --wl-inset-bottom: 18px;
+    width: var(--phone-width);
+    height: var(--phone-height);
+    border-radius: var(--phone-radius);
+    box-shadow: var(--phone-shadow);
+  }
+}
+
+/* A full-bleed layer that may draw under the system bars. */
+.wl-edge-to-edge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Buttons ---------- */
+.wl-button {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.wl-button:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--wl-blue) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.wl-button--filled {
+  background: var(--wl-blue);
+  color: #fff;
+  box-shadow: 0 10px 24px -12px rgba(47, 107, 246, 0.9);
+}
+
+.wl-button--tonal {
+  background: #e7eeff;
+  color: var(--wl-blue-deep);
+}
+
+.wl-button--outlined {
+  border: 1.5px solid #d6deef;
+  background: #fff;
+  color: var(--wl-ink);
+}
+
+.wl-button--text {
+  min-height: 48px;
+  background: transparent;
+  color: var(--wl-blue-deep);
+}
+
+.wl-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0);
+  animation: wl-ripple 0.55s ease-out;
+}
+
+@keyframes wl-ripple {
+  from {
+    opacity: 0.22;
+    transform: scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* ---------- Typography and chips ---------- */
+.wl-display {
+  margin: 0;
+  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.wl-body {
+  margin: 0;
+  color: var(--wl-muted);
+  font-size: 15.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.wl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(15, 27, 61, 0.06),
+    0 12px 24px -16px rgba(15, 27, 61, 0.45);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- The existing Google button, dressed for the sheet ---------- */
+.wl-sheet .auth__google-group {
+  display: grid;
+  gap: 6px;
+}
+
+.wl-sheet .auth__google-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1.5px solid #d6deef;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--wl-ink);
+  font-size: 16px;
+  font-weight: 800;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.wl-sheet .auth__google-button:active {
+  transform: scale(0.97);
+}
+
+.wl-sheet .auth__google-button:disabled {
+  opacity: 0.55;
+}
+
+.wl-sheet .auth__google-button svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wl-sheet .auth__error,
+.wl-sheet .auth__google-note {
+  margin: 0;
+  color: #c2410c;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.wl-sheet .auth__google-note {
+  color: var(--wl-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-ripple {
+    animation: none;
+  }
+}

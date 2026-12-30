@@ -18,9 +18,12 @@ import {
   type QuestView,
 } from "@/features/quests/domain/types"
 import {
+  readTrashSnapshot,
   getQuestLabelBadges,
   listQuestParentRecords,
   listQuestRecords,
+  countTasksDeletedSince,
+  summarizeTasksAddedSince,
   type QuestListItem,
   type QuestListOptions,
   type QuestListSort,
@@ -42,6 +45,11 @@ type QuestQueryOptions = Readonly<{
 
 type MutableListOptions = {
   -readonly [Key in keyof QuestListOptions]: QuestListOptions[Key]
+}
+
+export function getTrashSnapshot(access: AccessContext, now: Date) {
+  authorizeQuestAccess(access)
+  return readTrashSnapshot(getDatabase(), access, now)
 }
 
 export async function getQuestParentOptions(
@@ -200,7 +208,10 @@ export async function getQuestList(
   // Status narrowing only applies to the All Quests view; the Today,
   // Cleared and Deleted views own their lifecycle rules.
   if (kind === "active") {
-    listOptions.status = filters.status
+    listOptions.status =
+      filters.status === "open" && filters.due === "overdue"
+        ? "failed"
+        : filters.status
   }
 
   const records = await listQuestRecords(database, access, kind, listOptions)
@@ -226,4 +237,26 @@ export async function getQuestRecoveryBoard(
   ])
 
   return { active, deleted } as const
+}
+
+/** What was added today, in the user's time zone, for the Tasks page. */
+/** Tasks deleted today that Trash can still restore (until midnight). */
+export async function getTasksDeletedToday(
+  access: AccessContext,
+  now: Date,
+  timezone: string,
+) {
+  authorizeQuestAccess(access)
+  const { start } = getTodayWindow(now, timezone)
+  return countTasksDeletedSince(getDatabase(), access, start)
+}
+
+export async function getTasksAddedToday(
+  access: AccessContext,
+  now: Date,
+  timezone: string,
+) {
+  authorizeQuestAccess(access)
+  const { start } = getTodayWindow(now, timezone)
+  return summarizeTasksAddedSince(getDatabase(), access, start)
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "tasks" ADD COLUMN "pending_schedule" jsonb;--> statement-breakpoint
+CREATE INDEX "tasks_pending_schedule_idx" ON "tasks" USING btree (("pending_schedule"->>'retryAt')) WHERE "tasks"."pending_schedule" is not null;

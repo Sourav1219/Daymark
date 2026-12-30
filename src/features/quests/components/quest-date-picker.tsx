@@ -12,6 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { pickerPortal } from "./picker-portal"
 import { cn } from "@/lib/utils"
 
 const compactDateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -35,24 +36,6 @@ function calendarValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-function pickerPortal(): HTMLElement | undefined {
-  if (typeof document === "undefined") return undefined
-
-  const activeDialog =
-    document.activeElement instanceof Element
-      ? document.activeElement.closest<HTMLElement>(
-          '[data-slot="alert-dialog-content"]',
-        )
-      : null
-
-  return (
-    activeDialog ??
-    document.querySelector<HTMLElement>(".restore-schedule-dialog") ??
-    document.querySelector<HTMLElement>(".device-main-viewport") ??
-    undefined
-  )
-}
-
 export function QuestDatePicker({
   ariaDescribedby,
   ariaInvalid,
@@ -61,6 +44,7 @@ export function QuestDatePicker({
   id,
   minDate,
   onChange,
+  placeholder = "Choose date",
   portalContainer,
   value,
 }: Readonly<{
@@ -72,6 +56,8 @@ export function QuestDatePicker({
   /** Earliest selectable day as "yyyy-MM-dd"; earlier days render faded. */
   minDate?: string | undefined
   onChange: (value: string) => void
+  /** Trigger text while no date is chosen. */
+  placeholder?: string | undefined
   portalContainer?: HTMLElement | null | undefined
   value: string
 }>) {
@@ -99,7 +85,7 @@ export function QuestDatePicker({
         >
           <CalendarDays aria-hidden="true" className="shrink-0" />
           <span>
-            {selected ? compactDateFormatter.format(selected) : "Choose date"}
+            {selected ? compactDateFormatter.format(selected) : placeholder}
           </span>
           <ChevronDown
             aria-hidden="true"

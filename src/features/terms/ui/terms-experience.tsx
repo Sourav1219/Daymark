@@ -2,16 +2,17 @@
 
 import type { Route } from "next"
 
+import "@/app/styles/privacy-centre.css"
 import { useState } from "react"
+import { termsEffectiveDate } from "@/features/authentication/domain/registration-acceptance"
 import {
   ArrowLeft,
   Ban,
   Check,
   CheckCircle2,
   Copy,
-  FileCheck2,
+  ChevronDown,
   Mail,
-  Scale,
   ShieldCheck,
   UserCheck,
 } from "lucide-react"
@@ -23,7 +24,6 @@ type ClauseCategory = "all" | "basics" | "content" | "legal"
 
 type TermClause = {
   category: "basics" | "content" | "legal"
-  categoryLabel: string
   content: React.ReactNode
   id: string
   number: string
@@ -33,7 +33,6 @@ type TermClause = {
 const termsClauses: TermClause[] = [
   {
     category: "basics",
-    categoryLabel: "Agreement & Operator",
     content: (
       <p>
         These Terms of Service are an agreement between you and Sourav Verma, an
@@ -48,7 +47,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "basics",
-    categoryLabel: "18+ Requirement",
     content: (
       <p>
         You must be at least 18 years old and legally capable of entering into
@@ -63,7 +61,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "basics",
-    categoryLabel: "Account & Access",
     content: (
       <p>
         You must provide accurate information, safeguard your credentials, and
@@ -78,7 +75,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "basics",
-    categoryLabel: "Productivity Aid",
     content: (
       <>
         <p>
@@ -101,7 +97,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "content",
-    categoryLabel: "Ownership & Rights",
     content: (
       <>
         <p>
@@ -124,7 +119,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "content",
-    categoryLabel: "Prohibited Actions",
     content: (
       <>
         <p>You must not engage in any of the following activities:</p>
@@ -187,7 +181,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "content",
-    categoryLabel: "Community Standards",
     content: (
       <p>
         Treat other participants respectfully and share only information you are
@@ -203,7 +196,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "External Providers",
     content: (
       <p>
         Traketo relies on third-party infrastructure and may offer integrations
@@ -218,7 +210,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "Service Continuity",
     content: (
       <>
         <p>
@@ -242,7 +233,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "Account Closure",
     content: (
       <p>
         You may stop using Traketo and delete your account at any time. We may
@@ -258,7 +248,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "Liability Limits",
     content: (
       <>
         <p>
@@ -282,7 +271,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "Jurisdiction & India",
     content: (
       <p>
         These terms are governed by the laws of India. Subject to any consumer
@@ -298,7 +286,6 @@ const termsClauses: TermClause[] = [
   },
   {
     category: "legal",
-    categoryLabel: "Amendments & Terms",
     content: (
       <p>
         We may update these terms as Traketo changes. We will post the updated
@@ -315,21 +302,32 @@ const termsClauses: TermClause[] = [
 ]
 
 const filterOptions: { id: ClauseCategory; label: string }[] = [
-  { id: "all", label: "All (13)" },
-  { id: "basics", label: "Basics & Account (4)" },
-  { id: "content", label: "Content & Conduct (3)" },
-  { id: "legal", label: "Legal & Liability (6)" },
+  { id: "all", label: "All" },
+  { id: "basics", label: "Basics & Account" },
+  { id: "content", label: "Content & Conduct" },
+  { id: "legal", label: "Legal & Liability" },
 ]
 
-export function TermsExperience() {
+export function TermsExperience({ loading = false }: { loading?: boolean }) {
   const backHref = useLegalBackHref()
   const [activeCategory, setActiveCategory] = useState<ClauseCategory>("all")
   const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(() => new Set([termsClauses[0]!.id]))
 
   const displayedClauses =
     activeCategory === "all"
       ? termsClauses
       : termsClauses.filter((clause) => clause.category === activeCategory)
+  const allOpen = displayedClauses.every(({ id }) => expanded.has(id))
+
+  function toggleClause(id: string) {
+    setExpanded((previous) => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   const handleCopyEmail = async () => {
     try {
@@ -342,171 +340,140 @@ export function TermsExperience() {
   }
 
   return (
-    <div className="app-stage terms-shell">
-      <div className="device-frame terms-frame" id="app-device-viewport">
-        <main className="terms-page" id="main-content" tabIndex={0}>
-          {/* Native Sticky Header */}
-          <header className="terms-nav-header">
+    <div
+      className={
+        loading
+          ? "app-stage privacy-centre-shell exact-route-loading privacy-loading"
+          : "app-stage privacy-centre-shell"
+      }
+      role={loading ? "status" : undefined}
+      aria-label={loading ? "Loading Terms of Service" : undefined}
+    >
+      <div
+        className="device-frame privacy-centre-frame"
+        id="app-device-viewport"
+        inert={loading}
+      >
+        <main
+          className="privacy-centre-page terms-page"
+          id="main-content"
+          tabIndex={0}
+        >
+          <header className="privacy-centre-nav-header">
             <BackButton
               aria-label="Back"
-              className="terms-back-btn"
+              className="privacy-centre-back-btn"
               fallbackHref={backHref as Route}
             >
               <ArrowLeft aria-hidden="true" />
             </BackButton>
-            <div className="terms-nav-title">
-              <span className="terms-nav-wordmark">Terms of Service</span>
-            </div>
-            <div className="terms-status-chip">
-              <span aria-hidden="true" className="terms-status-dot" />
-              <span>Agreement Active</span>
-            </div>
+            <h1>Terms of Service</h1>
           </header>
 
-          {/* Hero Banner */}
-          <section className="terms-hero-banner">
-            <div aria-hidden="true" className="terms-hero-banner__glow" />
-            <div className="terms-hero-banner__content">
-              <div className="terms-hero-meta">
-                <span className="terms-hero-badge">
-                  <Scale aria-hidden="true" />
-                  <span>User Agreement</span>
-                </span>
-                <span className="terms-hero-date">Effective 26 Aug 2026</span>
-              </div>
-              <h1 className="terms-hero-banner__title">Terms of Service</h1>
-              <p className="terms-hero-banner__desc">
-                These terms set the ground rules for using Traketo and explain
-                the responsibilities shared between you and the service.
-              </p>
-            </div>
-          </section>
+          <div
+            aria-label="Filter agreement clauses"
+            className="terms-filter-strip"
+            role="group"
+          >
+            {filterOptions.map(({ id, label }) => {
+              const count =
+                id === "all"
+                  ? termsClauses.length
+                  : termsClauses.filter((clause) => clause.category === id)
+                      .length
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={activeCategory === id}
+                  onClick={() => setActiveCategory(id)}
+                >
+                  {label} ({count})
+                </button>
+              )
+            })}
+          </div>
 
-          {/* Rules at a Glance: 3 Core Pillars */}
           <section
             aria-label="Core agreement principles"
             className="terms-pillars-banner"
           >
-            <div className="terms-pillars-title">
-              <FileCheck2 aria-hidden="true" />
-              <span>The Ground Rules at a Glance</span>
-            </div>
-            <div className="terms-pillars-grid">
-              <div className="terms-pillar-card terms-pillar-card--blue">
-                <div className="terms-pillar-card__icon">
-                  <UserCheck aria-hidden="true" />
-                </div>
-                <div className="terms-pillar-card__text">
-                  <strong>You own your work</strong>
-                  <small>
-                    Your tasks and files remain yours. We only process data to
-                    run the app.
-                  </small>
-                </div>
-              </div>
-              <div className="terms-pillar-card terms-pillar-card--indigo">
-                <div className="terms-pillar-card__icon">
-                  <ShieldCheck aria-hidden="true" />
-                </div>
-                <div className="terms-pillar-card__text">
-                  <strong>Fair &amp; safe conduct</strong>
-                  <small>
-                    No abuse, security exploits, harmful scraping, or spamming
-                    shared spaces.
-                  </small>
-                </div>
-              </div>
-              <div className="terms-pillar-card terms-pillar-card--emerald">
-                <div className="terms-pillar-card__icon">
-                  <CheckCircle2 aria-hidden="true" />
-                </div>
-                <div className="terms-pillar-card__text">
-                  <strong>Zero lock-in</strong>
-                  <small>
-                    Export your data and permanently delete your account anytime
-                    in Settings.
-                  </small>
-                </div>
-              </div>
-            </div>
+            <span>
+              <UserCheck aria-hidden="true" size={18} />
+              You own your work
+            </span>
+            <span>
+              <ShieldCheck aria-hidden="true" size={18} />
+              Fair &amp; safe conduct
+            </span>
+            <span>
+              <CheckCircle2 aria-hidden="true" size={18} />
+              Zero lock-in
+            </span>
           </section>
 
-          {/* Category Filter Strip */}
-          <nav
-            aria-label="Filter agreement clauses"
-            className="terms-filter-section"
-          >
-            <div className="terms-filter-header">
-              <span className="terms-filter-counter">
-                Showing <strong>{displayedClauses.length}</strong> of{" "}
-                {termsClauses.length} clauses
-              </span>
-            </div>
-            <div className="terms-filter-strip" role="tablist">
-              {filterOptions.map((opt) => {
-                const isActive = activeCategory === opt.id
-                return (
-                  <button
-                    aria-selected={isActive}
-                    className={`terms-filter-btn ${
-                      isActive ? "terms-filter-btn--active" : ""
-                    }`}
-                    key={opt.id}
-                    onClick={() => setActiveCategory(opt.id)}
-                    role="tab"
-                    type="button"
-                  >
-                    {opt.label}
-                  </button>
-                )
-              })}
-            </div>
-          </nav>
-
-          {/* Structured Clause Cards */}
-          <section
-            aria-label="Terms of service clauses"
-            className="terms-clauses-list"
-          >
-            {displayedClauses.map((clause) => (
-              <article className="terms-clause-card" key={clause.id}>
-                <header className="terms-clause-header">
-                  <div className="terms-clause-header-left">
-                    <span className="terms-clause-num">{clause.number}</span>
-                    <h2 className="terms-clause-title">{clause.title}</h2>
-                  </div>
-                  <span className="terms-clause-badge">
-                    {clause.categoryLabel}
-                  </span>
-                </header>
-                <div className="terms-clause-body">{clause.content}</div>
-              </article>
-            ))}
-          </section>
-
-          {/* Legal Operator & Support Card */}
-          <aside aria-label="Legal inquiries" className="terms-support-card">
-            <div className="terms-support-card__left">
-              <span className="terms-support-card__icon">
-                <Mail aria-hidden="true" />
-              </span>
-              <div className="terms-support-card__copy">
-                <small>Legal Questions &amp; Notices</small>
-                <strong>privacy@traketo.com</strong>
-              </div>
+          <div className="policy-toolbar">
+            <div>
+              <strong>Clauses ({displayedClauses.length})</strong>
+              <small>Effective {termsEffectiveDate}</small>
             </div>
             <button
-              className="terms-copy-btn"
-              onClick={handleCopyEmail}
               type="button"
+              onClick={() =>
+                setExpanded((previous) => {
+                  const next = new Set(previous)
+                  for (const { id } of displayedClauses) {
+                    if (allOpen) next.delete(id)
+                    else next.add(id)
+                  }
+                  return next
+                })
+              }
             >
-              {copied ? (
-                <Check aria-hidden="true" />
-              ) : (
-                <Copy aria-hidden="true" />
-              )}
-              <span>{copied ? "Copied" : "Copy email"}</span>
+              {allOpen ? "Collapse all" : "Expand all"}
             </button>
+          </div>
+          <section
+            aria-label="Terms of service clauses"
+            className="policy-list"
+          >
+            {displayedClauses.map((clause) => (
+              <details
+                key={clause.id}
+                open={expanded.has(clause.id)}
+                className="terms-clause-card privacy-accordion-card"
+              >
+                <summary
+                  className="policy-summary"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    toggleClause(clause.id)
+                  }}
+                >
+                  <span aria-hidden="true">{clause.number}</span>
+                  <h2>{clause.title}</h2>
+                  <ChevronDown aria-hidden="true" size={17} />
+                </summary>
+                <div className="policy-body">{clause.content}</div>
+              </details>
+            ))}
+          </section>
+          <aside aria-label="Legal inquiries" className="terms-support-card">
+            <strong>Legal questions and notices</strong>
+            <div>
+              <a href="mailto:privacy@traketo.com">
+                <Mail size={16} aria-hidden="true" />
+                privacy@traketo.com
+              </a>
+              <button onClick={handleCopyEmail} type="button">
+                {copied ? (
+                  <Check size={15} aria-hidden="true" />
+                ) : (
+                  <Copy size={15} aria-hidden="true" />
+                )}
+                {copied ? "Copied" : "Copy email"}
+              </button>
+            </div>
           </aside>
         </main>
       </div>

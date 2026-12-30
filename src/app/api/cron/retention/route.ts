@@ -87,13 +87,14 @@ async function runRetentionSweep(request: Request) {
       )
     },
     async () => {
-      const result = await deleteTerminalRemindersBefore(
-        database,
-        new Date(now.getTime() - TERMINAL_REMINDER_RETENTION_MS),
-      )
-      deleted.reminders = result.reminders
-      deleted.reminderDeliveries = result.reminderDeliveries
-      deleted.inAppNotifications = result.inAppNotifications
+      const cutoff = new Date(now.getTime() - TERMINAL_REMINDER_RETENTION_MS)
+      do {
+        const result = await deleteTerminalRemindersBefore(database, cutoff)
+        deleted.reminders += result.reminders
+        deleted.reminderDeliveries += result.reminderDeliveries
+        deleted.inAppNotifications += result.inAppNotifications
+        if (result.reminders < 500) break
+      } while (Date.now() < deadline)
     },
     async () => {
       deleted.sessions = await deleteExpiredAuthSessionsBefore(

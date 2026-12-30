@@ -19,8 +19,10 @@ Sign-in / Register forms — same clean app-width column as the
   width: 100%;
   max-width: 26rem;
   min-height: 100dvh;
-  padding: clamp(1.75rem, 6vw, 3rem) 1.5rem
-    calc(clamp(1.5rem, 5vw, 2.25rem) + env(safe-area-inset-bottom, 0px));
+  /* Vertical padding follows the window height so the longer register form
+     fits a typical desktop window without a page scroll. */
+  padding: clamp(0.75rem, 2.5vh, 2.5rem) 1.5rem
+    calc(clamp(0.75rem, 2.5vh, 2rem) + env(safe-area-inset-bottom, 0px));
   background: var(--app-bg);
   border-inline: 1px solid var(--app-border);
   animation: enter-up 0.4s var(--ease-emphasized) both;
@@ -37,7 +39,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__help-footer {
   margin-top: 1.25rem;
   color: var(--app-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -259,7 +261,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth-success__eyebrow {
   color: #536bc9;
-  font-size: 0.64rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -278,7 +280,7 @@ Sign-in / Register forms — same clean app-width column as the
   max-width: 18rem;
   margin: 0.65rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
   font-weight: 700;
   line-height: 1.5;
 }
@@ -296,7 +298,7 @@ Sign-in / Register forms — same clean app-width column as the
   background: linear-gradient(135deg, #3e7cf2, #565ad4);
   color: #fff;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   cursor: pointer;
   box-shadow: 0 16px 28px -17px rgba(47, 68, 171, 0.78);
@@ -442,45 +444,8 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__subtitle {
   margin: 0;
   color: var(--app-text-sub);
-  font-size: 0.98rem;
+  font-size: var(--text-base);
   font-weight: 400;
-}
-
-.auth__tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  margin-bottom: 1rem;
-  padding: 0.28rem;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-surface);
-}
-
-.auth__tab {
-  min-height: 2.6rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--app-text-muted);
-  font:
-    800 0.72rem var(--font-nunito),
-    var(--font-sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    background 0.18s var(--ease-system),
-    color 0.18s var(--ease-system);
-}
-
-.auth__tab:hover {
-  color: var(--app-text-sub);
-}
-
-.auth__tab[data-active="true"] {
-  background: var(--accent-blue);
-  color: #fff;
 }
 
 .auth__agreements {
@@ -505,7 +470,7 @@ Sign-in / Register forms — same clean app-width column as the
   gap: 0.6rem;
   color: var(--app-text-sub);
   cursor: pointer;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -541,7 +506,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__agreement-prompt {
   margin: 0;
   color: var(--app-red);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   line-height: 1.4;
 }
@@ -606,7 +571,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__google-note {
   margin: 0;
   color: var(--app-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   line-height: 1.35;
   text-align: center;
 }
@@ -617,7 +582,7 @@ Sign-in / Register forms — same clean app-width column as the
   gap: 0.75rem;
   margin: 1rem 0;
   color: var(--app-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -655,7 +620,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__label {
   color: var(--app-text-sub);
   font:
-    700 0.7rem var(--font-nunito),
+    700 var(--text-xs) var(--font-nunito),
     var(--font-sans);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -744,7 +709,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__hint,
 .auth__field-error {
   margin: 0.1rem 0 0;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 
 .auth__hint {
@@ -771,7 +736,7 @@ Sign-in / Register forms — same clean app-width column as the
   border-radius: 12px;
   background: color-mix(in oklch, var(--app-red) 12%, transparent);
   color: var(--app-red);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .auth__success {
@@ -780,7 +745,7 @@ Sign-in / Register forms — same clean app-width column as the
   border-radius: 12px;
   background: color-mix(in oklch, #2f9e67 12%, transparent);
   color: #176640;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   line-height: 1.45;
 }
 
@@ -793,7 +758,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__text-link {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
 }
 
 .auth__message-link {
@@ -805,7 +770,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__back-link {
   align-self: center;
   margin-top: 1.25rem;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
 }
 
 .auth__text-link:hover,
@@ -903,7 +868,7 @@ Sign-in / Register forms — same clean app-width column as the
 .verification__eyebrow {
   margin: 0;
   color: var(--accent-blue);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -926,7 +891,7 @@ Sign-in / Register forms — same clean app-width column as the
 .verification__subtitle {
   margin: 0;
   color: var(--app-text-sub);
-  font-size: 0.94rem;
+  font-size: var(--text-base);
   line-height: 1.55;
   font-weight: 400;
 }
@@ -995,7 +960,7 @@ Sign-in / Register forms — same clean app-width column as the
   gap: 0.35rem;
   margin: 0.1rem 0 0;
   color: var(--app-text-muted);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
 }
 
 .verification__expiry svg {
@@ -1032,12 +997,12 @@ Sign-in / Register forms — same clean app-width column as the
 
 .verification__resend strong {
   color: var(--app-text);
-  font-size: 0.82rem;
+  font-size: var(--text-sm);
 }
 
 .verification__resend span {
   color: var(--app-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   line-height: 1.35;
 }
 
@@ -1053,7 +1018,7 @@ Sign-in / Register forms — same clean app-width column as the
   background: #fff;
   color: var(--accent-blue);
   font:
-    800 0.72rem var(--font-nunito),
+    800 var(--text-xs) var(--font-nunito),
     var(--font-sans);
   white-space: nowrap;
   cursor: pointer;
@@ -1088,7 +1053,7 @@ Sign-in / Register forms — same clean app-width column as the
   justify-content: center;
   gap: 0.55rem;
   color: var(--app-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
 }
 
 .verification__links a,
@@ -1153,10 +1118,6 @@ Sign-in / Register forms — same clean app-width column as the
     margin-bottom: 0.75rem;
   }
 
-  .auth[data-mode="register"] .auth__tabs {
-    margin-bottom: 0.65rem;
-  }
-
   .auth[data-mode="register"] .auth__divider {
     margin-block: 0.65rem;
   }
@@ -1177,4 +1138,954 @@ Sign-in / Register forms — same clean app-width column as the
   .auth-success__timer {
     animation: none;
   }
+}
+
+/* ============================================================
+   Sign-in / register screen (.auth--split)
+   A quiet, typographic layout: large left-aligned heading, floating-
+   label fields, one solid primary action, Google as the alternative,
+   and the sign-in/register switch at the foot of the screen.
+   Same phone-sized screen as the rest of the product: on a desktop
+   browser it sits in the centred phone frame (see phone-screen.css);
+   on a phone it fills the display. Scoped to .auth--split so other
+   pages sharing .auth and .auth__inner keep their own look.
+   ============================================================ */
+.auth--split {
+  --auth-ink: #0b1530;
+  --auth-muted: #596f91;
+  --field-inset: 2.8125rem;
+  --auth-line: #d7e2f5;
+  --auth-line-strong: #c3cce0;
+  --auth-accent: #2f6bf6;
+  --auth-danger: #d92d3a;
+  display: block;
+  background: #fff;
+  color: var(--auth-ink);
+}
+
+/* The shell is a size container: spacing and control sizes below scale with
+   its height (cqh), so the screen fills one viewport on short and tall
+   phones alike instead of leaving empty bands. */
+.auth__shell {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background:
+    radial-gradient(ellipse 90% 49% at 100% 0%, #d1e1ff, transparent 76%),
+    radial-gradient(ellipse 78% 35% at 0 0, #e8e6ff, transparent),
+    linear-gradient(#e9f1ff, #f7faff);
+  container-type: size;
+}
+
+@media (min-width: 640px) {
+  :root .auth--split {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--app-page-bg);
+  }
+
+  .auth__shell {
+    width: var(--phone-width);
+    height: var(--phone-height);
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    border: 1px solid #c7d7f3;
+    border-radius: var(--phone-radius);
+    box-shadow: var(--phone-shadow);
+  }
+
+  .auth__shell::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ---- Column ---------------------------------------------------------- */
+/* Fixed fallbacks first; height-relative values where container units work. */
+.auth--split .auth__inner {
+  --fit-top: 3rem;
+  --fit-title: 2.4rem;
+  --fit-head-gap: 2rem;
+  --fit-control: 3.6rem;
+  --fit-gap: 0.9rem;
+  --fit-divider: 1.25rem;
+  --fit-action: 0.9rem;
+}
+
+@supports (height: 1cqh) {
+  .auth--split .auth__inner {
+    --fit-top: clamp(1.25rem, 10cqh, 6.5rem);
+    --fit-title: clamp(2rem, 5.4cqh, 3rem);
+    --fit-head-gap: clamp(1.25rem, 5cqh, 3rem);
+    --fit-control: clamp(3.2rem, 7.2cqh, 4.25rem);
+    --fit-gap: clamp(0.65rem, 2cqh, 1.35rem);
+    --fit-divider: clamp(0.85rem, 3.2cqh, 2rem);
+    --fit-action: clamp(0.5rem, 2.8cqh, 1.75rem);
+  }
+
+  /* Let registration scroll on short screens while keeping space at both ends. */
+  .auth--split[data-mode="register"] .auth__inner {
+    --fit-top: clamp(2rem, 5.75cqh, 3rem);
+    --fit-title: clamp(1.75rem, 7.5cqw, 2rem);
+    --fit-head-gap: clamp(1.25rem, 3.5cqh, 1.75rem);
+    --fit-control: clamp(2.875rem, 7.3cqh, 3.5rem);
+    --fit-gap: clamp(0.625rem, 1.6cqh, 0.95rem);
+    --fit-divider: clamp(0.7rem, calc(4cqh - 0.85rem), 1.3rem);
+    --fit-action: clamp(0.4rem, 1cqh, 0.8rem);
+  }
+}
+
+:root .auth--split .auth__inner {
+  width: auto;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  flex: 1 0 auto;
+  justify-content: flex-start;
+  padding: max(var(--fit-top), calc(env(safe-area-inset-top, 0px) + 1rem))
+    1.5rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root
+  .auth--split:is([data-mode="login"], [data-mode="recovery"])
+  .auth__inner {
+  --fit-top: 1.25rem;
+  --fit-title: clamp(1.8rem, 4.9cqh, 2.25rem);
+  --fit-head-gap: clamp(1.35rem, 4.1cqh, 2.25rem);
+  --fit-divider: clamp(0.85rem, 2.85cqh, 1.5rem);
+  justify-content: safe center;
+}
+
+/* The classic register form squeezed itself into one fixed screen; here the
+   screen scrolls instead. */
+:root .auth--split[data-mode="register"] {
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+
+:root .auth--split[data-mode="register"] .auth__inner {
+  justify-content: safe center;
+  padding-top: max(var(--fit-top), calc(env(safe-area-inset-top, 0px) + 1rem));
+  padding-bottom: calc(var(--fit-top) + env(safe-area-inset-bottom, 0px));
+}
+
+:root .auth--split .auth__head,
+:root .auth--split[data-mode="register"] .auth__head {
+  margin-bottom: var(--fit-head-gap);
+}
+
+.auth--split .auth__title {
+  margin: 0;
+  color: var(--auth-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+  font-size: var(--fit-title);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.auth--split .auth__title span {
+  color: var(--auth-accent);
+}
+
+.auth--split .auth__subtitle {
+  text-wrap: balance;
+  margin-top: 0.45rem;
+  max-width: none;
+  font-weight: 650;
+  font-size: 0.90625rem;
+  color: #536688;
+  line-height: 1.55;
+}
+
+/* ---- Fields with floating labels -------------------------------------- */
+:root .auth--split .auth__form {
+  gap: var(--fit-gap);
+}
+
+.auth--split .auth__field {
+  gap: 0.35rem;
+}
+
+.auth__field-icon {
+  position: absolute;
+  left: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 1;
+  color: #607eb7;
+}
+.auth__float:focus-within .auth__field-icon {
+  color: var(--auth-accent);
+}
+
+.auth__float {
+  position: relative;
+}
+
+.auth--split .auth__input {
+  height: var(--fit-control);
+  min-height: 0;
+  padding: 1.35rem 1rem 0.4rem var(--field-inset);
+  border: 1px solid var(--auth-line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--auth-ink);
+  font:
+    600 1rem var(--font-nunito),
+    var(--font-sans);
+  box-shadow: 0 3px 8px #25488707;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.auth--split .auth__input:hover:not(:disabled, :focus) {
+  border-color: var(--auth-line-strong);
+}
+
+.auth--split .auth__input:focus {
+  border-color: var(--auth-accent);
+  box-shadow: 0 0 0 4px rgba(47, 107, 246, 0.12);
+}
+
+.auth--split .auth__input[aria-invalid="true"] {
+  border-color: var(--auth-danger);
+}
+
+.auth--split .auth__input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 4px rgba(217, 45, 58, 0.12);
+}
+
+.auth--split .auth__label {
+  position: absolute;
+  top: 50%;
+  left: var(--field-inset);
+  max-width: calc(100% - 2rem);
+  overflow: hidden;
+  color: var(--auth-muted);
+  font:
+    650 0.9375rem var(--font-nunito),
+    var(--font-sans);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transform-origin: left top;
+  transition:
+    top 0.16s var(--ease-system),
+    transform 0.16s var(--ease-system),
+    color 0.16s;
+}
+
+.auth--split .auth__input:focus + .auth__label,
+.auth--split .auth__input:not(:placeholder-shown) + .auth__label,
+.auth--split .auth__input:-webkit-autofill + .auth__label {
+  top: calc(50% - 1.1rem);
+  transform: translateY(0) scale(0.78);
+}
+
+.auth--split .auth__input:focus + .auth__label {
+  color: var(--auth-accent);
+}
+
+.auth--split .auth__input[aria-invalid="true"] + .auth__label {
+  color: var(--auth-danger);
+}
+
+.auth--split .auth__password-input .auth__input {
+  padding-right: 3.4rem;
+}
+
+.auth--split .auth__password-toggle {
+  right: 0.55rem;
+  color: var(--auth-muted);
+}
+
+.auth--split .auth__password-toggle:hover:not(:disabled) {
+  background: #f1f4f9;
+  color: var(--auth-ink);
+}
+
+.auth--split .auth__hint,
+.auth--split .auth__field-error {
+  margin: 0.1rem 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.auth--split .auth__hint {
+  color: var(--auth-muted);
+}
+
+.auth--split .auth__field-error {
+  color: var(--auth-danger);
+}
+
+.auth__forgot {
+  justify-self: end;
+  margin-top: 0.15rem;
+  color: #225bda;
+  font-size: 0.85rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.auth__forgot:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18rem;
+}
+
+.auth__forgot:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--auth-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Agreements (register) ------------------------------------------- */
+.auth--split .auth__agreements {
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--auth-line);
+  border-radius: 14px;
+  background: #ffffffc9;
+}
+
+.auth--split .auth__agreements--error {
+  border-color: var(--auth-danger);
+  background: #fff6f6;
+}
+
+.auth--split .auth__agreement {
+  gap: 0.7rem;
+  color: #3b4763;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.auth--split .auth__agreement input {
+  display: grid;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.05rem 0 0;
+  border: 1.5px solid var(--auth-line-strong);
+  border-radius: 6px;
+  appearance: none;
+  background: #fff center / 0.8rem no-repeat;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+.auth--split .auth__agreement input:checked {
+  border-color: var(--auth-accent);
+  background-color: var(--auth-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+
+.auth--split .auth__agreement input[aria-invalid="true"]:not(:checked) {
+  border-color: var(--auth-danger);
+}
+
+.auth--split .auth__agreement a {
+  color: #225bda;
+  font-weight: 750;
+  text-decoration-color: var(--auth-line-strong);
+}
+
+/* ---- Messages -------------------------------------------------------- */
+.auth--split .auth__error {
+  margin: 0 0 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(217, 45, 58, 0.22);
+  border-radius: 12px;
+  background: #fff5f5;
+  color: #b4232e;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.auth--split > .auth__shell > .auth__inner > .auth__error {
+  margin-bottom: 1rem;
+}
+
+/* ---- Actions --------------------------------------------------------- */
+.auth--split .auth__submit {
+  min-height: var(--fit-control);
+  gap: 0.55rem;
+  margin-top: var(--fit-action);
+  border-radius: 30px;
+  background: linear-gradient(155deg, #3d7aff, #255be9);
+  color: #fff;
+  font:
+    800 1rem var(--font-nunito),
+    var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: 0 8px 18px -7px #2864f966;
+  transition:
+    background 0.15s,
+    opacity 0.15s,
+    transform 0.12s var(--ease-system);
+}
+
+.auth--split .auth__submit:hover:not(:disabled) {
+  background: linear-gradient(155deg, #326ff5, #2054d9);
+  filter: none;
+}
+
+.auth--split .auth__submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.auth--split .auth__submit:disabled {
+  background: #dbe6ff;
+  color: #526992;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.auth--split .auth__submit:focus-visible {
+  outline: 3px solid rgba(47, 107, 246, 0.35);
+  outline-offset: 3px;
+}
+
+.auth__spinner {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  animation: auth-spin 0.8s linear infinite;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+:root .auth--split .auth__divider {
+  margin: var(--fit-divider) 0;
+  color: #586e90;
+  font-size: 0.8rem;
+  font-weight: 680;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.auth--split .auth__divider::before,
+.auth--split .auth__divider::after {
+  background: var(--auth-line);
+}
+
+.auth--split .auth__google-button {
+  min-height: var(--fit-control);
+  border: 1px solid var(--auth-line);
+  border-radius: 16px;
+  color: var(--auth-ink);
+  font-size: 0.95rem;
+  font-weight: 750;
+  box-shadow: 0 3px 8px #25488707;
+}
+
+.auth--split .auth__google-button:hover:not(:disabled) {
+  border-color: var(--auth-line-strong);
+  background: #f8fafd;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  transform: none;
+}
+
+.auth--split .auth__google-button:active:not(:disabled) {
+  background: #f1f4f9;
+  transform: scale(0.98);
+}
+
+.auth--split .auth__google-button:focus-visible {
+  outline: 3px solid rgba(47, 107, 246, 0.35);
+}
+
+/* ---- Footer ---------------------------------------------------------- */
+.auth__footer {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0;
+  padding-top: clamp(1.5rem, 4.5cqh, 2.75rem);
+  text-align: center;
+}
+
+.auth--split[data-mode="register"] .auth__footer {
+  padding-top: var(--fit-head-gap);
+}
+
+.auth__switch {
+  margin: 0;
+  color: var(--auth-muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.auth__switch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #225bda;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.auth__switch button:active {
+  opacity: 0.7;
+}
+
+.auth__switch button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18rem;
+}
+
+.auth__switch button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--auth-accent);
+  outline-offset: 2px;
+}
+
+.auth--split .auth__help-footer {
+  margin: 0;
+  color: var(--auth-muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.auth--split .auth__help-link {
+  color: #334f7d;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.auth--split .auth__help-link:hover {
+  color: var(--auth-ink);
+  text-decoration: underline;
+  text-underline-offset: 0.18rem;
+}
+
+/* While signing in the button stays solid and shows progress. */
+.auth--split .auth__submit[data-pending]:disabled {
+  background: linear-gradient(155deg, #3d7aff, #255be9);
+  color: #fff;
+  cursor: wait;
+}
+
+/* The security check runs silently ("interaction-only"). While Cloudflare
+   needs nothing from the visitor its slot is taken out of the layout (but
+   stays rendered, so the check can run); it returns as soon as a click is
+   needed or the check fails to load. */
+:root .auth--split .auth__form {
+  position: relative;
+}
+
+.auth--split .auth__turnstile {
+  min-height: 0;
+}
+
+.auth--split .auth__form[data-check="hidden"] .auth__turnstile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.auth__caps {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.1rem 0 0 0.25rem;
+  color: #b45309;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.auth__caps svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+/* ---- Google: no account → sign-up hand-off ---------------------------- */
+.auth__handoff {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+  padding: 0.55rem 0.55rem 0.55rem 0.8rem;
+  overflow: hidden;
+  border: 1px solid #e2e8f3;
+  border-radius: 11px;
+  background: #f6f8fc;
+  animation: auth-handoff-in 0.36s var(--ease-emphasized) both;
+}
+
+.auth__handoff-text {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #4a5877;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.auth__handoff-text strong {
+  color: #0b1530;
+  font-weight: 800;
+}
+
+.auth__handoff-action {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  min-height: 1.85rem;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #64708a;
+  font:
+    750 0.76rem var(--font-nunito),
+    var(--font-sans);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.auth__handoff-action:hover {
+  background: #e9eef7;
+  color: #0b1530;
+}
+
+.auth__handoff[data-state="stayed"] .auth__handoff-action {
+  background: #0b1530;
+  color: #fff;
+}
+
+.auth__handoff[data-state="stayed"] .auth__handoff-action:hover {
+  background: #1b2a52;
+}
+
+.auth__handoff-action:focus-visible {
+  outline: 2px solid #2f6bf6;
+  outline-offset: 2px;
+}
+
+/* The countdown: a soft tint that sweeps across the whole strip, its leading
+   edge marked by a fine line, so the wait reads as progress. */
+.auth__handoff-progress {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(47, 107, 246, 0.05),
+    rgba(91, 82, 217, 0.16)
+  );
+  box-shadow: inset -2px 0 0 rgba(47, 107, 246, 0.55);
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: auth-handoff-progress linear forwards;
+}
+
+@keyframes auth-handoff-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes auth-handoff-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Arrival on sign-up: one quiet line with an accent rule, and a single soft
+   glow on the terms, the one thing left to do. */
+.auth__context {
+  margin: 0 0 0.9rem;
+  padding: 0.1rem 0 0.1rem 0.8rem;
+  border-left: 3px solid #2f6bf6;
+  color: #4a5877;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5;
+  animation: auth-handoff-in 0.4s 0.25s var(--ease-emphasized) both;
+}
+
+.auth--split .auth__agreements[data-attention] {
+  animation: auth-attention 1.6s 0.55s ease-out 2 both;
+}
+
+@keyframes auth-attention {
+  0% {
+    box-shadow: 0 0 0 0 rgba(47, 107, 246, 0);
+  }
+
+  35% {
+    border-color: #9db8f7;
+    box-shadow: 0 0 0 5px rgba(47, 107, 246, 0.14);
+  }
+
+  100% {
+    box-shadow: 0 0 0 9px rgba(47, 107, 246, 0);
+  }
+}
+
+/* ---- Screen-switch choreography (View Transitions) ---------------------
+   Only active while AuthForm runs a switch (html[data-auth-transition]),
+   so it never touches other transitions in the app.
+
+   Every piece that exists on both screens keeps its identity and glides to
+   its new place (heading, Google button, divider, email, password, button,
+   footer). What is new arrives afterwards, rising into the gap the others
+   make; what is gone leaves first, upward. The order reads as one motion:
+   leave, glide, arrive. */
+html[data-auth-transition] .auth--split .auth__title {
+  view-transition-name: auth-title;
+}
+
+html[data-auth-transition] .auth--split .auth__subtitle {
+  view-transition-name: auth-subtitle;
+}
+
+html[data-auth-transition] .auth--split .auth__google-group {
+  view-transition-name: auth-google;
+}
+
+html[data-auth-transition] .auth--split .auth__divider {
+  view-transition-name: auth-divider;
+}
+
+html[data-auth-transition] .auth--split .auth__field:has(#name) {
+  view-transition-name: auth-name;
+}
+
+html[data-auth-transition] .auth--split .auth__field:has(#email) {
+  view-transition-name: auth-email;
+}
+
+html[data-auth-transition] .auth--split .auth__field:has(#password) {
+  view-transition-name: auth-password;
+}
+
+html[data-auth-transition] .auth--split .auth__agreements {
+  view-transition-name: auth-agreements;
+}
+
+html[data-auth-transition] .auth--split .auth__submit {
+  view-transition-name: auth-submit;
+}
+
+html[data-auth-transition] .auth--split .auth__footer {
+  view-transition-name: auth-footer;
+}
+
+html[data-auth-transition] .auth--split .auth__handoff {
+  view-transition-name: auth-handoff;
+}
+
+html[data-auth-transition] .auth--split .auth__forgot {
+  view-transition-name: auth-forgot;
+}
+
+/* Glide: a decelerating curve that settles softly. It starts a beat after
+   the leaving pieces begin to lift, so nothing slides through them. */
+html[data-auth-transition]::view-transition-group(*) {
+  animation-delay: 110ms;
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html[data-auth-transition]::view-transition-old(root) {
+  animation: auth-vt-fade-out 180ms ease-in both;
+}
+
+html[data-auth-transition]::view-transition-new(root) {
+  animation: auth-vt-fade-in 320ms 120ms ease-out both;
+}
+
+/* Text changes words: blur through rather than stretch one into the other. */
+html[data-auth-transition]::view-transition-old(auth-title),
+html[data-auth-transition]::view-transition-old(auth-subtitle),
+html[data-auth-transition]::view-transition-old(auth-footer) {
+  animation: auth-vt-text-out 180ms ease-in both;
+}
+
+html[data-auth-transition]::view-transition-new(auth-title),
+html[data-auth-transition]::view-transition-new(auth-subtitle),
+html[data-auth-transition]::view-transition-new(auth-footer) {
+  animation: auth-vt-text-in 440ms 150ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Buttons keep their shape and swap label and colour in place: a short,
+   linear, in-step cross-fade (no dip in the middle), timed with the glide. */
+html[data-auth-transition]::view-transition-old(auth-google),
+html[data-auth-transition]::view-transition-old(auth-submit) {
+  animation: auth-vt-fade-out 280ms 110ms linear both;
+}
+
+html[data-auth-transition]::view-transition-new(auth-google),
+html[data-auth-transition]::view-transition-new(auth-submit) {
+  animation: auth-vt-fade-in 280ms 110ms linear both;
+}
+
+/* Leaves first: things that exist only on the old screen lift away. */
+html[data-auth-transition]::view-transition-old(auth-handoff),
+html[data-auth-transition]::view-transition-old(auth-forgot) {
+  animation: auth-vt-lift-out 190ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Arrives last: things that exist only on the new screen rise in, one after
+   another, into the room the others have made. */
+html[data-auth-transition]::view-transition-new(auth-name) {
+  animation: auth-vt-rise 560ms 220ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+html[data-auth-transition]::view-transition-new(auth-agreements) {
+  animation: auth-vt-rise 560ms 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes auth-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes auth-vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes auth-vt-lift-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+@keyframes auth-vt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.985);
+  }
+}
+
+@keyframes auth-vt-text-out {
+  to {
+    filter: blur(5px);
+    opacity: 0;
+  }
+}
+
+@keyframes auth-vt-text-in {
+  from {
+    filter: blur(5px);
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth__handoff,
+  .auth__context,
+  .auth--split .auth__agreements[data-attention] {
+    animation: none;
+  }
+
+  .auth__handoff-progress {
+    display: none;
+  }
+}
+
+/* Forgot password */
+:root .auth--split[data-mode="recovery"] .auth__inner {
+  --fit-title: clamp(1.75rem, 8cqw, 2.1rem);
+  --fit-control: clamp(3.2rem, 7.2cqh, 3.5rem);
+  --fit-top: 1.25rem;
+}
+.auth--split[data-mode="recovery"] .auth__head {
+  margin-top: auto;
+}
+.auth--split[data-mode="recovery"] .auth__footer {
+  margin-top: auto;
+  padding-top: 2rem;
+}
+
+.auth__back {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+  margin: 0 0 var(--fit-head-gap) -0.55rem;
+  padding: 0 0.7rem 0 0.5rem;
+  border-radius: 10px;
+  color: var(--auth-muted);
+  font:
+    750 0.875rem var(--font-nunito),
+    var(--font-sans);
+  text-decoration: none;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.auth__back svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform 0.2s var(--ease-emphasized);
+}
+
+.auth__back:hover {
+  background: #f1f4f9;
+  color: var(--auth-ink);
+}
+
+.auth__back:hover svg {
+  transform: translateX(-2px);
+}
+
+.auth__back:focus-visible {
+  outline: 2px solid var(--auth-accent);
+  outline-offset: 2px;
+}
+
+.auth__note {
+  margin: 1.1rem 0 0;
+  color: var(--auth-muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
 }

@@ -1,100 +1,183 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { TodayFilters } from "@/features/today/components/today-filters"
 import type { HomeFilters } from "@/features/today/types"
 
+/** The single toggle swaps the lists for the search field. */
+function openTray() {
+  fireEvent.click(
+    screen.getByRole("button", { name: "Search and filter tasks" }),
+  )
+}
+
+/** The filter button inside the search field opens the filter card. */
+function openFilters() {
+  openTray()
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+}
+
+const noFilters: HomeFilters = {
+  customType: null,
+  taskType: "any",
+  priority: "any",
+  labelId: "any",
+}
+
 describe("TodayFilters", () => {
-  it("renders filter chips including All, Type, and Priority", () => {
+  it("keeps search and filters behind one toggle until it is opened", () => {
+    render(<TodayFilters activeLabelId="any" filters={noFilters} labels={[]} />)
+
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Filters" })).toBeNull()
+    openTray()
+    expect(
+      screen.getByRole("searchbox", { name: "Search tasks" }),
+    ).toBeVisible()
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    )
+    expect(screen.queryByRole("button", { name: "All" })).toBeNull()
+  })
+
+  it("marks the toggle while a type or priority filter is on", () => {
     render(
       <TodayFilters
         activeLabelId="any"
-        filters={{
-          customType: null,
-          taskType: "any",
-          priority: "any",
-          labelId: "any",
-        }}
+        filters={{ ...noFilters, taskType: "work" }}
         labels={[]}
       />,
     )
 
-    expect(screen.getByRole("button", { name: "All" })).toBeVisible()
-    expect(screen.getByRole("button", { name: /Type/i })).toBeVisible()
-    expect(screen.getByRole("button", { name: /Priority/i })).toBeVisible()
+    expect(
+      screen.getByRole("button", { name: "Search and filter tasks" }),
+    ).toHaveAttribute("data-active", "true")
   })
 
-  it("opens priority dropdown and triggers onChange when a priority is selected", () => {
+  it("picks a priority from the filter card", () => {
     const onChange = vi.fn()
     render(
       <TodayFilters
         activeLabelId="any"
         facets={{ priorities: ["high"], types: [] }}
-        filters={{
-          customType: null,
-          taskType: "any",
-          priority: "any",
-          labelId: "any",
-        }}
+        filters={noFilters}
         labels={[]}
         onChange={onChange}
       />,
     )
 
-    const priorityChip = screen.getByRole("button", { name: /Priority/i })
-    expect(priorityChip).toHaveAttribute("aria-expanded", "false")
+    openFilters()
+    expect(screen.getByRole("button", { name: "Filters" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Priority" }))
+    const priority = screen.getByRole("group", { name: "Priority" })
+    fireEvent.click(within(priority).getByRole("button", { name: "High" }))
 
-    // Click Priority chip to open dropdown
-    fireEvent.click(priorityChip)
-    expect(priorityChip).toHaveAttribute("aria-expanded", "true")
-
-    const panel = screen.getByRole("region", { name: "Priority" })
-    expect(panel).toBeVisible()
-
-    // Select High priority
-    const highBtn = screen.getByRole("button", { name: "High" })
-    fireEvent.click(highBtn)
-
-    expect(onChange).toHaveBeenCalledWith({
-      customType: null,
-      taskType: "any",
-      priority: "high",
-      labelId: "any",
-    })
+    expect(onChange).toHaveBeenCalledWith({ ...noFilters, priority: "high" })
   })
 
-  it("displays active priority in filter chip and allows resetting via All", () => {
+  it("turns a picked choice off when it is tapped again", () => {
     const onChange = vi.fn()
     render(
       <TodayFilters
         activeLabelId="any"
-        filters={{
-          customType: null,
-          taskType: "work",
-          priority: "critical",
-          labelId: "any",
+        facets={{
+          priorities: ["low"],
+          types: [{ customType: null, taskType: "work" }],
         }}
+        filters={{ ...noFilters, taskType: "work", priority: "low" }}
         labels={[]}
         onChange={onChange}
       />,
     )
 
-    expect(screen.getByRole("button", { name: /Work/i })).toHaveAttribute(
-      "data-type",
-      "work",
+    openFilters()
+    fireEvent.click(screen.getByRole("button", { name: "Type, Work" }))
+    const type = screen.getByRole("group", { name: "Task type" })
+    const work = within(type).getByRole("button", { name: "Work" })
+    expect(work).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(work)
+    expect(onChange).toHaveBeenLastCalledWith({ ...noFilters, priority: "low" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Priority, Low" }))
+    const priority = screen.getByRole("group", { name: "Priority" })
+    fireEvent.click(within(priority).getByRole("button", { name: "Low" }))
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...noFilters,
+      taskType: "work",
+    })
+  })
+
+  it("dismisses the menu with Escape and clears just the selected type", () => {
+    const onChange = vi.fn()
+    render(
+      <TodayFilters
+        activeLabelId="any"
+        labels={[]}
+        filters={{
+          ...noFilters,
+          search: "read",
+          priority: "medium",
+          taskType: "personal",
+        }}
+        facets={{
+          priorities: ["medium"],
+          types: [{ taskType: "personal", customType: null }],
+        }}
+        onChange={onChange}
+      />,
     )
-    expect(screen.getByRole("button", { name: /Critical/i })).toHaveAttribute(
-      "data-priority",
-      "critical",
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }))
+    const trigger = screen.getByRole("button", { name: "Type, Personal" })
+    fireEvent.click(trigger)
+    fireEvent.keyDown(screen.getByRole("button", { name: "Personal" }), {
+      key: "Escape",
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(onChange).not.toHaveBeenCalled()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove Personal filter" }),
+    )
+    expect(onChange).toHaveBeenCalledWith({
+      ...noFilters,
+      search: "read",
+      priority: "medium",
+    })
+    expect(trigger).toHaveFocus()
+  })
+
+  it("shows filters that are on as chips you can remove or clear", () => {
+    const onChange = vi.fn()
+    render(
+      <TodayFilters
+        activeLabelId="any"
+        filters={{ ...noFilters, taskType: "work", priority: "critical" }}
+        labels={[]}
+        onChange={onChange}
+      />,
     )
 
-    // Click All chip
-    fireEvent.click(screen.getByRole("button", { name: "All" }))
-    expect(onChange).toHaveBeenCalledWith({
-      customType: null,
-      taskType: "any",
-      priority: "any",
-      labelId: "any",
+    const chips = screen.getByRole("group", { name: "Active filters" })
+    fireEvent.click(
+      within(chips).getByRole("button", { name: "Remove Work filter" }),
+    )
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...noFilters,
+      priority: "critical",
     })
+
+    fireEvent.click(
+      within(chips).getByRole("button", { name: "Remove Critical filter" }),
+    )
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...noFilters,
+      taskType: "work",
+    })
+
+    fireEvent.click(within(chips).getByRole("button", { name: "Clear" }))
+    expect(onChange).toHaveBeenLastCalledWith(noFilters)
   })
 
   it("shows only present facets and uses saved custom type names", () => {
@@ -109,36 +192,34 @@ describe("TodayFilters", () => {
             { customType: "Gym", taskType: "custom" },
           ],
         }}
-        filters={{
-          customType: null,
-          taskType: "any",
-          priority: "any",
-          labelId: "any",
-        }}
+        filters={noFilters}
         labels={[]}
         onChange={onChange}
       />,
     )
 
-    fireEvent.click(screen.getByRole("button", { name: /Type/i }))
-    expect(screen.getByRole("button", { name: "Any" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Personal" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Gym" })).toBeVisible()
-    expect(screen.queryByRole("button", { name: "Work" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Custom" })).toBeNull()
+    openFilters()
+    fireEvent.click(screen.getByRole("button", { name: "Type" }))
+    const type = screen.getByRole("group", { name: "Task type" })
+    expect(within(type).queryByRole("button", { name: "Any" })).toBeNull()
+    expect(within(type).getByRole("button", { name: "Personal" })).toBeVisible()
+    expect(within(type).getByRole("button", { name: "Gym" })).toBeVisible()
+    expect(within(type).queryByRole("button", { name: "Work" })).toBeNull()
+    expect(within(type).queryByRole("button", { name: "Custom" })).toBeNull()
 
-    fireEvent.click(screen.getByRole("button", { name: "Gym" }))
+    fireEvent.click(within(type).getByRole("button", { name: "Gym" }))
     expect(onChange).toHaveBeenCalledWith({
+      ...noFilters,
       customType: "Gym",
       taskType: "custom",
-      priority: "any",
-      labelId: "any",
     })
 
-    fireEvent.click(screen.getByRole("button", { name: /Priority/i }))
-    expect(screen.getByRole("button", { name: "Any" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Medium" })).toBeVisible()
-    expect(screen.queryByRole("button", { name: "High" })).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Priority" }))
+    const priority = screen.getByRole("group", { name: "Priority" })
+    expect(
+      within(priority).getByRole("button", { name: "Medium" }),
+    ).toBeVisible()
+    expect(within(priority).queryByRole("button", { name: "High" })).toBeNull()
   })
 
   it("opens search bar when clicking search trigger and allows immediate typing and instant search", () => {
@@ -157,14 +238,15 @@ describe("TodayFilters", () => {
       />,
     )
 
-    const searchTrigger = screen.getByRole("button", { name: "Search tasks" })
+    const searchTrigger = screen.getByRole("button", {
+      name: "Search and filter tasks",
+    })
     expect(searchTrigger).toBeVisible()
 
-    // Click to open search
+    // Click to open the tray: search field and filter chips together
     fireEvent.click(searchTrigger)
 
-    // Filter chips should now be replaced by the expanded search bar
-    expect(screen.queryByRole("button", { name: "All" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Filters" })).toBeVisible()
     const searchInput = screen.getByRole("searchbox", { name: "Search tasks" })
     expect(searchInput).toBeVisible()
     const cancelBtn = screen.getByRole("button", { name: "Close search" })
@@ -180,7 +262,7 @@ describe("TodayFilters", () => {
       search: "project report",
     })
 
-    // Click cancel button to restore filter chips
+    // The toggle closes the tray and clears the search text
     fireEvent.click(cancelBtn)
     expect(onChange).toHaveBeenCalledWith({
       customType: null,
@@ -189,8 +271,10 @@ describe("TodayFilters", () => {
       labelId: "any",
       search: undefined,
     })
-    expect(screen.getByRole("button", { name: "All" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Search tasks" })).toBeVisible()
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Search and filter tasks" }),
+    ).toBeVisible()
   })
 
   it("supports Enter to apply search immediately and Escape to close", () => {
@@ -209,7 +293,7 @@ describe("TodayFilters", () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole("button", { name: "Search tasks" }))
+    openTray()
     const searchInput = screen.getByRole("searchbox", { name: "Search tasks" })
 
     fireEvent.change(searchInput, { target: { value: "client call" } })
@@ -232,7 +316,7 @@ describe("TodayFilters", () => {
       labelId: "any",
       search: undefined,
     })
-    expect(screen.getByRole("button", { name: "All" })).toBeVisible()
+    expect(screen.queryByRole("searchbox")).toBeNull()
   })
 
   it("preserves continuous typing across multiple keystrokes without cursor/value reset from prop echo", () => {
@@ -256,7 +340,7 @@ describe("TodayFilters", () => {
     )
 
     // Open search
-    fireEvent.click(screen.getByRole("button", { name: "Search tasks" }))
+    openTray()
     const input = screen.getByRole("searchbox", {
       name: "Search tasks",
     }) as HTMLInputElement
@@ -315,5 +399,22 @@ describe("TodayFilters", () => {
     // 4th keystroke: user types 'i' -> 'cl i'
     fireEvent.change(input, { target: { value: "cl i" } })
     expect(input.value).toBe("cl i")
+  })
+
+  it("restores focus and accepts typing on a quick reopen", () => {
+    render(<TodayFilters activeLabelId="any" filters={noFilters} labels={[]} />)
+    openTray()
+    const input = screen.getByRole("searchbox")
+    fireEvent.change(input, { target: { value: "old" } })
+    fireEvent.keyDown(input, { key: "Escape" })
+    expect(screen.queryByRole("searchbox")).toBeNull()
+    expect(
+      screen.getByRole("button", { name: "Search and filter tasks" }),
+    ).toHaveFocus()
+    openTray()
+    expect(screen.getByRole("searchbox")).toHaveFocus()
+    expect(input).toHaveValue("")
+    fireEvent.change(input, { target: { value: "new" } })
+    expect(input).toHaveValue("new")
   })
 })

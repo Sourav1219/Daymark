@@ -12,7 +12,7 @@ export function QuestPagination({
 }: Readonly<{
   hasNextPage: boolean
   page: number
-  paramName?: "page" | "trashPage"
+  paramName?: "page" | "trashPage" | "reminderPage"
 }>) {
   const pathname = usePathname()
   const router = useRouter()
@@ -32,7 +32,9 @@ export function QuestPagination({
 
   return (
     <nav
-      aria-label="Task pages"
+      aria-label={
+        paramName === "reminderPage" ? "Reminder pages" : "Task pages"
+      }
       className="flex items-center justify-center gap-3 py-4"
     >
       <Button

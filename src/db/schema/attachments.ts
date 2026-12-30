@@ -103,3 +103,17 @@ export const attachments = pgTable(
       ),
   ],
 )
+
+export const attachmentErasures = pgTable(
+  "attachment_erasures",
+  {
+    storageKey: varchar("storage_key", { length: 512 }).primaryKey(),
+    nextAttemptAt: timestamp("next_attempt_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("attachment_erasures_due_idx").on(table.nextAttemptAt)],
+)

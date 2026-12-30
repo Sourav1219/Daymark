@@ -20,25 +20,27 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
 }))
 
-vi.mock(
-  "@/features/authentication/application/account-security-actions",
-  () => ({
-    exportAccountDataAction: vi.fn().mockResolvedValue({
-      ok: true,
-      data: {
-        filename: "traketo-export-test.pdf",
-        pdfBase64: btoa("Dummy PDF binary content"),
-      },
-    }),
-  }),
-)
-
 vi.mock("@/features/privacy/application/cookie-consent-actions", () => ({
   saveCookieConsentAction: vi.fn().mockResolvedValue({ ok: true }),
 }))
 
 vi.mock("@/features/privacy/application/privacy-request-actions", () => ({
-  submitPrivacyRequestAction: vi.fn(),
+  submitPrivacyRequestAction: vi.fn(
+    (_previousState: unknown, formData: FormData) =>
+      Promise.resolve({
+        data: {
+          request: {
+            createdAt: "2026-09-11T00:00:00.000Z",
+            details: String(formData.get("details")),
+            id: "request-1",
+            status: "submitted",
+            ticketNumber: "PR-2026-TEST0001",
+            type: "Access & Summary",
+          },
+        },
+        ok: true,
+      }),
+  ),
 }))
 
 const mockUser: PrivacyCentreUser = {
@@ -100,69 +102,100 @@ describe("PrivacyExperience (Unified Privacy & Data Centre)", () => {
     expect(cards[1]).not.toHaveAttribute("open")
   })
 
-  it("allows switching to Data Inventory tab and displays lawful bases", async () => {
-    const user = userEvent.setup()
-    render(<PrivacyExperience user={mockUser} />)
+  it("links to the canonical Data Inventory and displays its lawful bases", () => {
+    render(<PrivacyExperience initialTab="inventory" user={mockUser} />)
 
-    const inventoryTabBtn = screen.getByRole("button", {
+    const inventoryTab = screen.getByRole("link", {
       name: /data inventory/i,
     })
-    await user.click(inventoryTabBtn)
+    expect(screen.queryByText("Active & Regulated")).not.toBeInTheDocument()
+    expect(inventoryTab).toHaveAttribute("href", "/privacy/inventory")
+    expect(inventoryTab).toHaveAttribute("aria-current", "page")
 
     expect(
-      screen.getByText(/Personal Data Inventory & Lawful Bases/i),
+      screen.getByRole("heading", { level: 1, name: "Data inventory" }),
     ).toBeVisible()
     expect(screen.getByText(/1. Identity & Account Credentials/i)).toBeVisible()
     expect(
       screen.getByText(/2. Habits, Quests & Progression Data/i),
     ).toBeVisible()
+    expect(screen.getByText(/3. Shared Study & Collaboration/i)).toBeVisible()
+    expect(
+      screen.getByText(/4. Device, Telemetry & Offline Cache/i),
+    ).toBeVisible()
+    expect(screen.getByText(/5. Security & Audit Logs/i)).toBeVisible()
+
+    // Lawful bases
     expect(
       screen.getAllByText(/Contractual Necessity/i).length,
     ).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Explicit Consent/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/Legitimate Interest/i).length).toBeGreaterThan(
+      0,
+    )
   })
 
-  it("switches to Consent & Ledger tab, displays hub link, and shows explicit consent given timestamps without live toggle cards", async () => {
-    const user = userEvent.setup()
-    render(<PrivacyExperience user={mockUser} />)
-
-    const consentTabBtn = screen.getByRole("button", {
-      name: /consent & ledger/i,
-    })
-    await user.click(consentTabBtn)
+  it("links to the canonical Consent page and lists the consents recorded for the account", () => {
+    render(
+      <PrivacyExperience
+        consentRecords={[
+          {
+            givenAt: "28 Aug 2026, 09:15 UTC",
+            id: "terms",
+            item: "Terms of Service",
+            version: "2026-08-28",
+          },
+        ]}
+        initialTab="consent"
+        user={mockUser}
+      />,
+    )
 
     expect(
-      screen.getByText(/Granular Consent Controls & Regulatory Ledger/i),
+      screen.getByRole("link", { name: /consent & record/i }),
+    ).toHaveAttribute("href", "/privacy/consent")
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Consent & records" }),
     ).toBeVisible()
-    expect(screen.getByText(/Consent Audit Trail & Ledger/i)).toBeVisible()
+    expect(screen.getByText(/Your Consent Record/i)).toBeVisible()
+    expect(screen.getByText("Terms of Service")).toBeVisible()
+    expect(screen.getByText("28 Aug 2026, 09:15 UTC")).toBeVisible()
 
     // Hub callout should point to profile settings
-    expect(screen.getByText(/Active Account Consent Controls/i)).toBeVisible()
     expect(
-      screen.getByRole("link", { name: /manage in profile settings/i }),
-    ).toHaveAttribute("href", "/profile")
+      screen.getByRole("button", { name: /cookie preferences/i }),
+    ).toBeVisible()
+    expect(
+      screen.getByRole("link", { name: /account settings/i }),
+    ).toHaveAttribute("href", "/profile/data")
 
-    // The 4 interactive toggle cards should NOT be here in Privacy Centre
+    // No invented ledger entries or live toggle cards live here
+    expect(screen.queryByText(/LEDGER-2026/i)).not.toBeInTheDocument()
     expect(
       screen.queryByLabelText(/toggle optional preferences storage/i),
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByLabelText(/toggle email task reminders/i),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByLabelText(/toggle web push notifications/i),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByLabelText(/toggle encrypted local device storage/i),
-    ).not.toBeInTheDocument()
-
-    // Consent given timestamps should be prominently listed in the ledger
-    expect(screen.getAllByText(/Consent given:/i).length).toBeGreaterThan(0)
-    expect(screen.getByText("Aug 24, 2026 · 09:18 AM")).toBeVisible()
-    expect(screen.getByText("Aug 24, 2026 · 10:04 AM")).toBeVisible()
   })
 
-  it("allows switching to Rights Desk and viewing request tracking", async () => {
-    const user = userEvent.setup()
+  it("explains when no consent record is stored", () => {
+    render(<PrivacyExperience initialTab="consent" user={mockUser} />)
+
+    expect(screen.getByText(/No sign-up acceptance is recorded/i)).toBeVisible()
+  })
+
+  it("has no Digital Nominee tab", () => {
+    render(<PrivacyExperience user={mockUser} />)
+
+    expect(
+      screen.queryByRole("link", { name: /digital nominee/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /digital nominee/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText("Ananya Sharma")).not.toBeInTheDocument()
+  })
+
+  it("links to the canonical Rights Desk and displays request tracking", () => {
     render(
       <PrivacyExperience
         initialRequests={[
@@ -176,99 +209,83 @@ describe("PrivacyExperience (Unified Privacy & Data Centre)", () => {
             type: "Data Access Audit",
           },
         ]}
+        initialTab="rights"
         user={mockUser}
       />,
     )
 
-    const rightsTabBtn = screen.getByRole("button", { name: /rights desk/i })
-    await user.click(rightsTabBtn)
+    const rightsTab = screen.getByRole("link", { name: /rights desk/i })
+    expect(rightsTab).toHaveAttribute("href", "/privacy/rights")
 
-    expect(screen.getByText(/Statutory Privacy Rights Desk/i)).toBeVisible()
-    expect(screen.getByText(/Submit a Formal Privacy Request/i)).toBeVisible()
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Privacy requests" }),
+    ).toBeVisible()
+    expect(screen.getByRole("button", { name: "Submit request" })).toBeVisible()
     expect(screen.getByText(/PR-2026-7821/i)).toBeVisible()
   })
 
-  it("allows switching to Digital Nominee tab and displays nominee card, triggering rich animated popups upon revocation and appointment", async () => {
+  it("keeps all five inventory summaries accessible and opens the selected details", async () => {
     const user = userEvent.setup()
-    render(<PrivacyExperience user={mockUser} />)
+    const { container } = render(
+      <PrivacyExperience initialTab="inventory" isSubpage />,
+    )
+    const summaries = container.querySelectorAll("summary")
+    expect(summaries).toHaveLength(5)
+    await user.click(summaries[0]!)
+    expect(screen.getByText(/password hash, session tokens/i)).toBeVisible()
+    expect(container.querySelectorAll("details[open]")).toHaveLength(1)
+  })
 
-    const nomineeTabBtn = screen.getByRole("button", {
-      name: /digital nominee/i,
+  it("shows the selected request reference and requires guest contact details", async () => {
+    const user = userEvent.setup()
+    render(
+      <PrivacyExperience initialTab="rights" initialRequestType="correction" />,
+    )
+    const type = screen.getByRole("combobox")
+    expect(type).toHaveValue("correction")
+    expect(screen.getAllByRole("option")).toHaveLength(6)
+    await user.selectOptions(type, "erasure")
+    expect(type).toHaveAccessibleDescription("GDPR Art. 17 / DPDP Sec. 12")
+    const submit = screen.getByRole("button", { name: "Submit request" })
+    await user.type(
+      screen.getByLabelText("Request details"),
+      "Please remove my data",
+    )
+    expect(submit).toBeDisabled()
+    await user.type(screen.getByLabelText("Reply email"), "user@example.com")
+    expect(submit).toBeEnabled()
+    await user.clear(screen.getByLabelText("Request details"))
+    expect(submit).toBeDisabled()
+  })
+
+  it("submits a new privacy request and adds it to the tracking list", async () => {
+    const user = userEvent.setup()
+    render(<PrivacyExperience initialTab="rights" user={mockUser} />)
+
+    const replyEmail = screen.getByLabelText("Reply email")
+    expect(replyEmail).toHaveValue(mockUser.email)
+    expect(replyEmail).toHaveAttribute("readonly")
+    expect(replyEmail).not.toHaveAttribute("name")
+    const textarea = screen.getByLabelText("Request details")
+    await user.type(textarea, "Please provide complete logs of my activity.")
+
+    const submitBtn = screen.getByRole("button", {
+      name: /submit request/i,
     })
-    await user.click(nomineeTabBtn)
+    await user.click(submitBtn)
 
-    expect(screen.getByText(/Digital Nominee Designation/i)).toBeVisible()
-    expect(screen.getByText(/Ananya Sharma/i)).toBeVisible()
-
-    // Revoke nomination to see revocation animated popup & empty state card
-    const revokeBtn = screen.getByRole("button", { name: /revoke nomination/i })
-    await user.click(revokeBtn)
-
-    // Animated popup for nominee removed should be visible
+    // Should see new request with details
     expect(
-      screen.getByRole("dialog", { name: /nominee removed/i }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Delegation Revoked for Ananya Sharma/i),
-    ).toBeInTheDocument()
-    expect(toastMocks.success).not.toHaveBeenCalled()
-
-    // Dismiss popup via Continue button
-    const continueBtn = screen.getByRole("button", { name: /continue/i })
-    await user.click(continueBtn)
-    expect(
-      screen.queryByRole("dialog", { name: /nominee removed/i }),
-    ).not.toBeInTheDocument()
-
-    // Empty state should be visible
-    expect(screen.getByText(/No Digital Nominee Appointed/i)).toBeVisible()
-    expect(screen.getByText(/DPDP Act 2023 · Section 14/i)).toBeVisible()
-    expect(screen.getByText(/Legal Authority/i)).toBeVisible()
-    expect(screen.getByText(/Data Portability/i)).toBeVisible()
-    expect(screen.getByText(/Zero Active Access/i)).toBeVisible()
-
-    // Appoint a new nominee to trigger celebration popup
-    const appointBtn = screen.getByRole("button", {
-      name: /appoint digital nominee/i,
-    })
-    await user.click(appointBtn)
-
-    // Fill the nominee dialog
-    const nameInput = screen.getByLabelText(/nominee full name/i)
-    const emailInput = screen.getByLabelText(/email address/i)
-    await user.clear(nameInput)
-    await user.type(nameInput, "Vikram Sharma")
-    await user.clear(emailInput)
-    await user.type(emailInput, "vikram@example.com")
-
-    const saveBtn = screen.getByRole("button", {
-      name: /save nominee designation/i,
-    })
-    await user.click(saveBtn)
-
-    // Animated popup for nominee appointed should be visible
-    expect(
-      screen.getByRole("dialog", { name: /nominee appointed!/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/🛡️ Vikram Sharma/i)).toBeInTheDocument()
-    expect(toastMocks.success).not.toHaveBeenCalled()
-
-    // Dismiss celebration popup
-    const continueCelebrationBtn = screen.getByRole("button", {
-      name: /continue/i,
-    })
-    await user.click(continueCelebrationBtn)
-    expect(
-      screen.queryByRole("dialog", { name: /nominee appointed!/i }),
-    ).not.toBeInTheDocument()
-
-    // Updated nominee card should now be rendered
-    expect(screen.getByText("Vikram Sharma")).toBeVisible()
+      await screen.findByText("Please provide complete logs of my activity."),
+    ).toBeVisible()
   })
 
   it("does not render Export & Erasure in privacy tabs (moved to profile security & data)", () => {
     render(<PrivacyExperience user={mockUser} />)
 
+    expect(
+      screen.queryByRole("link", { name: /export & erasure/i }),
+    ).not.toBeInTheDocument()
     expect(
       screen.queryByRole("button", { name: /export & erasure/i }),
     ).not.toBeInTheDocument()
@@ -306,7 +323,7 @@ describe("PrivacyExperience (Unified Privacy & Data Centre)", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Official Statutory Privacy Policy",
+        name: "Privacy policy",
       }),
     ).toBeVisible()
     unmount()
@@ -317,7 +334,7 @@ describe("PrivacyExperience (Unified Privacy & Data Centre)", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Personal Data Inventory & Lawful Bases",
+        name: "Data inventory",
       }),
     ).toBeVisible()
   })

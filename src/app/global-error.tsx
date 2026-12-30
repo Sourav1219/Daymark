@@ -3,6 +3,8 @@
 import * as Sentry from "@sentry/nextjs"
 import { useEffect } from "react"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
+
 import "./globals.css"
 
 type GlobalErrorProps = Readonly<{
@@ -35,10 +37,7 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
             className="device-frame recovery-frame"
           >
             <header className="device-header recovery-header">
-              <span aria-hidden="true" className="recovery-brand-mark">
-                T
-              </span>
-              <span className="recovery-brand-name">Traketo</span>
+              <BrandLockup className="recovery-brand-name" size={30} />
               <span className="recovery-status">Interrupted</span>
             </header>
 

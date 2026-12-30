@@ -2,17 +2,21 @@
 
 import { revalidatePath } from "next/cache"
 import { cookies, headers } from "next/headers"
-import { redirect } from "next/navigation"
 
 import { getDatabase } from "@/db/client"
+import { processAttachmentErasures } from "@/features/attachments/mutations/attachment-erasure-service"
+import { createR2AttachmentStorage } from "@/features/attachments/storage/r2-attachment-storage"
 import {
-  getCurrentSessionId,
   requireUser,
   requireWorkspaceAccess,
 } from "@/features/authentication/server/authorization"
 import { deleteUserAndOwnedData } from "@/features/authentication/mutations/account-deletion-service"
 import { resetUserContentData } from "@/features/authentication/mutations/account-data-reset-service"
-import { buildAccountExport } from "@/features/authentication/export/account-export-service"
+import { accountExportContext } from "@/features/authentication/export/account-export-context"
+import {
+  accountExportSummary,
+  buildAccountExport,
+} from "@/features/authentication/export/account-export-service"
 import { buildAccountExportPdf } from "@/features/authentication/export/account-export-pdf"
 import {
   listActiveSessionRecords,
@@ -22,20 +26,18 @@ import {
 import { getAuth } from "@/features/authentication/server/auth"
 import type { ActionResult } from "@/lib/actions/action-result"
 import { validationFailure } from "@/lib/actions/action-helpers"
-import { enforceRateLimit } from "@/lib/rate-limit/rate-limiter"
+import { r2EnvFromServerEnv } from "@/lib/env/schema"
+import { readServerEnv } from "@/lib/env/server"
+import { accountRateLimitFailure } from "@/features/authentication/server/account-rate-limit"
 import { and, eq, isNotNull } from "drizzle-orm"
 import { accounts } from "@/db/schema"
-import { logSecurityEvent } from "@/lib/observability/logger"
+import { logger, logSecurityEvent } from "@/lib/observability/logger"
 import { z } from "zod"
 import {
   publishRealtimeEvent,
+  roomRealtimeChannel,
   userSessionRealtimeChannel,
 } from "@/lib/realtime/realtime-events"
-import {
-  cookieConsentName,
-  parseCookieConsent,
-} from "@/features/privacy/domain/cookie-consent"
-
 export type SessionView = Readonly<{
   createdAt: string
   expiresAt: string
@@ -46,7 +48,7 @@ export type SessionView = Readonly<{
 
 export type ExportDataState = ActionResult<{
   json: {
-    base64: string
+    scope: string
     filename: string
     mimeType: "application/json"
   }
@@ -56,6 +58,7 @@ export type ExportDataState = ActionResult<{
     mimeType: "application/pdf"
   } | null
   summary: {
+    partial: boolean
     consentRecords: number
     sessions: number
     sharedGroups: number
@@ -89,23 +92,6 @@ const resetAccountDataConfirmationSchema = z.object({
 const exportAccountDataSchema = z.object({
   includePdf: z.boolean(),
 })
-
-async function accountRateLimitFailure(userId: string) {
-  const limit = await enforceRateLimit({
-    headers: await headers(),
-    policy: "account",
-    userId,
-  })
-  return limit && !limit.success
-    ? ({
-        error: {
-          code: "RATE_LIMITED",
-          message: "Too many account requests. Please wait and try again.",
-        },
-        ok: false,
-      } as const)
-    : null
-}
 
 export async function listActiveSessionsAction(): Promise<
   ActionResult<readonly SessionView[]>
@@ -197,38 +183,18 @@ export async function exportAccountDataAction(input: {
     return validationFailure("Choose a valid export format and try again.", {})
   }
 
-  const [currentSessionId, cookieStore] = await Promise.all([
-    getCurrentSessionId(),
-    cookies(),
-  ])
-  const cookieConsent = parseCookieConsent(
-    cookieStore.get(cookieConsentName)?.value,
-  )
-  const payload = await buildAccountExport(getDatabase(), access, {
-    browserPreferenceConsent:
-      cookieConsent === null
-        ? null
-        : {
-            personalization: cookieConsent === "preferences",
-            preferences: cookieConsent === "preferences",
-          },
-    currentSessionId,
-  })
-  const pdf = parsed.data.includePdf
-    ? await buildAccountExportPdf(payload)
+  const { scope, options } = await accountExportContext(access.userId)
+  const database = getDatabase()
+  const summary = await accountExportSummary(database, access, options)
+  const payload = parsed.data.includePdf
+    ? await buildAccountExport(database, access, options)
     : null
+  const pdf = payload ? await buildAccountExportPdf(payload) : null
   const date = new Date().toISOString().slice(0, 10)
-  const count = (key: string) => {
-    const value = payload[key]
-    return Array.isArray(value) ? value.length : 0
-  }
-
   return {
     data: {
       json: {
-        base64: Buffer.from(JSON.stringify(payload, null, 2)).toString(
-          "base64",
-        ),
+        scope,
         filename: `traketo-export-${date}.json`,
         mimeType: "application/json",
       },
@@ -240,11 +206,8 @@ export async function exportAccountDataAction(input: {
           }
         : null,
       summary: {
-        consentRecords: count("consentHistory"),
-        sessions: count("sessions"),
-        sharedGroups: count("sharedGroups"),
-        tasks: count("tasks"),
-        workspaces: count("workspaces"),
+        partial: Boolean(payload?.exportMetadata.partialSections.length),
+        ...summary,
       },
     },
     ok: true,
@@ -273,6 +236,12 @@ export async function resetAccountDataAction(
     userId: access.userId,
     workspaceId: access.workspaceId,
   })
+
+  await Promise.all(
+    summary.changedGroupRoomIds.map((id) =>
+      publishRealtimeEvent(roomRealtimeChannel(id), { changedAt: Date.now() }),
+    ),
+  )
 
   if (summary.attachmentKeys.length > 0) {
     await removeAttachmentObjects(summary.attachmentKeys)
@@ -352,34 +321,29 @@ export async function deleteAccountAction(
   cookieStore.delete("questly.session_token")
   cookieStore.delete("questly.session_data")
 
-  redirect("/sign-out?reason=deleted")
+  return { ok: true, data: { deleted: true } }
 }
 
 /**
- * Best-effort private storage cleanup after the database commit. Object
- * deletion failures must not block the account deletion itself; the retention
- * sweep and R2 lifecycle rules remain the backstop.
+ * Attempt immediate deletion. The erasure queue was committed with the account
+ * mutation, so the scheduled worker can retry failures or resume unprocessed batches.
  */
 async function removeAttachmentObjects(storageKeys: readonly string[]) {
-  const { r2EnvFromServerEnv } = await import("@/lib/env/schema")
-  const { readServerEnv } = await import("@/lib/env/server")
-  const { createR2AttachmentStorage } =
-    await import("@/features/attachments/storage/r2-attachment-storage")
-
   const env = readServerEnv()
   const r2 = r2EnvFromServerEnv(env)
   if (!r2) return
 
-  const storage = createR2AttachmentStorage(r2)
-  const batchSize = 20
-  for (let i = 0; i < storageKeys.length; i += batchSize) {
-    const chunk = storageKeys.slice(i, i + batchSize)
-    await Promise.allSettled(
-      chunk.map((key) =>
-        storage.deleteObject(key).catch(() => {
-          // Leftover objects are inert without their database rows.
-        }),
-      ),
+  try {
+    await processAttachmentErasures(
+      getDatabase(),
+      createR2AttachmentStorage(r2),
+      new Date(),
+      storageKeys,
+    )
+  } catch (error) {
+    logger.error(
+      "Immediate attachment erasure could not run",
+      error instanceof Error ? error : undefined,
     )
   }
 }

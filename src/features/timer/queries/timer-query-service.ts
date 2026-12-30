@@ -24,12 +24,13 @@ import {
   listGroupStudyMembershipHistory,
   listGroupStudyParticipantSummariesForRooms,
 } from "@/features/timer/repositories/group-study-repository"
-import { groupStudyJoinRequests } from "@/db/schema"
+import { groupStudyJoinRequests, groupStudySessions, users } from "@/db/schema"
 import { eq, and } from "drizzle-orm"
 import {
   findActiveTimerSessionRecord,
   listDailyStudySummaryRecords,
   listTodayCompletedTimerSessions,
+  listTimerSessionRecords,
 } from "@/features/timer/repositories/timer-repository"
 import type { TimerSessionRecord } from "@/features/timer/repositories/timer-repository"
 import { getAuthorizedWorkspaceSummary } from "@/features/workspaces/application/get-workspace-summary"
@@ -51,9 +52,11 @@ function toView(record: TimerSessionRecord): TimerSessionView {
   return {
     accumulatedMs: record.accumulatedMs,
     createdAt: record.createdAt.toISOString(),
+    durationMinutes: record.durationMinutes,
     endedAt: record.endedAt?.toISOString() ?? null,
     id: record.id,
     lastStartedAt: record.lastStartedAt?.toISOString() ?? null,
+    mode: record.mode,
     startedAt: record.startedAt.toISOString(),
     status: record.status,
     subject: record.subject,
@@ -159,11 +162,15 @@ async function getGroupStudyHistory(
     leftAfter,
     limit: sharedHistoryRoomLimit * 2,
   })
-  const uniqueMemberships = [
-    ...new Map(
-      memberships.map((membership) => [membership.groupSessionId, membership]),
-    ).values(),
-  ].slice(0, sharedHistoryRoomLimit)
+  // Visits arrive newest first. Keep the newest time range for each room.
+  const seenRooms = new Set<string>()
+  const uniqueMemberships = memberships
+    .filter(({ groupSessionId }) => {
+      if (seenRooms.has(groupSessionId)) return false
+      seenRooms.add(groupSessionId)
+      return true
+    })
+    .slice(0, sharedHistoryRoomLimit)
 
   if (uniqueMemberships.length === 0) return []
 
@@ -312,12 +319,18 @@ export async function getTimerDashboard(
       id: groupStudyJoinRequests.id,
       userId: groupStudyJoinRequests.userId,
       createdAt: groupStudyJoinRequests.createdAt,
+      roomName: groupStudySessions.name,
     })
     .from(groupStudyJoinRequests)
+    .innerJoin(
+      groupStudySessions,
+      eq(groupStudySessions.id, groupStudyJoinRequests.groupSessionId),
+    )
     .where(
       and(
         eq(groupStudyJoinRequests.userId, access.userId),
         eq(groupStudyJoinRequests.status, "pending"),
+        eq(groupStudySessions.status, "active"),
       ),
     )
     .limit(1)
@@ -333,23 +346,44 @@ export async function getTimerDashboard(
     .toUTC()
     .toJSDate()
 
+  // The first name suggests a room name ("Asha's room").
+  const viewerNamePromise = database
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, access.userId))
+    .limit(1)
+    .then((rows) => rows[0]?.name ?? null)
+
   const [
     activeSessionRecord,
     todayRecords,
+    dailyTotals,
     sharedHistory,
     sharedSession,
     pendingJoinRequestRecord,
+    viewerName,
+    recentRecords,
   ] = await Promise.all([
     // Dedicated single-row active lookup instead of loading every session.
     activeSessionPromise,
     listTodayCompletedTimerSessions(database, access, dayStart, dayEnd),
+    listDailyStudySummaryRecords(
+      database,
+      access,
+      timezone,
+      dayStart,
+      new Date(dayEnd.getTime() + 1),
+    ),
     getGroupStudyHistory(database, access, dayStart),
     sharedSessionPromise,
     pendingJoinRequestPromise,
+    viewerNamePromise,
+    listTimerSessionRecords(database, access, undefined, 12),
   ])
 
   const activeSession = activeSessionRecord ? toView(activeSessionRecord) : null
   const history = todayRecords.map(toView)
+  const focusHistory = history.filter(({ mode }) => mode !== "short-break")
 
   const todaySharedHistory = sharedHistory.filter((membership) =>
     isTimerRecordOnLocalDate(new Date(membership.leftAt), today, timezone),
@@ -357,7 +391,7 @@ export async function getTimerDashboard(
 
   return {
     activeSession,
-    completedCount: history.length,
+    completedCount: focusHistory.length,
     history,
     localDate: today,
     sharedHistory: todaySharedHistory,
@@ -369,13 +403,14 @@ export async function getTimerDashboard(
           userId: pendingJoinRequestRecord.userId,
           name: "",
           createdAt: pendingJoinRequestRecord.createdAt.toISOString(),
+          roomName: pendingJoinRequestRecord.roomName,
         }
       : null,
+    viewerName,
+    recentSubjects: recentRecords.map(({ subject }) => subject),
     timezone,
-    totalCompletedMs: history.reduce(
-      (total, session) => total + session.accumulatedMs,
-      0,
-    ),
+    totalCompletedMs:
+      dailyTotals.find((day) => day.localDate === today)?.totalMs ?? 0,
   }
 }
 
@@ -383,7 +418,19 @@ export async function getDailyStudyHistory(
   access: AccessContext,
   timezone: string,
   database: Database = getDatabase(),
+  selectedDate?: string,
 ): Promise<readonly DailyStudySummaryView[]> {
+  if (selectedDate) {
+    const day = DateTime.fromISO(selectedDate, { zone: timezone })
+    const start = day.minus({ days: day.weekday % 7 }).startOf("day")
+    return listDailyStudySummaryRecords(
+      database,
+      access,
+      timezone,
+      start.minus({ days: 7 }).toJSDate(),
+      start.plus({ days: 7 }).toJSDate(),
+    )
+  }
   // The database returns at most one aggregate per local day instead of
   // transferring an arbitrary number of timer rows to the application.
   const since = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000)

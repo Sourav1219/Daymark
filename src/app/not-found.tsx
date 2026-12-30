@@ -2,6 +2,9 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowLeft, CheckCircle2, Compass, Home, Search } from "lucide-react"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
+import "@/app/styles/unauthorized.css"
+
 export const metadata: Metadata = {
   description: "The page you are looking for does not exist or has been moved.",
   title: "Page Not Found",
@@ -26,14 +29,8 @@ export default function NotFound() {
               href="/sign-in"
               title="Traketo Home"
             >
-              <span className="unauth__diamond" aria-hidden="true" />
-              <span>Traketo</span>
+              <BrandLockup size={28} />
             </Link>
-
-            <span className="unauth__status-pill" role="status">
-              <span className="unauth__status-dot" aria-hidden="true" />
-              <span>404 · Not Found</span>
-            </span>
           </header>
 
           {/* Artwork */}

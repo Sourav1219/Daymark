@@ -11,12 +11,16 @@ export const questActivityEventTypes = [
 export type QuestActivityEventType = (typeof questActivityEventTypes)[number]
 
 export type QuestActivityPayload = Readonly<{
+  syncedAt?: string
+  previousUpdatedAt?: string
+  caughtUpCount?: number
   currentStreak: number
   priority: "critical" | "high" | "low" | "medium"
   questTitle: string
   questVersion: number
   rank: HunterRank
   rankAdvanced: boolean
+  personalBest?: boolean
   streakIncreased: boolean
   timezone: string
   totalXp: number

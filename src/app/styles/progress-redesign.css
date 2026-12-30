@@ -1,0 +1,710 @@
+/* ---- Progress, calm and compact (progress-route.tsx) ------------------------
+   The same language as Home and Timer: white cards with a hairline, one blue
+   accent, Nunito, numbers that matter set large and each said once. */
+
+.pg {
+  --pg-ink: #0b1530;
+  --pg-muted: #576687;
+  --pg-line: #dfe7f6;
+  --pg-accent: #2f6bf6;
+  --pg-green: #0b8a5f;
+  --pg-orange: #ea7a12;
+  display: grid;
+  /* One column that never grows past the screen, whatever is inside. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  color: var(--pg-ink);
+  font-family: var(--font-nunito), var(--font-sans);
+}
+
+.pg h1,
+.pg h2,
+.pg h3,
+.pg p {
+  margin: 0;
+  font-family: inherit;
+}
+
+/* Header and lifetime points. */
+.pg-head {
+  padding: 0.15rem 0.1rem 0;
+}
+
+.pg-head h1 {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pg-head p {
+  margin-top: 0.1rem;
+  color: var(--pg-muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.pg-card {
+  padding: 1rem;
+  border: 1px solid var(--pg-line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 4px 12px #132e6b09,
+    0 1px 2px #142f6c04;
+}
+
+.pg-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pg-card__head h2 {
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.pg-card__head span {
+  color: var(--pg-muted);
+  font-size: 13.5px;
+  font-weight: 750;
+  text-align: right;
+}
+
+.pg-card__head strong {
+  color: #235fe3;
+  font-size: 15px;
+  font-weight: 900;
+}
+
+/* A thin bar; MeterFill owns the width and grows it in. */
+.pg-meter {
+  display: block;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf1f8;
+}
+
+.pg-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pg-accent);
+}
+
+.pg-meter--small {
+  height: 0.375rem;
+  margin-top: 0.65rem;
+}
+
+/* Level and points to the next level. */
+.pg-level {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: white;
+  background: linear-gradient(115deg, #3979ff 2%, #2f6bf6 45%, #245be0);
+  border-color: #3772f4;
+  box-shadow:
+    0 8px 18px -9px #1c52c577,
+    inset 0 1px #ffffff36;
+  padding: 16px 18px;
+}
+
+.pg-ring {
+  position: relative;
+  display: grid;
+  width: 86px;
+  height: 86px;
+  flex: none;
+  place-items: center;
+}
+
+.pg-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.pg-ring__track {
+  fill: none;
+  stroke: #ffffff44;
+  stroke-width: 8;
+}
+
+.pg-ring__arc {
+  fill: none;
+  stroke: white;
+  stroke-linecap: round;
+  stroke-width: 8;
+}
+
+.pg-ring__face {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+
+.pg-ring__face strong {
+  font-size: 1.9rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.pg-ring__face small {
+  margin-top: 0.25rem;
+  color: white;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.pg-level__copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 5px;
+}
+
+.pg-level__copy strong {
+  font-size: 21px;
+  font-weight: 900;
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+}
+
+.pg-level__copy > span {
+  color: #eff5ff;
+  font-size: 13.5px;
+  font-weight: 725;
+}
+
+/* This week: one bar per day, today in blue, days to come dashed. */
+.pg-week__bars {
+  display: flex;
+  gap: 0.25rem;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pg-week__bars li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pg-week__track {
+  display: flex;
+  width: 1.4rem;
+  height: 80px;
+  align-items: flex-end;
+  /* Room above the tallest bar for its number. */
+  padding-top: 22px;
+}
+
+.pg-week__bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0.375rem;
+  border-radius: 6px;
+  background: linear-gradient(#a2c2ff, #cadcff);
+}
+
+.pg-week__bar[data-empty="true"] {
+  height: 0.375rem !important;
+  background: #edf1f8;
+}
+
+.pg-week__bars li[data-today="true"] .pg-week__bar {
+  background: linear-gradient(#4c86ff, #2862ed);
+}
+
+.pg-week__bars li[data-future="true"] .pg-week__bar {
+  height: 0.375rem !important;
+  box-sizing: border-box;
+  border: 1.5px dashed #dfe5ef;
+  background: transparent;
+}
+
+.pg-week__day {
+  color: var(--pg-muted);
+  font-size: 11.5px;
+  font-weight: 850;
+}
+
+.pg-week__bars li[data-today="true"] .pg-week__day {
+  color: var(--pg-accent);
+  font-weight: 900;
+}
+
+/* Today and Streak, side by side. */
+.pg-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.pg-tile {
+  padding: 0.9rem;
+}
+
+.pg-tile__label {
+  color: #35486a;
+  font-size: 14px;
+  font-weight: 875;
+}
+
+.pg-tile__value {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0.4rem !important;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  flex-wrap: wrap;
+}
+
+.pg-tile__value small {
+  color: var(--pg-muted);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.pg-tile__note {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--pg-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+/* Recent wins: each day, its total, and the tasks with their points. */
+.pg-wins {
+  display: grid;
+  gap: 6px;
+}
+
+.pg-wins__title {
+  padding: 0 0.1rem;
+  font-size: 1.12rem;
+  font-weight: 900;
+}
+
+.pg-wins__empty {
+  color: var(--pg-muted);
+  font-size: 0.86rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pg-wins__day {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.pg-wins__day-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 0.15rem;
+}
+
+.pg-wins__day-head h3 {
+  color: var(--pg-muted);
+  font-size: 0.82rem;
+  font-weight: 850;
+}
+
+.pg-wins__day-head span {
+  color: var(--pg-green);
+  font-size: 0.8rem;
+  font-weight: 850;
+}
+
+.pg-wins__day-head span[data-positive="false"] {
+  color: var(--pg-orange);
+}
+
+.pg-wins__list {
+  margin: 0;
+  padding: 0.25rem 1rem;
+  list-style: none;
+}
+
+.pg-wins__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.pg-wins__list li + li {
+  border-top: 1px solid var(--pg-line);
+}
+
+.pg-wins__list li > div {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.pg-wins__list a {
+  overflow: hidden;
+  color: var(--pg-ink);
+  font-size: 0.94rem;
+  font-weight: 850;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pg-wins__list a:hover {
+    color: var(--pg-accent);
+  }
+}
+
+.pg-wins__list a:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid rgba(47, 107, 246, 0.6);
+  outline-offset: 2px;
+}
+
+.pg-wins__list li > div > span {
+  color: var(--pg-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.pg-wins__list strong {
+  flex: none;
+  color: #06764e;
+  font-size: 13px;
+  font-weight: 900;
+  background: #e5f8f0;
+  padding: 3px 9px;
+  border-radius: 12px;
+}
+
+/* Loading: a task title's line, as the link takes it. */
+.pg-wins__list li > div > .pg-skel-title {
+  color: var(--pg-ink);
+  font-size: 0.94rem;
+  font-weight: 850;
+}
+
+/* ---- Polish ---------------------------------------------------------------- */
+
+/* Week: tap a day for the full date label and points. */
+.pg-week__bars button {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pg-week__bars button:disabled {
+  cursor: default;
+}
+
+.pg-week__bars button:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.6);
+  outline-offset: 2px;
+}
+
+.pg-week__value {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  margin-bottom: 2px;
+  color: var(--pg-muted);
+  font-size: 12px;
+  font-weight: 900;
+  transform: translateX(-50%);
+}
+
+.pg-week__bars li[data-today="true"] .pg-week__value {
+  color: var(--pg-accent);
+}
+
+.pg-week__bars li[data-picked="true"] .pg-week__bar {
+  background: #8fb0f7;
+}
+
+.pg-week__bars li[data-picked="true"] .pg-week__day {
+  color: var(--pg-ink);
+}
+
+@media (hover: hover) {
+  .pg-week__bars button:not(:disabled):hover .pg-week__bar {
+    filter: brightness(0.96);
+  }
+}
+
+/* Tiles: the label, with a tick or the best streak on its right. */
+.pg-tile__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pg-tile__best {
+  color: #985738;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.pg-tile__check {
+  width: 1.05rem;
+  height: 1.05rem;
+  color: var(--pg-green);
+}
+
+/* Today, once the goal is reached: soft green, a tick, "Goal met". */
+.pg-tile[data-met="true"] {
+  border-color: #bfe6d3;
+  background: #f3fbf7;
+}
+
+.pg-tile[data-met="true"] .pg-tile__note {
+  color: var(--pg-green);
+  font-weight: 850;
+}
+
+.pg-tile[data-met="true"] .pg-meter > span {
+  background: var(--pg-green);
+}
+
+/* Streak: this week's days, orange where something was finished. */
+.pg-streak-days {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Recent wins: the first few, the rest behind "Show more". */
+.pg-wins__days {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.pg-wins__days[data-expanded="false"] [data-extra] {
+  display: none;
+}
+
+.pg-wins__more {
+  min-height: 2.75rem;
+  border: 1px solid var(--pg-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--pg-accent);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 850;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .pg-wins__more:hover {
+    border-color: #cfdcfb;
+  }
+}
+
+.pg-wins__more:focus-visible {
+  outline: 2px solid rgba(47, 107, 246, 0.6);
+  outline-offset: 2px;
+}
+
+.device-frame:has(.device-main .pg) {
+  background: linear-gradient(180deg, #e6efff, #edf3ff 50%, #f5f8ff);
+}
+
+.device-frame:has(.device-main .pg)::after {
+  background:
+    radial-gradient(ellipse 83% 50% at 83% 0%, #cddcff 0%, transparent 70%),
+    radial-gradient(ellipse 70% 37% at 5% 0%, #edeaff, transparent);
+}
+
+.pg[data-fresh="true"] .pg-ring__track {
+  stroke-dasharray: 3 7.15;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke: #ffffff98;
+}
+
+.pg[data-fresh="true"] .pg-level__copy {
+  gap: 6px;
+}
+
+.pg-week__bars li[data-today="true"] button {
+  background: #eef4ff;
+  box-shadow: 0 0 0 4px #eef4ff;
+  border-radius: 9px;
+}
+
+.pg-tile__value svg {
+  width: 19px;
+  height: 21px;
+}
+
+.pg-tile[data-active="true"] {
+  background: linear-gradient(130deg, #fff4ec, #fffbf8);
+  border-color: #f6e2d5;
+}
+
+.pg-streak-days li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-weight: 850;
+  color: #626f88;
+  font-size: 10px;
+}
+
+.pg-streak-days span {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border: 1.5px solid #dae3f1;
+}
+
+.pg-streak-days li[data-state="done"] span {
+  background: #ff893d;
+  color: white;
+  border: none;
+}
+
+.pg-win-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ebf9f3;
+  color: #0b9565;
+  flex-shrink: 0;
+}
+
+.pg-win-icon svg {
+  stroke-width: 2.8;
+}
+
+.pg-wins__empty .pg-win-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  background: #eef4ff;
+  color: #477cff;
+}
+
+.pg-wins__empty svg {
+  stroke-width: 2.2;
+}
+
+.pg[data-fresh="true"] .pg-week__track {
+  height: 16px;
+  padding: 0;
+}
+
+.pg[data-fresh="true"] li[data-future="false"] .pg-week__bar {
+  background: #e1e9f7;
+}
+
+.pg-ring__tip {
+  fill: white;
+  stroke: #356cf8;
+  stroke-width: 1.6;
+}
+
+.pg-streak-days li[data-state="ahead"] span {
+  border-style: dashed;
+  background: transparent;
+}
+
+.pg-wins__list li[data-positive="false"] strong,
+.pg-wins__list li[data-positive="false"] .pg-win-icon {
+  background: #fff2e7;
+  color: #a14d0d;
+}
+
+.pg-week__bars li[data-picked="true"] button {
+  background: #f3f6ff;
+}
+
+@media (max-width: 23rem) {
+  .pg-level {
+    padding: 14px;
+    gap: 12px;
+  }
+  .pg-ring {
+    height: 72px;
+    width: 72px;
+  }
+  .pg .pg-level__copy strong {
+    font-size: 18px;
+  }
+  .pg-tile {
+    padding: 12px 10px;
+  }
+  .pg-tile__top {
+    gap: 4px;
+  }
+  .pg-streak-days span {
+    width: 12px;
+    height: 12px;
+  }
+  .pg-week__bars {
+    gap: 2px;
+  }
+  .pg-week__day {
+    font-size: 10.5px;
+  }
+  .pg-wins__list {
+    padding-inline: 12px;
+  }
+}
+
+.pg[data-fresh="true"] .pg-level__copy strong {
+  font-size: 20px;
+}
+
+.pg[data-fresh="true"] .pg-week__bars {
+  margin-top: 17px;
+}
+
+.pg[data-fresh="true"] .pg-week__bars li[data-today="true"] .pg-week__bar {
+  background: #b3caff;
+}
+
+.pg[data-fresh="true"] .pg-week {
+  padding-bottom: 20px;
+}

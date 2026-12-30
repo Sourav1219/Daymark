@@ -105,6 +105,7 @@ export async function getWorkspaceSummary(
 export async function lockWorkspaceForMutation(
   database: DatabaseExecutor,
   access: AccessContext,
+  skipLocked = false,
 ): Promise<boolean> {
   const [workspace] = await database
     .select({ id: workspaces.id })
@@ -114,7 +115,10 @@ export async function lockWorkspaceForMutation(
       eq(workspaceMembers.workspaceId, workspaces.id),
     )
     .where(activeAccessPredicate(access))
-    .for("update", { of: workspaces })
+    .for(
+      "update",
+      skipLocked ? { of: workspaces, skipLocked: true } : { of: workspaces },
+    )
     .limit(1)
 
   return Boolean(workspace)

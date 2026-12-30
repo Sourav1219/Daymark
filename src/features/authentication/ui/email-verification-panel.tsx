@@ -4,6 +4,7 @@ import Link from "next/link"
 import { MailCheck, RefreshCw, ShieldCheck } from "lucide-react"
 import { useActionState, useCallback, useEffect, useState } from "react"
 
+import { markEmailArrival } from "@/features/authentication/client/arrival-signal"
 import {
   type AuthActionState,
   resendVerificationAction,
@@ -12,6 +13,7 @@ import {
 
 type EmailVerificationPanelProps = Readonly<{
   email: string
+  registration?: React.RefObject<FormData | null>
   nextPath?: string
   onBackToSignIn?: () => void
   onUseAnotherEmail?: () => void
@@ -29,6 +31,7 @@ function countdownLabel(seconds: number) {
 export function EmailVerificationPanel({
   email,
   nextPath = "/today",
+  registration,
   onBackToSignIn,
   onUseAnotherEmail,
 }: EmailVerificationPanelProps) {
@@ -48,7 +51,21 @@ export function EmailVerificationPanel({
     [],
   )
   const [verificationState, verifyAction, verifying] = useActionState(
-    verifyEmailCodeAction,
+    async (previous: AuthActionState, form: FormData) => {
+      const attempt = registration?.current
+      if (attempt) {
+        for (const field of [
+          "name",
+          "password",
+          "termsAccepted",
+          "privacyNoticeAcknowledged",
+        ]) {
+          const value = attempt.get(field)
+          if (typeof value === "string") form.set(field, value)
+        }
+      }
+      return verifyEmailCodeAction(previous, form)
+    },
     null,
   )
   const [resendState, resendAction, resending] = useActionState(
@@ -87,7 +104,12 @@ export function EmailVerificationPanel({
         </h2>
       </div>
 
-      <form action={verifyAction} className="verification__form" noValidate>
+      <form
+        onSubmit={(event) => markEmailArrival(event.currentTarget, "signup")}
+        action={verifyAction}
+        className="verification__form"
+        noValidate
+      >
         <input name="email" type="hidden" value={email} />
         <input name="next" type="hidden" value={nextPath} />
         <div className="auth__field">
@@ -140,6 +162,33 @@ export function EmailVerificationPanel({
           )}
         </div>
 
+        {!registration ? (
+          <div className="auth__field">
+            <label className="auth__label" htmlFor="verification-password">
+              Choose a password
+            </label>
+            <input
+              aria-describedby="verification-password-hint"
+              aria-invalid={Boolean(
+                verificationState &&
+                !verificationState.ok &&
+                verificationState.error.fieldErrors?.password,
+              )}
+              autoComplete="new-password"
+              className="auth__input"
+              disabled={busy}
+              id="verification-password"
+              maxLength={128}
+              name="newPassword"
+              required
+              type="password"
+            />
+            <p id="verification-password-hint" className="verification__expiry">
+              This replaces the password from an unfinished sign-up. Verified
+              accounts keep their current password.
+            </p>
+          </div>
+        ) : null}
         {verificationState && !verificationState.ok && !codeErrors ? (
           <div className="auth__error" role="alert">
             {verificationState.error.message}

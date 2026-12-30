@@ -21,6 +21,7 @@ import {
   workspaces,
 } from "@/db/schema"
 import { createAuth, type Auth } from "@/features/authentication/server/auth"
+import { hashPasswordResetIdentifier } from "@/features/authentication/server/password-reset-identifier"
 import type { AuthenticationEmailDelivery } from "@/features/authentication/server/authentication-email-delivery"
 import { createRegistrationAcceptanceToken } from "@/features/authentication/server/registration-acceptance"
 import { registrationAcceptanceHeaderName } from "@/features/authentication/domain/registration-acceptance"
@@ -98,6 +99,97 @@ integrationDescribe("authentication and workspace integration", () => {
     }
   })
 
+  function standalone(email: string, password: string) {
+    return createAuth(
+      database,
+      {
+        BETTER_AUTH_SECRET: integrationAuthSecret,
+        BETTER_AUTH_URL: "https://questly.test",
+        DATABASE_URL: testDatabaseUrl ?? "",
+        NODE_ENV: "production",
+      },
+      {
+        sendVerificationCode: async () => {},
+        sendPasswordReset: async () => {},
+      },
+      { email, password },
+    )
+  }
+
+  it("does not activate an unverified password through code-only verification", async () => {
+    const email = "pending@example.test"
+    const headers = registrationHeaders()
+    await auth.api.signUpEmail({
+      body: { name: "Pending", email, password: "pending-password-only" },
+      headers,
+    })
+    await expect(
+      auth.api.verifyEmailOTP({
+        body: { email, otp: verificationCodes.at(-1) ?? "" },
+        headers,
+      }),
+    ).rejects.toThrow()
+    const [pending] = await database
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+    expect(pending?.emailVerified).toBe(false)
+    expect(await database.select().from(sessions)).toHaveLength(0)
+  })
+
+  it("binds standalone verification to the owner's password and leaves a verified password untouched", async () => {
+    const email = "standalone@example.test"
+    const headers = registrationHeaders()
+    const original = "original-unverified-password"
+    const chosen = "owner-chosen-password"
+    await auth.api.signUpEmail({
+      body: { name: "Pending", email, password: original },
+      headers,
+    })
+    const [before] = await database
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+    const otp = verificationCodes.at(-1) ?? ""
+    const confirm = standalone(email, chosen)
+    const wrong = otp === "000000" ? "111111" : "000000"
+    await expect(
+      confirm.api.verifyEmailOTP({ body: { email, otp: wrong }, headers }),
+    ).rejects.toThrow()
+    const [pending] = await database
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+    expect(pending?.emailVerified).toBe(false)
+    await confirm.api.verifyEmailOTP({ body: { email, otp }, headers })
+    const [after] = await database
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+    expect(after).toMatchObject({
+      emailVerified: true,
+      name: "Pending",
+      termsAcceptedAt: before?.termsAcceptedAt,
+      privacyNoticeAcknowledgedAt: before?.privacyNoticeAcknowledgedAt,
+    })
+    const login = (password: string) =>
+      auth.api.signInEmail({ body: { email, password }, headers })
+    await expect(login(original)).rejects.toMatchObject({ statusCode: 401 })
+    await expect(login(chosen)).resolves.toMatchObject({ user: { email } })
+    await auth.api.sendVerificationOTP({
+      body: { email, type: "email-verification" },
+      headers,
+    })
+    await standalone(email, "unrelated-password").api.verifyEmailOTP({
+      body: { email, otp: verificationCodes.at(-1) ?? "" },
+      headers,
+    })
+    await expect(login("unrelated-password")).rejects.toMatchObject({
+      statusCode: 401,
+    })
+    await expect(login(chosen)).resolves.toMatchObject({ user: { email } })
+  })
+
   it("requires email verification and creates a session after a valid OTP", async () => {
     const registration = await auth.api.signUpEmail({
       body: {
@@ -161,7 +253,10 @@ integrationDescribe("authentication and workspace integration", () => {
       }),
     ).rejects.toMatchObject({ statusCode: 403 })
 
-    const verification = await auth.api.verifyEmailOTP({
+    const verification = await standalone(
+      "ada@example.com",
+      "correct-horse-battery-staple",
+    ).api.verifyEmailOTP({
       body: {
         email: "ada@example.com",
         // The rejected sign-in above deliberately issues a fresh code for the
@@ -188,6 +283,18 @@ integrationDescribe("authentication and workspace integration", () => {
       "token",
     )
     expect(resetToken).toBeTruthy()
+    const resetIdentifier = `reset-password:${resetToken}`
+    const resetRecords = await database.select().from(verifications)
+    expect(resetRecords).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          identifier: hashPasswordResetIdentifier(resetIdentifier),
+        }),
+      ]),
+    )
+    expect(
+      resetRecords.some(({ identifier }) => identifier === resetIdentifier),
+    ).toBe(false)
     await auth.api.resetPassword({
       body: {
         newPassword: "a-different-secure-password",
@@ -205,6 +312,53 @@ integrationDescribe("authentication and workspace integration", () => {
         headers: new Headers({ origin: "https://questly.test" }),
       }),
     ).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it("uses only the verified registration credentials when registration is repeated", async () => {
+    const email = "repeated@example.com"
+    const first = { email, name: "First", password: "first-credential-only" }
+    const owner = { email, name: "Owner", password: "owner-selected-secret" }
+    const headers = registrationHeaders()
+    await auth.api.signUpEmail({ body: first, headers })
+    const confirm = createAuth(
+      database,
+      {
+        BETTER_AUTH_SECRET: integrationAuthSecret,
+        BETTER_AUTH_URL: "https://questly.test",
+        DATABASE_URL: testDatabaseUrl ?? "",
+        NODE_ENV: "production",
+      },
+      {
+        sendVerificationCode: async () => {},
+        sendPasswordReset: async () => {},
+      },
+      owner,
+    )
+    await confirm.api.verifyEmailOTP({
+      body: { email, otp: verificationCodes.at(-1) ?? "" },
+      headers,
+    })
+    await expect(
+      auth.api.signInEmail({
+        body: { email, password: first.password },
+        headers,
+      }),
+    ).rejects.toMatchObject({ statusCode: 401 })
+    const session = await auth.api.signInEmail({
+      body: { email, password: owner.password },
+      headers,
+    })
+    expect(session.user.name).toBe("Owner")
+    const [saved] = await database
+      .select()
+      .from(users)
+      .where(eq(users.email, email))
+    expect(saved).toMatchObject({
+      emailVerified: true,
+      ageRequirementVersion: "2026-09-10",
+      privacyNoticeVersion: "2026-08-28",
+      termsVersion: "2026-08-28",
+    })
   })
 
   it("keeps personal workspace provisioning idempotent", async () => {

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { QuestServiceError } from "@/features/quests/domain/errors"
 
 const {
+  classifyQuest,
   completeQuest,
   createQuest,
   editQuest,
@@ -17,6 +18,7 @@ const {
   requireWorkspaceAccess,
   softDeleteQuest,
 } = vi.hoisted(() => ({
+  classifyQuest: vi.fn(),
   completeQuest: vi.fn(),
   createQuest: vi.fn(),
   editQuest: vi.fn(),
@@ -38,6 +40,7 @@ vi.mock("@/features/reminders/queries/user-settings-query-service", () => ({
   getUserSettings,
 }))
 vi.mock("@/features/quests/mutations/quest-mutation-service", () => ({
+  classifyQuest,
   completeQuest,
   createQuest,
   editQuest,
@@ -172,8 +175,70 @@ describe("offline mutation replay route", () => {
       expect.any(Object),
       mutationId,
       mutationId,
+      undefined,
     )
     expect(response.headers.get("cache-control")).toContain("no-store")
+  })
+
+  it("applies a queued priority-only classification", async () => {
+    classifyQuest.mockResolvedValue({ id: questId, version: 3 })
+    const payload = {
+      expectedVersion: 2,
+      priority: "high",
+      questId,
+      title: "Queued Quest",
+    }
+
+    const response = await POST(
+      request({ id: mutationId, payload, type: "classify", workspaceId }),
+    )
+
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toMatchObject({
+      mutationId,
+      status: "applied",
+    })
+    expect(classifyQuest).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ workspaceId }),
+      payload,
+      mutationId,
+    )
+  })
+
+  it("applies a queued classification that clears the custom type", async () => {
+    classifyQuest.mockResolvedValue({ id: questId, version: 3 })
+
+    const response = await POST(
+      request({
+        id: mutationId,
+        payload: {
+          customType: null,
+          expectedVersion: 2,
+          questId,
+          taskType: "work",
+          title: "Queued Quest",
+        },
+        type: "classify",
+        workspaceId,
+      }),
+    )
+
+    expect(response.status).toBe(200)
+  })
+
+  it("rejects a queued classification that changes nothing", async () => {
+    const response = await POST(
+      request({
+        id: mutationId,
+        payload: { expectedVersion: 2, questId, title: "Queued Quest" },
+        type: "classify",
+        workspaceId,
+      }),
+    )
+
+    expect(response.status).toBeGreaterThanOrEqual(400)
+    expect(classifyQuest).not.toHaveBeenCalled()
   })
 
   it("returns the latest server version instead of overwriting a conflict", async () => {

@@ -6,7 +6,11 @@ import {
   getPresetById,
   getSessionMode,
   playTimerChime,
+  pruneSessionSettings,
+  readDeviceTimerPrefs,
+  setPreferredLength,
   setPreferredMode,
+  setSessionLength,
   setSessionMode,
   timerPresets,
 } from "@/features/timer/domain/timer-modes"
@@ -64,5 +68,60 @@ describe("timer-modes", () => {
 
   it("executes playTimerChime safely without throwing", () => {
     expect(() => playTimerChime()).not.toThrow()
+  })
+
+  it("keeps a break from becoming the mode the Timer opens on", () => {
+    setSessionMode("focus-1", "deep-work")
+    setSessionMode("break-1", "short-break")
+
+    expect(getSessionMode("break-1")).toBe("short-break")
+    expect(getPreferredMode()).toBe("deep-work")
+  })
+
+  it("reads everything this device remembers in one go", () => {
+    setPreferredMode("stopwatch")
+    setPreferredLength("pomodoro", 40)
+    expect(readDeviceTimerPrefs()).toEqual(
+      expect.objectContaining({
+        mode: "stopwatch",
+        sessionMinutes: null,
+      }),
+    )
+    expect(readDeviceTimerPrefs().lengths.pomodoro).toBe(40)
+
+    setSessionMode("run-1", "deep-work")
+    setSessionLength("run-1", 30)
+    expect(readDeviceTimerPrefs("run-1")).toEqual(
+      expect.objectContaining({ mode: "deep-work", sessionMinutes: 30 }),
+    )
+  })
+
+  it("drops the settings of sessions that are no longer running", () => {
+    const values = new Map<string, string>()
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (key: string) => values.get(key) ?? null,
+        key: (index: number) => [...values.keys()][index] ?? null,
+        get length() {
+          return values.size
+        },
+        removeItem: (key: string) => values.delete(key),
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+    })
+    setSessionMode("old", "pomodoro")
+    setSessionLength("old", 25)
+    setSessionMode("live", "stopwatch")
+    expect(readDeviceTimerPrefs().hasSession).toBe(true)
+
+    pruneSessionSettings("live")
+    expect(getSessionMode("live")).toBe("stopwatch")
+    expect(values.has("traketo:timer-mode:old")).toBe(false)
+    expect(values.has("traketo:timer-session-length:old")).toBe(false)
+
+    pruneSessionSettings()
+    expect(readDeviceTimerPrefs().hasSession).toBe(false)
+    expect(getPreferredMode()).toBe("stopwatch")
   })
 })

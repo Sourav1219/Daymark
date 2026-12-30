@@ -1,15 +1,5 @@
 import type { Route } from "next"
-import {
-  CircleCheckBig,
-  Gauge,
-  House,
-  ListChecks,
-  PanelsTopLeft,
-  Settings,
-  Timer,
-  UserRound,
-  type LucideIcon,
-} from "lucide-react"
+import { House, Timer, Trophy, UserRound, type LucideIcon } from "lucide-react"
 
 export type ShellNavigationItem = Readonly<{
   href: Route
@@ -17,25 +7,14 @@ export type ShellNavigationItem = Readonly<{
   label: string
 }>
 
-export const shellNavigationItems: readonly ShellNavigationItem[] = [
-  { href: "/today", icon: House, label: "Home" },
-  { href: "/quests", icon: ListChecks, label: "Tasks" },
-  { href: "/timer" as Route, icon: Timer, label: "Timer" },
-  { href: "/gates", icon: PanelsTopLeft, label: "Lists" },
-  { href: "/cleared", icon: CircleCheckBig, label: "Completed" },
-  { href: "/progress", icon: Gauge, label: "Progress" },
-  { href: "/profile" as Route, icon: UserRound, label: "Profile" },
-  { href: "/settings", icon: Settings, label: "Settings" },
-]
-
 /**
- * Primary destinations surfaced in the native bottom tab bar. Kept to a small,
- * thumb-friendly set with Profile as a first-class destination.
+ * Primary destinations surfaced in the native bottom tab bar, two each side
+ * of the raised + (New task). Adding a task happens there, so the Tasks
+ * page is not a tab; its Trash opens from Profile.
  */
 export const primaryNavigationItems: readonly ShellNavigationItem[] = [
   { href: "/today", icon: House, label: "Home" },
-  { href: "/quests", icon: ListChecks, label: "Tasks" },
   { href: "/timer" as Route, icon: Timer, label: "Timer" },
-  { href: "/progress", icon: Gauge, label: "Progress" },
+  { href: "/progress", icon: Trophy, label: "Progress" },
   { href: "/profile" as Route, icon: UserRound, label: "Profile" },
 ]

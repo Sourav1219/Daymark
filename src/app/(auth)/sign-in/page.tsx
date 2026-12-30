@@ -80,6 +80,9 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
       nextPath={nextPath}
       notice={notice}
       oauthError={oauthError}
+      // A visitor sent here from a protected page, or back from Google, is
+      // returning: skip the first-launch intro and open on the sign-in sheet.
+      offerIntro={!next && !hasGoogleError && !verificationError}
     />
   )
 }

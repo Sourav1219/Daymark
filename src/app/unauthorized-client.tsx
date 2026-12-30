@@ -6,6 +6,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, CheckCircle2, Lock, ShieldAlert, Zap } from "lucide-react"
 
+import { BrandLockup } from "@/components/brand/traketo-brand"
+
 /**
  * Client boundary rendered by Next.js when any server component calls
  * `unauthorized()` — i.e. the user hit a protected route without a session.
@@ -59,8 +61,7 @@ export function UnauthorizedClient() {
               href="/sign-in"
               title="Traketo Home"
             >
-              <span className="unauth__diamond" aria-hidden="true" />
-              <span>Traketo</span>
+              <BrandLockup size={28} />
             </Link>
 
             <span className="unauth__status-pill" role="status">
@@ -92,7 +93,7 @@ export function UnauthorizedClient() {
 
           {/* Copy */}
           <div className="unauth__body">
-            <p className="unauth__eyebrow">401 · Authentication Required</p>
+            <p className="unauth__eyebrow">Sign in required</p>
             <h1 className="unauth__title" id="unauth-title">
               Sign in to <em>continue</em>.
             </h1>

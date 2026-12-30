@@ -33,13 +33,21 @@ import {
 } from "@/features/timer/mutations/group-study-mutation-service"
 import {
   pauseTimer,
+  resumeSuspendedTimer,
   resumeTimer,
+  startTimer,
   stopTimer,
+  suspendActiveTimer,
 } from "@/features/timer/mutations/timer-mutation-service"
 import { getTimerDashboard } from "@/features/timer/queries/timer-query-service"
+import { listDailyStudySummaryRecords } from "@/features/timer/repositories/timer-repository"
 import {
   findGroupStudySessionRecord,
+  findGroupStudyPollSnapshot,
   findPendingJoinRequestsForRoom,
+  findStaleParticipants,
+  lockStaleParticipant,
+  updateActiveParticipantHeartbeat,
 } from "@/features/timer/repositories/group-study-repository"
 import { provisionPersonalWorkspace } from "@/features/workspaces/application/provision-personal-workspace"
 import { findWorkspaceAccess } from "@/features/workspaces/infrastructure/workspace-access-repository"
@@ -115,6 +123,166 @@ integrationDescribe("Group Study timer isolation", () => {
     if (database) await database.$client.end({ timeout: 2 })
   })
 
+  it("pauses a timer on page exit and resumes it seamlessly after a reload", async () => {
+    const startedAt = new Date("2026-08-20T10:00:00.000Z")
+    const exitAt = new Date("2026-08-20T10:10:00.000Z")
+    const started = await startTimer(database, first, "Reading", startedAt)
+
+    const suspended = await suspendActiveTimer(
+      database,
+      first,
+      started.id,
+      exitAt,
+    )
+    expect(suspended).toMatchObject({
+      accumulatedMs: 10 * 60_000,
+      lastStartedAt: null,
+      status: "paused",
+    })
+    // A second exit beacon for the same tab is a no-op.
+    await expect(
+      suspendActiveTimer(database, first, started.id, exitAt),
+    ).resolves.toBeNull()
+
+    const resumed = await resumeSuspendedTimer(
+      database,
+      first,
+      started.id,
+      new Date(exitAt.getTime() + 3_000),
+    )
+    expect(resumed).toEqual({
+      outcome: "resumed",
+      completionAt: new Date("2026-08-20T10:25:00.000Z").getTime(),
+    })
+    const [row] = await database
+      .select()
+      .from(timerSessions)
+      .where(eq(timerSessions.id, started.id))
+    expect(row).toMatchObject({
+      accumulatedMs: 10 * 60_000,
+      lastStartedAt: exitAt,
+      status: "running",
+    })
+
+    // A timer paused long ago is never picked back up behind the user's back.
+    const pausedAgain = await suspendActiveTimer(
+      database,
+      first,
+      started.id,
+      new Date("2026-08-20T11:00:00.000Z"),
+    )
+    expect(pausedAgain?.status).toBe("paused")
+    await expect(
+      resumeSuspendedTimer(
+        database,
+        first,
+        started.id,
+        new Date("2026-08-20T12:00:00.000Z"),
+      ),
+    ).resolves.toEqual({ outcome: "skipped" })
+  })
+
+  it("keeps a manual pause on reload and counts only active time across midnight", async () => {
+    const startedAt = new Date("2026-08-20T23:50:00Z")
+    const started = await startTimer(
+      database,
+      first,
+      "Night reading",
+      startedAt,
+      {
+        mode: "stopwatch",
+        durationMinutes: 0,
+      },
+    )
+    const paused = await pauseTimer(
+      database,
+      first,
+      {
+        expectedVersion: started.version,
+        sessionId: started.id,
+      },
+      new Date("2026-08-20T23:55:00Z"),
+    )
+    await expect(
+      resumeSuspendedTimer(
+        database,
+        first,
+        started.id,
+        new Date("2026-08-20T23:55:30Z"),
+      ),
+    ).resolves.toEqual({ outcome: "skipped" })
+    await expect(
+      getTimerDashboard(first, database, startedAt),
+    ).resolves.toMatchObject({
+      activeSession: {
+        mode: "stopwatch",
+        durationMinutes: 0,
+        status: "paused",
+      },
+    })
+    const resumed = await resumeTimer(
+      database,
+      first,
+      {
+        expectedVersion: paused.version,
+        sessionId: started.id,
+      },
+      new Date("2026-08-21T00:15:00Z"),
+    )
+    await stopTimer(
+      database,
+      first,
+      {
+        expectedVersion: resumed.version,
+        sessionId: started.id,
+      },
+      new Date("2026-08-21T00:25:00Z"),
+    )
+
+    expect(
+      (
+        await getTimerDashboard(
+          first,
+          database,
+          new Date("2026-08-21T01:00:00Z"),
+        )
+      ).totalCompletedMs,
+    ).toBe(600_000)
+    expect(
+      (
+        await getTimerDashboard(
+          first,
+          database,
+          new Date("2026-08-20T23:59:59Z"),
+        )
+      ).totalCompletedMs,
+    ).toBe(300_000)
+    await expect(
+      listDailyStudySummaryRecords(database, first, "UTC", startedAt),
+    ).resolves.toEqual([
+      { localDate: "2026-08-21", sessionCount: 1, totalMs: 600_000 },
+      { localDate: "2026-08-20", sessionCount: 0, totalMs: 300_000 },
+    ])
+  })
+
+  it("rechecks a stale participant after a heartbeat", async () => {
+    await createGroupStudySession(
+      database,
+      first,
+      { name: "Study", subject: "Science", participantLimit: 4 },
+      new Date(Date.now() - 3600000),
+    )
+    const cutoff = new Date(Date.now() - 60_000)
+    const [stale] = await findStaleParticipants(database, cutoff)
+    if (!stale) throw new Error("Missing stale participant")
+    await updateActiveParticipantHeartbeat(database, first)
+    expect(
+      await database.transaction((tx) =>
+        lockStaleParticipant(tx, stale.id, cutoff),
+      ),
+    ).toBe(false)
+  })
+
   it("keeps participant timers independent and closes after the final leave", async () => {
     const startedAt = new Date("2026-08-20T10:00:00.000Z")
     const created = await createGroupStudySession(
@@ -137,14 +305,24 @@ integrationDescribe("Group Study timer isolation", () => {
       throw new Error("Expected joined, got pending")
     const joined = joinedRaw
 
+    const { sharedSession: room } = await getTimerDashboard(
+      first,
+      database,
+      dashboardAt,
+    )
+    expect(room).toMatchObject({
+      joinCode: created.joinCode,
+      name: "Compiler crew",
+      participants: [{ name: "Ada Lovelace" }, { name: "Grace Hopper" }],
+    })
+    expect(room?.activities.length).toBeGreaterThan(0)
     await expect(
-      getTimerDashboard(first, database, dashboardAt),
+      findGroupStudyPollSnapshot(database, second, created.roomId),
     ).resolves.toMatchObject({
-      sharedSession: {
-        joinCode: created.joinCode,
-        name: "Compiler crew",
-        participants: [{ name: "Ada Lovelace" }, { name: "Grace Hopper" }],
-      },
+      activityCount: room?.activities.length,
+      participantCount: 2,
+      joinRequestCount: 0,
+      version: room?.version,
     })
 
     const paused = await pauseTimer(
@@ -411,6 +589,34 @@ integrationDescribe("Group Study timer isolation", () => {
     )
   })
 
+  it("does not wait for approval after the host closes the room", async () => {
+    const room = await createGroupStudySession(
+      database,
+      first,
+      { name: "Study", subject: "Math", participantLimit: 2 },
+      dashboardAt,
+    )
+    await setGroupStudyJoinLocked(database, first, {
+      joinLocked: true,
+      roomId: room.roomId,
+    })
+    await joinGroupStudySession(database, second, room.joinCode, dashboardAt)
+    expect(
+      (await getTimerDashboard(second, database, dashboardAt))
+        .pendingJoinRequest,
+    ).toBeTruthy()
+    await stopTimer(
+      database,
+      first,
+      { sessionId: room.timerSessionId, expectedVersion: room.timerVersion },
+      new Date(dashboardAt.getTime() + 60_000),
+    )
+    expect(
+      (await getTimerDashboard(second, database, dashboardAt))
+        .pendingJoinRequest,
+    ).toBeNull()
+  })
+
   it("completes a locked-room approval end to end and consumes the grant once", async () => {
     const startedAt = new Date("2026-08-20T11:00:00.000Z")
     const created = await createGroupStudySession(
@@ -437,6 +643,15 @@ integrationDescribe("Group Study timer isolation", () => {
         new Date("2026-08-20T11:00:01.000Z"),
       ),
     ).resolves.toMatchObject({ status: "pending", roomId: created.roomId })
+    await expect(
+      findGroupStudyPollSnapshot(database, first, created.roomId),
+    ).resolves.toMatchObject({
+      joinRequestCount: 1,
+      participantCount: 1,
+    })
+    await expect(
+      findGroupStudyPollSnapshot(database, second, created.roomId),
+    ).resolves.toBeNull()
     // The latest request is still pending, so no duplicate is created.
     await expect(
       joinGroupStudySession(
@@ -477,6 +692,21 @@ integrationDescribe("Group Study timer isolation", () => {
       .from(groupStudyJoinRequests)
       .where(eq(groupStudyJoinRequests.id, request.id))
     expect(consumed).toBeUndefined()
+
+    // Pending approvals appear on the host's dashboard only.
+    const third = await createMember(database, "Katherine Johnson")
+    await joinGroupStudySession(
+      database,
+      third,
+      created.joinCode,
+      new Date("2026-08-20T11:00:04.000Z"),
+    )
+    await expect(
+      findGroupStudyPollSnapshot(database, first, created.roomId),
+    ).resolves.toMatchObject({ joinRequestCount: 1, participantCount: 2 })
+    await expect(
+      findGroupStudyPollSnapshot(database, second, created.roomId),
+    ).resolves.toMatchObject({ joinRequestCount: 0, participantCount: 2 })
 
     // A participant cannot replay the flow to start a second timer. The
     // active-timer guard runs before the participation guard.

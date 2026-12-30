@@ -176,7 +176,13 @@ describe("CookieConsentProvider", () => {
       name: "Toggle optional preferences",
     })
     expect(toggle).not.toBeChecked()
-
+    const save = screen.getByRole("button", { name: "Save choices" })
+    expect(save).toBeDisabled()
+    await user.click(toggle)
+    expect(save).toBeEnabled()
+    await user.click(toggle)
+    expect(save).toBeDisabled()
+    expect(saveCookieConsentAction).not.toHaveBeenCalled()
     await user.click(toggle)
     expect(toggle).toBeChecked()
 
@@ -212,7 +218,9 @@ describe("CookieConsentProvider", () => {
     expect(
       await screen.findByRole("dialog", { name: "Manage cookie choices" }),
     ).toBeVisible()
-    expect(screen.getByText(/Optional preferences allowed/i)).toBeVisible()
+    expect(
+      screen.getByRole("checkbox", { name: "Toggle optional preferences" }),
+    ).toBeChecked()
 
     // Withdraw consent by clicking essential only
     const withdrawBtn = screen.getByRole("button", {
@@ -226,6 +234,28 @@ describe("CookieConsentProvider", () => {
     })
     expect(window.localStorage.getItem(readDeadlineStorageKey)).toBeNull()
     expect(window.localStorage.getItem(todayPromoStorageKey)).toBeNull()
+  })
+
+  it("traps keyboard focus and restores the trigger when choices are dismissed", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(
+      <CookieConsentProvider initialConsent="essential">
+        <CookieSettingsButton />
+      </CookieConsentProvider>,
+    )
+
+    const trigger = screen.getByRole("button", { name: /Cookie settings/i })
+    await user.click(trigger)
+    const dialog = screen.getByRole("dialog", { name: "Manage cookie choices" })
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+    screen.getByRole("button", { name: /withdraw consent/i }).focus()
+    await user.tab()
+    expect(dialog).toContainElement(document.activeElement as HTMLElement)
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(trigger).toHaveFocus())
+    expect(dialog).not.toBeInTheDocument()
   })
 
   it("lets a user close the banner via close button without saving a choice", async () => {

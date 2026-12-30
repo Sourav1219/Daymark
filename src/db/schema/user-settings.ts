@@ -23,7 +23,19 @@ export const userSettings = pgTable(
     emailRemindersEnabled: boolean("email_reminders_enabled")
       .default(true)
       .notNull(),
+    // When the user last granted or withdrew email reminder consent. Null
+    // means the setting still holds its sign-up default.
+    emailRemindersConsentChangedAt: timestamp(
+      "email_reminders_consent_changed_at",
+      { mode: "date", withTimezone: true },
+    ),
     timezoneConfirmedAt: timestamp("timezone_confirmed_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    // Set when the user picked a timezone by hand in Settings. Automatic
+    // browser detection leaves a manual choice alone until it is cleared.
+    timezoneSetManuallyAt: timestamp("timezone_set_manually_at", {
       mode: "date",
       withTimezone: true,
     }),

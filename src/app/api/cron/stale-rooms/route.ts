@@ -5,6 +5,7 @@ import {
   closeGroupStudySessionRecord,
   countActiveGroupStudyParticipants,
   findStaleParticipants,
+  lockStaleParticipant,
   markGroupStudyParticipantLeft,
   lockGroupStudySessionRecord,
   createGroupStudyActivityRecord,
@@ -28,9 +29,11 @@ const JOB_BUDGET_MS = 25_000
 /**
  * Cron job: clean up zombie Group Study rooms.
  *
- * Runs periodically (every 5 minutes in vercel.json). Vercel Cron invokes
- * this path with GET and `Authorization: Bearer $CRON_SECRET`; POST is kept
- * for alternate schedulers and tests.
+ * Scheduled in vercel.json (currently once a day, the Vercel Hobby limit;
+ * any participant without a heartbeat for STALE_THRESHOLD_MS is swept on the
+ * next run). Vercel Cron invokes this path with GET and
+ * `Authorization: Bearer $CRON_SECRET`; POST is kept for alternate schedulers
+ * and tests.
  */
 export async function GET(request: Request) {
   return runStaleRoomsCleanup(request)
@@ -92,6 +95,8 @@ async function cleanStaleRooms() {
           participant.groupSessionId,
         )
         if (!room || room.status !== "active") return
+        if (!(await lockStaleParticipant(transaction, participant.id, cutoff)))
+          return
 
         const elapsedMs = calculateTimerElapsedMs({
           accumulatedMs: participant.accumulatedMs,

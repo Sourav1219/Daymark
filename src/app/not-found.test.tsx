@@ -10,7 +10,7 @@ describe("NotFound", () => {
     expect(
       screen.getByRole("heading", { name: /We can’t find that page/i }),
     ).toBeInTheDocument()
-    expect(screen.getByText("404 · Not Found")).toBeInTheDocument()
+    expect(screen.getByText("404 · Page Not Found")).toBeInTheDocument()
     expect(screen.getByText("404 · Page Not Found")).toBeInTheDocument()
 
     const tasksLink = screen.getByRole("link", {

@@ -9,6 +9,7 @@ import {
   eq,
   exists,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -19,12 +20,15 @@ import {
   sql,
 } from "drizzle-orm"
 
+import { remainingReminderSlots } from "@/lib/resource-quotas"
 import type { DatabaseExecutor } from "@/db/client"
 import {
+  type PendingSchedule,
   inAppNotifications,
   reminderDeliveries,
   reminders,
   tasks,
+  userSettings,
   users,
   workspaceMembers,
   workspaces,
@@ -39,6 +43,7 @@ import type {
 } from "@/features/reminders/domain/types"
 
 export type ReminderRecord = Readonly<{
+  heldAt: Date | null
   attemptCount: number
   channel: ReminderChannel
   id: string
@@ -60,6 +65,7 @@ export type ClaimedReminder = ReminderRecord &
   }>
 
 const reminderSelection = {
+  heldAt: reminders.heldAt,
   attemptCount: reminders.attemptCount,
   channel: reminders.channel,
   id: reminders.id,
@@ -74,6 +80,27 @@ const reminderSelection = {
   workspaceId: reminders.workspaceId,
 }
 
+export async function findActiveReminderTask(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  questId: string,
+) {
+  const [quest] = await database
+    .select({ dueAt: tasks.dueAt })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.id, questId),
+        eq(tasks.workspaceId, access.workspaceId),
+        eq(tasks.status, "open"),
+        isNull(tasks.deletedAt),
+      ),
+    )
+    .limit(1)
+
+  return quest
+}
+
 export async function createReminderRecord(
   database: DatabaseExecutor,
   access: AccessContext,
@@ -85,21 +112,6 @@ export async function createReminderRecord(
   }>,
 ): Promise<ReminderRecord | null> {
   const id = randomUUID()
-  const [quest] = await database
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.id, input.questId),
-        eq(tasks.workspaceId, access.workspaceId),
-        eq(tasks.status, "open"),
-        isNull(tasks.deletedAt),
-      ),
-    )
-    .limit(1)
-
-  if (!quest) return null
-
   const [created] = await database
     .insert(reminders)
     .values({
@@ -107,7 +119,7 @@ export async function createReminderRecord(
       id,
       idempotencyKey: `quest-reminder/${id}`,
       nextAttemptAt: input.remindAt,
-      questId: quest.id,
+      questId: input.questId,
       remindAt: input.remindAt,
       timezone: input.timezone,
       userId: access.userId,
@@ -151,22 +163,10 @@ export async function updateReminderRecord(
     timezone: string
   }>,
 ): Promise<ReminderRecord | null> {
-  const questIsActive = exists(
-    database
-      .select({ id: tasks.id })
-      .from(tasks)
-      .where(
-        and(
-          eq(tasks.id, input.questId),
-          eq(tasks.workspaceId, access.workspaceId),
-          eq(tasks.status, "open"),
-          isNull(tasks.deletedAt),
-        ),
-      ),
-  )
   const [updated] = await database
     .update(reminders)
     .set({
+      heldAt: null,
       attemptCount: 0,
       channel: input.channel,
       lastErrorCode: null,
@@ -187,7 +187,6 @@ export async function updateReminderRecord(
         eq(reminders.version, input.expectedVersion),
         inArray(reminders.status, ["pending", "retrying"]),
         isNull(reminders.deletedAt),
-        questIsActive,
       ),
     )
     .returning(reminderSelection)
@@ -206,6 +205,7 @@ export async function cancelReminderRecord(
       nextAttemptAt: new Date(),
       processingStartedAt: null,
       status: "cancelled",
+      heldAt: null,
       updatedAt: new Date(),
       version: sql`${reminders.version} + 1`,
     })
@@ -221,6 +221,8 @@ export async function cancelReminderRecord(
     )
     .returning(reminderSelection)
 
+  if (cancelled)
+    await withdrawPendingReminders(database, access.userId, input.reminderId)
   return cancelled ?? null
 }
 
@@ -228,6 +230,7 @@ export async function listReminderViews(
   database: DatabaseExecutor,
   access: AccessContext,
   limit = 100,
+  offset = 0,
 ): Promise<readonly ReminderView[]> {
   const rows = await database
     .select({
@@ -236,6 +239,7 @@ export async function listReminderViews(
       id: reminders.id,
       questId: reminders.questId,
       questTitle: tasks.title,
+      held: sql<boolean>`${reminders.heldAt} is not null`,
       remindAt: reminders.remindAt,
       status: reminders.status,
       timezone: reminders.timezone,
@@ -254,10 +258,17 @@ export async function listReminderViews(
         eq(reminders.workspaceId, access.workspaceId),
         eq(reminders.userId, access.userId),
         isNull(reminders.deletedAt),
+        isNull(tasks.purgedAt),
       ),
     )
-    .orderBy(asc(reminders.remindAt), desc(reminders.updatedAt))
+    .orderBy(
+      sql`case when ${reminders.heldAt} is null and ${reminders.status} in ('pending', 'retrying', 'processing') then 0 else 1 end`,
+      asc(reminders.remindAt),
+      desc(reminders.updatedAt),
+      asc(reminders.id),
+    )
     .limit(limit)
+    .offset(offset)
 
   return rows.map((row) => ({
     ...row,
@@ -291,6 +302,10 @@ export async function listNotificationViews(
       and(
         eq(inAppNotifications.workspaceId, access.workspaceId),
         eq(inAppNotifications.userId, access.userId),
+        isNull(inAppNotifications.readAt),
+        isNull(tasks.deletedAt),
+        eq(tasks.status, "open"),
+        isNull(tasks.purgedAt),
       ),
     )
     .orderBy(desc(inAppNotifications.createdAt))
@@ -307,7 +322,7 @@ export async function listNotificationViews(
 export async function listDueSoonQuestViews(
   database: DatabaseExecutor,
   access: AccessContext,
-  options: Readonly<{ limit?: number; now: Date; until: Date }>,
+  options: Readonly<{ limit?: number; now: Date; until?: Date }>,
 ): Promise<readonly DueSoonQuestView[]> {
   const rows = await database
     .select({ dueAt: tasks.dueAt, id: tasks.id, title: tasks.title })
@@ -319,7 +334,7 @@ export async function listDueSoonQuestViews(
         isNull(tasks.deletedAt),
         isNotNull(tasks.dueAt),
         gt(tasks.dueAt, options.now),
-        lt(tasks.dueAt, options.until),
+        options.until ? lt(tasks.dueAt, options.until) : undefined,
       ),
     )
     .orderBy(asc(tasks.dueAt))
@@ -335,14 +350,19 @@ export async function listDueSoonQuestViews(
 export async function markNotificationReadRecord(
   database: DatabaseExecutor,
   access: AccessContext,
-  notificationId: string,
+  notificationId: string | readonly string[],
 ): Promise<boolean> {
   const [updated] = await database
     .update(inAppNotifications)
     .set({ readAt: new Date() })
     .where(
       and(
-        eq(inAppNotifications.id, notificationId),
+        inArray(
+          inAppNotifications.id,
+          typeof notificationId === "string"
+            ? [notificationId]
+            : [...notificationId],
+        ),
         eq(inAppNotifications.workspaceId, access.workspaceId),
         eq(inAppNotifications.userId, access.userId),
         isNull(inAppNotifications.readAt),
@@ -353,19 +373,15 @@ export async function markNotificationReadRecord(
   return Boolean(updated)
 }
 
-export async function clonePendingRemindersForOccurrence(
+export async function recurringReminderTemplates(
   database: DatabaseExecutor,
   access: AccessContext,
-  input: Readonly<{
-    completedAt: Date
-    currentOccurrenceAt: Date
-    currentQuestId: string
-    nextOccurrenceAt: Date
-    nextQuestId: string
-  }>,
-): Promise<number> {
+  questId: string,
+  occurrence: Date,
+): Promise<PendingSchedule["reminders"]> {
   const current = await database
     .select({
+      sourceId: reminders.id,
       channel: reminders.channel,
       remindAt: reminders.remindAt,
       timezone: reminders.timezone,
@@ -375,37 +391,101 @@ export async function clonePendingRemindersForOccurrence(
     .where(
       and(
         eq(reminders.workspaceId, access.workspaceId),
-        eq(reminders.questId, input.currentQuestId),
-        inArray(reminders.status, ["pending", "retrying"]),
+        eq(reminders.questId, questId),
+        inArray(reminders.status, [
+          "pending",
+          "retrying",
+          "processing",
+          "delivered",
+          "failed",
+        ]),
         isNull(reminders.deletedAt),
+        emailDeliveryIsAllowed(database),
       ),
     )
+    .orderBy(asc(reminders.id))
+  return current.map(({ remindAt, ...rest }) => ({
+    ...rest,
+    leadMs: occurrence.getTime() - remindAt.getTime(),
+  }))
+}
 
-  let cloned = 0
-
-  for (const reminder of current) {
-    const leadTime =
-      input.currentOccurrenceAt.getTime() - reminder.remindAt.getTime()
-    const remindAt = new Date(input.nextOccurrenceAt.getTime() - leadTime)
-
-    if (remindAt <= input.completedAt) continue
-
-    const id = randomUUID()
-    await database.insert(reminders).values({
-      channel: reminder.channel,
-      id,
-      idempotencyKey: `quest-reminder/${id}`,
-      nextAttemptAt: remindAt,
-      questId: input.nextQuestId,
-      remindAt,
-      timezone: reminder.timezone,
-      userId: reminder.userId,
-      workspaceId: access.workspaceId,
+export async function scheduleRecurringReminders(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  questId: string,
+  occurrence: Date,
+  templates: PendingSchedule["reminders"],
+  now: Date,
+) {
+  if (!templates.length) return []
+  const available = Math.min(
+    100,
+    await remainingReminderSlots(database, access.workspaceId),
+  )
+  if (!available) return templates
+  // A queued template can outlive both the original reminder and the
+  // recipient's workspace membership. Re-check both access and consent.
+  const candidates = templates.slice(0, available)
+  const members = await database
+    .select({
+      id: workspaceMembers.userId,
+      enabled: userSettings.emailRemindersEnabled,
     })
-    cloned += 1
-  }
+    .from(workspaceMembers)
+    .leftJoin(userSettings, eq(userSettings.userId, workspaceMembers.userId))
+    .where(
+      and(
+        eq(workspaceMembers.workspaceId, access.workspaceId),
+        isNull(workspaceMembers.deletedAt),
+        inArray(
+          workspaceMembers.userId,
+          candidates.map((item) => item.userId),
+        ),
+      ),
+    )
+  const allowed = new Map(members.map((member) => [member.id, member.enabled]))
+  const batch = candidates.filter((item) =>
+    item.channel === "email"
+      ? allowed.get(item.userId)
+      : allowed.has(item.userId),
+  )
+  if (batch.length)
+    await database
+      .insert(reminders)
+      .values(
+        batch.map(({ channel, userId, leadMs, sourceId, timezone }) => {
+          const remindAt = new Date(occurrence.getTime() - leadMs)
+          return {
+            channel,
+            questId,
+            userId,
+            workspaceId: access.workspaceId,
+            timezone,
+            remindAt,
+            nextAttemptAt: remindAt > now ? remindAt : now,
+            idempotencyKey: `series/${questId}/${sourceId}`,
+          }
+        }),
+      )
+      .onConflictDoNothing()
+  return templates.slice(available)
+}
 
-  return cloned
+async function withdrawPendingReminders(
+  database: DatabaseExecutor,
+  userId: string,
+  sourceId?: string,
+) {
+  const filter = sourceId
+    ? sql`item->>'sourceId'=${sourceId}`
+    : sql`item->>'channel'='email'`
+  await database.execute(sql`update ${tasks}
+ set pending_schedule=jsonb_set(pending_schedule,'{reminders}',coalesce((
+   select jsonb_agg(item) from jsonb_array_elements(pending_schedule->'reminders') item
+   where not (item->>'userId'=${userId} and ${filter})
+ ),'[]'::jsonb))
+ where pending_schedule is not null and exists (select 1 from jsonb_array_elements(pending_schedule->'reminders') item where item->>'userId'=${userId} and ${filter})`)
 }
 
 export async function cancelInaccessibleReminders(
@@ -413,37 +493,161 @@ export async function cancelInaccessibleReminders(
   now: Date,
 ): Promise<number> {
   const result = await database.execute(sql`
-    update ${reminders} as reminder
-    set status = 'cancelled', updated_at = ${now.toISOString()}::timestamptz, version = version + 1
+    with inaccessible as (
+    select reminder.id from ${reminders} as reminder
     where reminder.deleted_at is null
       and reminder.status in ('pending', 'retrying', 'processing')
-      and not exists (
-        select 1
-        from ${workspaceMembers} as member
-        join ${workspaces} as workspace on workspace.id = member.workspace_id
-        join ${tasks} as task
-          on task.id = reminder.quest_id
-          and task.workspace_id = reminder.workspace_id
-        where member.user_id = reminder.user_id
-          and member.workspace_id = reminder.workspace_id
-          and member.deleted_at is null
-          and workspace.deleted_at is null
-          and task.deleted_at is null
-          and task.status = 'open'
+      and (
+        -- The recipient withdrew consent for email reminders.
+        (
+          reminder.channel = 'email'
+          and exists (
+            select 1
+            from ${userSettings} as settings
+            where settings.user_id = reminder.user_id
+              and settings.email_reminders_enabled = false
+          )
+        )
+        or not exists (
+          select 1
+          from ${workspaceMembers} as member
+          join ${workspaces} as workspace on workspace.id = member.workspace_id
+          join ${tasks} as task
+            on task.id = reminder.quest_id
+            and task.workspace_id = reminder.workspace_id
+          where member.user_id = reminder.user_id
+            and member.workspace_id = reminder.workspace_id
+            and member.deleted_at is null
+            and workspace.deleted_at is null
+            and task.deleted_at is null
+            and (task.status in ('open','failed') or reminder.held_at is not null)
+        )
       )
+    order by reminder.id limit 100 for update skip locked
+    )
+    update ${reminders} as reminder
+    set status='cancelled',held_at=null,processing_started_at=null,updated_at=${now.toISOString()}::timestamptz,version=version+1
+    from inaccessible where reminder.id=inaccessible.id
     returning reminder.id
   `)
 
   return result.length
 }
 
-export async function countDueReminderRecords(
+function emailDeliveryIsAllowed(database: DatabaseExecutor) {
+  return or(
+    ne(reminders.channel, "email"),
+    exists(
+      database
+        .select({ userId: userSettings.userId })
+        .from(userSettings)
+        .where(
+          and(
+            eq(userSettings.userId, reminders.userId),
+            eq(userSettings.emailRemindersEnabled, true),
+          ),
+        ),
+    ),
+  )
+}
+
+// Hold reminders older than one daily cycle or past their task deadline.
+// Do not mark them sent, consume an attempt, or make them eligible for deletion.
+function freshReminder(now: Date) {
+  return and(
+    isNull(reminders.heldAt),
+    eq(tasks.status, "open"),
+    gte(reminders.remindAt, new Date(now.getTime() - 86400000)),
+    or(isNull(tasks.dueAt), gte(tasks.dueAt, now)),
+  )
+}
+
+function availableForProcessing(now: Date) {
+  const leaseExpiredAt = new Date(now.getTime() - 10 * 60_000)
+  return or(
+    inArray(reminders.status, ["pending", "retrying"]),
+    and(
+      eq(reminders.status, "processing"),
+      lte(reminders.processingStartedAt, leaseExpiredAt),
+    ),
+  )
+}
+
+// Record the hold separately from delivery attempts. An extended deadline
+// must never silently reactivate an old reminder. Only a user edit can do so.
+export async function holdExpiredReminders(
   database: DatabaseExecutor,
   now: Date,
-): Promise<number> {
-  const leaseExpiredAt = new Date(now.getTime() - 10 * 60_000)
-  const rows = await database
+) {
+  const ids = await database
     .select({ id: reminders.id })
+    .from(reminders)
+    .innerJoin(
+      tasks,
+      and(
+        eq(tasks.id, reminders.questId),
+        eq(tasks.workspaceId, reminders.workspaceId),
+      ),
+    )
+    .where(
+      and(
+        isNull(reminders.heldAt),
+        isNull(reminders.deletedAt),
+        isNull(tasks.deletedAt),
+        inArray(tasks.status, ["open", "failed"]),
+        lte(reminders.remindAt, now),
+        availableForProcessing(now),
+        sql`not (${freshReminder(now)})`,
+      ),
+    )
+    .orderBy(asc(reminders.remindAt), asc(reminders.id))
+    .limit(1000)
+    .for("update", { of: reminders, skipLocked: true })
+  if (ids.length)
+    await database
+      .update(reminders)
+      .set(holdFields(now))
+      .where(
+        inArray(
+          reminders.id,
+          ids.map((row) => row.id),
+        ),
+      )
+}
+
+function holdFields(now: Date) {
+  return {
+    heldAt: now,
+    updatedAt: now,
+    status: "pending" as const,
+    processingStartedAt: null,
+    version: sql`${reminders.version}+1`,
+  }
+}
+
+function dueReminder(database: DatabaseExecutor, now: Date) {
+  return and(
+    isNull(reminders.deletedAt),
+    isNull(tasks.deletedAt),
+    or(inArray(tasks.status, ["open", "failed"]), isNotNull(reminders.heldAt)),
+    isNull(workspaceMembers.deletedAt),
+    isNull(workspaces.deletedAt),
+    emailDeliveryIsAllowed(database),
+    or(isNotNull(reminders.heldAt), lte(reminders.nextAttemptAt, now)),
+    lte(reminders.remindAt, now),
+    sql`${reminders.attemptCount} < ${reminders.maxAttempts}`,
+    availableForProcessing(now),
+  )
+}
+
+export async function reminderBacklog(database: DatabaseExecutor, now: Date) {
+  const fresh = freshReminder(now)
+  const [row] = await database
+    .select({
+      remainingDue: sql<number>`(count(*) filter(where ${fresh}))::int`,
+      heldStale: sql<number>`(count(*) filter(where not (${fresh})))::int`,
+      oldest: sql<string | null>`min(${reminders.remindAt})`,
+    })
     .from(reminders)
     .innerJoin(
       tasks,
@@ -460,27 +664,29 @@ export async function countDueReminderRecords(
       ),
     )
     .innerJoin(workspaces, eq(workspaces.id, reminders.workspaceId))
+
+    .where(dueReminder(database, now))
+  const [counts] = await database
+    .select({
+      retrying: sql<number>`(count(*) filter(where status='retrying'))::int`,
+      processing: sql<number>`(count(*) filter(where status='processing'))::int`,
+      exhausted: sql<number>`(count(*) filter(where status='failed' and attempt_count>=max_attempts))::int`,
+    })
+    .from(reminders)
     .where(
       and(
         isNull(reminders.deletedAt),
-        isNull(tasks.deletedAt),
-        eq(tasks.status, "open"),
-        isNull(workspaceMembers.deletedAt),
-        isNull(workspaces.deletedAt),
-        lte(reminders.nextAttemptAt, now),
-        sql`${reminders.attemptCount} < ${reminders.maxAttempts}`,
-        or(
-          inArray(reminders.status, ["pending", "retrying"]),
-          and(
-            eq(reminders.status, "processing"),
-            lte(reminders.processingStartedAt, leaseExpiredAt),
-          ),
-        ),
+        inArray(reminders.status, ["processing", "retrying", "failed"]),
       ),
     )
-    .limit(1_000)
-
-  return rows.length
+  return {
+    remainingDue: row?.remainingDue ?? 0,
+    heldStale: row?.heldStale ?? 0,
+    oldestOutstanding: row?.oldest ? new Date(row.oldest).toISOString() : null,
+    retrying: counts?.retrying ?? 0,
+    processing: counts?.processing ?? 0,
+    exhausted: counts?.exhausted ?? 0,
+  }
 }
 
 export async function claimDueReminderRecords(
@@ -488,8 +694,8 @@ export async function claimDueReminderRecords(
   now: Date,
   limit: number,
 ): Promise<readonly ClaimedReminder[]> {
-  const leaseExpiredAt = new Date(now.getTime() - 10 * 60_000)
-  const dueIds = database
+  // Materialize one locked batch before changing any rows.
+  const dueIds = await database
     .select({ id: reminders.id })
     .from(reminders)
     .innerJoin(
@@ -507,27 +713,12 @@ export async function claimDueReminderRecords(
       ),
     )
     .innerJoin(workspaces, eq(workspaces.id, reminders.workspaceId))
-    .where(
-      and(
-        isNull(reminders.deletedAt),
-        isNull(tasks.deletedAt),
-        eq(tasks.status, "open"),
-        isNull(workspaceMembers.deletedAt),
-        isNull(workspaces.deletedAt),
-        lte(reminders.nextAttemptAt, now),
-        sql`${reminders.attemptCount} < ${reminders.maxAttempts}`,
-        or(
-          inArray(reminders.status, ["pending", "retrying"]),
-          and(
-            eq(reminders.status, "processing"),
-            lte(reminders.processingStartedAt, leaseExpiredAt),
-          ),
-        ),
-      ),
-    )
-    .orderBy(asc(reminders.nextAttemptAt))
-    .for("update", { skipLocked: true })
+
+    .where(and(dueReminder(database, now), freshReminder(now)))
+    .orderBy(asc(reminders.nextAttemptAt), asc(reminders.id))
+    .for("update", { of: reminders, skipLocked: true })
     .limit(limit)
+  if (!dueIds.length) return []
 
   const rows = await database
     .update(reminders)
@@ -535,8 +726,14 @@ export async function claimDueReminderRecords(
       processingStartedAt: now,
       status: "processing",
       updatedAt: now,
+      version: sql`${reminders.version} + 1`,
     })
-    .where(inArray(reminders.id, dueIds))
+    .where(
+      inArray(
+        reminders.id,
+        dueIds.map((row) => row.id),
+      ),
+    )
     .returning({
       ...reminderSelection,
       idempotencyKey: reminders.idempotencyKey,
@@ -565,6 +762,129 @@ export async function claimDueReminderRecords(
     const recipientEmail = emailByReminder.get(row.id)
     return recipientEmail ? [{ ...row, recipientEmail }] : []
   })
+}
+
+/** Acquire workspace, consent and reminder locks in the order used by mutations. */
+export async function lockReminderWorkspace(
+  transaction: DatabaseExecutor,
+  workspaceId: string,
+) {
+  const [workspace] = await transaction
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)))
+    .for("key share")
+  return Boolean(workspace)
+}
+
+export async function lockEmailReminderConsent(
+  transaction: DatabaseExecutor,
+  userId: string,
+): Promise<boolean> {
+  const [settings] = await transaction
+    .select({ enabled: userSettings.emailRemindersEnabled })
+    .from(userSettings)
+    .where(eq(userSettings.userId, userId))
+    .for("update")
+
+  return settings?.enabled === true
+}
+
+export async function cancelClaimedReminder(
+  database: DatabaseExecutor,
+  reminder: ClaimedReminder,
+  now: Date,
+) {
+  await database
+    .update(reminders)
+    .set({
+      processingStartedAt: null,
+      status: "cancelled",
+      heldAt: null,
+      updatedAt: now,
+      version: sql`${reminders.version} + 1`,
+    })
+    .where(
+      and(
+        eq(reminders.id, reminder.id),
+        eq(reminders.status, "processing"),
+        eq(reminders.version, reminder.version),
+      ),
+    )
+}
+
+export async function lockClaimedReminder(
+  transaction: DatabaseExecutor,
+  reminder: ClaimedReminder,
+  now: Date,
+) {
+  const [claimed] = await transaction
+    .select({ id: reminders.id, fresh: sql<boolean>`${freshReminder(now)}` })
+    .from(reminders)
+    .innerJoin(
+      tasks,
+      and(
+        eq(tasks.id, reminders.questId),
+        eq(tasks.workspaceId, reminders.workspaceId),
+      ),
+    )
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.userId, reminders.userId),
+        eq(workspaceMembers.workspaceId, reminders.workspaceId),
+      ),
+    )
+    .innerJoin(users, eq(users.id, reminders.userId))
+    .where(
+      and(
+        eq(reminders.id, reminder.id),
+        isNull(workspaceMembers.deletedAt),
+        isNull(tasks.deletedAt),
+        inArray(tasks.status, ["open", "failed"]),
+        reminder.channel === "email"
+          ? eq(users.email, reminder.recipientEmail)
+          : undefined,
+        eq(reminders.version, reminder.version),
+        eq(reminders.status, "processing"),
+        isNull(reminders.deletedAt),
+      ),
+    )
+    .for("update", { of: reminders })
+  if (!claimed) return "inaccessible"
+  if (!claimed.fresh) {
+    await transaction
+      .update(reminders)
+      .set(holdFields(now))
+      .where(eq(reminders.id, claimed.id))
+    return "held"
+  }
+  return "ready"
+}
+
+export async function cancelScheduledEmailRemindersForUser(
+  database: DatabaseExecutor,
+  userId: string,
+  now: Date,
+) {
+  await withdrawPendingReminders(database, userId)
+  await database
+    .update(reminders)
+    .set({
+      processingStartedAt: null,
+      status: "cancelled",
+      heldAt: null,
+      updatedAt: now,
+      version: sql`${reminders.version} + 1`,
+    })
+    .where(
+      and(
+        eq(reminders.userId, userId),
+        eq(reminders.channel, "email"),
+        inArray(reminders.status, ["pending", "retrying", "processing"]),
+        isNull(reminders.deletedAt),
+      ),
+    )
 }
 
 export async function beginReminderDeliveryRecord(

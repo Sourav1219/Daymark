@@ -6,13 +6,21 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react"
 import Link from "next/link"
-import { Cookie, ChevronRight, X } from "lucide-react"
+import {
+  Cookie,
+  ChevronRight,
+  ShieldCheck,
+  SlidersHorizontal,
+  X,
+} from "lucide-react"
+import { Dialog } from "radix-ui"
 
 import { saveCookieConsentAction } from "@/features/privacy/application/cookie-consent-actions"
 import {
@@ -26,6 +34,8 @@ type CookieConsentContextValue = Readonly<{
   consent: CookieConsent | null
   openPreferences: () => void
   preferenceStorageAllowed: boolean
+  /** Hides the automatic banner while a screen shows its own notice. */
+  registerInlineNotice: () => () => void
 }>
 
 const CookieConsentContext = createContext<CookieConsentContextValue | null>(
@@ -45,11 +55,23 @@ const defaultCookieConsentContextValue: CookieConsentContextValue = {
   consent: null,
   openPreferences: () => {},
   preferenceStorageAllowed: false,
+  registerInlineNotice: () => () => {},
 }
 
 export function useCookieConsent(): CookieConsentContextValue {
   const value = useContext(CookieConsentContext)
   return value ?? defaultCookieConsentContextValue
+}
+
+/**
+ * For screens that explain cookies in their own layout (for example the
+ * sign-in sheet): while the calling component is mounted, the automatic
+ * banner stays closed so it cannot cover the screen's buttons. Choosing
+ * settings still opens the full preferences dialog.
+ */
+export function useInlineCookieNotice() {
+  const { registerInlineNotice } = useCookieConsent()
+  useEffect(() => registerInlineNotice(), [registerInlineNotice])
 }
 
 export function CookieConsentProvider({
@@ -64,7 +86,8 @@ export function CookieConsentProvider({
     readCookieConsent,
     noServerCookieConsent,
   )
-  const consent = initialConsent ?? browserConsent
+  const consent = browserConsent ?? initialConsent
+  const returnFocus = useRef<HTMLElement | null>(null)
 
   // explicitOpen: null = default (only open for new visitors, i.e., consent === null),
   // true = explicitly opened (e.g. settings button), false = explicitly closed/dismissed.
@@ -80,16 +103,28 @@ export function CookieConsentProvider({
     explicitPreferencesAllowed ?? consent === "preferences"
 
   const openPreferences = useCallback(() => {
+    const focused = document.activeElement
+    returnFocus.current = focused instanceof HTMLElement ? focused : null
     setError(null)
     setExplicitOpen(true)
     setShowChoices(true)
     setExplicitPreferencesAllowed(null)
   }, [])
 
+  function closePreferences() {
+    setExplicitOpen(false)
+    setShowChoices(false)
+  }
+
   // Delay the auto-open for new visitors so the page content renders first,
   // then the cookie popup fades in after a short moment.
   const [delayedAutoOpen, setDelayedAutoOpen] = useState(false)
-  const shouldAutoOpen = consent === null
+  const [inlineNotices, setInlineNotices] = useState(0)
+  const registerInlineNotice = useCallback(() => {
+    setInlineNotices((count) => count + 1)
+    return () => setInlineNotices((count) => count - 1)
+  }, [])
+  const shouldAutoOpen = consent === null && inlineNotices === 0
   useEffect(() => {
     if (!shouldAutoOpen) return
     const timer = setTimeout(() => setDelayedAutoOpen(true), 800)
@@ -110,8 +145,7 @@ export function CookieConsentProvider({
           return
         }
         if (savedConsent === "essential") clearOptionalBrowserStorage()
-        setExplicitOpen(false)
-        setShowChoices(false)
+        closePreferences()
         setExplicitPreferencesAllowed(null)
         window.dispatchEvent(new Event(cookieConsentChangedEvent))
       } catch {
@@ -129,196 +163,189 @@ export function CookieConsentProvider({
       consent,
       openPreferences,
       preferenceStorageAllowed: consent === "preferences",
+      registerInlineNotice,
     }),
-    [consent, openPreferences],
+    [consent, openPreferences, registerInlineNotice],
   )
 
-  const dialogContent = isOpen ? (
-    <div
-      aria-hidden={false}
-      className="cookie-consent-overlay"
-      onClick={() => {
-        setExplicitOpen(false)
-        setShowChoices(false)
-      }}
+  const closeButton = (
+    <button
+      aria-label="Close cookie settings"
+      className={showChoices ? "cookie-sheet__close" : "cookie-consent__close"}
+      disabled={pending}
+      onClick={closePreferences}
+      type="button"
     >
-      <div
-        aria-describedby="cookie-consent-description"
-        aria-labelledby="cookie-consent-title"
-        aria-modal="true"
-        className="cookie-consent"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-      >
-        <div className="cookie-consent__heading">
-          <span className="cookie-consent__icon" aria-hidden="true">
-            <Cookie />
-          </span>
-          <div>
-            <span className="cookie-consent__eyebrow">Your privacy</span>
-            <p className="cookie-consent__title" id="cookie-consent-title">
-              {showChoices ? "Manage cookie choices" : "Cookies & privacy"}
-            </p>
-            <p id="cookie-consent-description">
-              {showChoices ? (
-                <>
-                  Choose whether to allow optional preference storage. Essential
-                  cookies remain active.{" "}
-                  <Link
-                    aria-label="Read our privacy policy"
-                    href="/privacy"
-                    prefetch={false}
-                  >
-                    Read our privacy policy
-                  </Link>
-                </>
-              ) : (
-                <>
-                  Essential cookies enable secure sign-in. With your permission,
-                  optional storage remembers preferences.{" "}
-                  <Link
-                    aria-label="Read our privacy policy"
-                    href="/privacy"
-                    prefetch={false}
-                  >
-                    Read our privacy policy
-                  </Link>
-                </>
-              )}
-            </p>
-          </div>
-          <button
-            aria-label="Close cookie settings"
-            className="cookie-consent__close"
-            disabled={pending}
-            onClick={() => {
-              setExplicitOpen(false)
-              setShowChoices(false)
-            }}
-            type="button"
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-
-        {error ? (
-          <p className="cookie-consent__error" role="alert">
-            {error}
+      <X aria-hidden="true" size={17} />
+    </button>
+  )
+  const errorMessage = error ? (
+    <p className="cookie-consent__error" role="alert">
+      {error}
+    </p>
+  ) : null
+  const banner = (
+    <>
+      <div className="cookie-consent__heading">
+        <span className="cookie-consent__icon" aria-hidden="true">
+          <Cookie />
+        </span>
+        <div>
+          <span className="cookie-consent__eyebrow">Your privacy</span>
+          <p className="cookie-consent__title" id="cookie-consent-title">
+            Cookies &amp; privacy
           </p>
-        ) : null}
-
-        {consent !== null && showChoices ? (
-          <p className="cookie-consent__status-note">
-            Current selection:{" "}
-            <strong>
-              {consent === "preferences"
-                ? "Optional preferences allowed"
-                : "Essential cookies only"}
-            </strong>
-            {consent === "preferences"
-              ? " · You can withdraw consent below at any time."
-              : ""}
-          </p>
-        ) : null}
-
-        {showChoices ? (
-          <>
-            <div
-              aria-label="Cookie choices"
-              className="cookie-consent__choices"
-              role="region"
+          <p id="cookie-consent-description">
+            Essential cookies enable secure sign-in. With your permission,
+            optional storage remembers preferences.{" "}
+            <Link
+              href="/privacy"
+              onNavigate={closePreferences}
+              prefetch={false}
             >
-              <div className="cookie-consent__choice-card">
-                <div className="cookie-consent__choice-header">
-                  <span className="cookie-consent__choice-title">
-                    Essential cookies &amp; storage
-                  </span>
-                  <span className="cookie-consent__badge">Always active</span>
-                </div>
-                <p className="cookie-consent__choice-desc">
-                  Required for secure sign-in, session integrity, and core
-                  security. Cannot be turned off.
-                </p>
-              </div>
+              Read our privacy policy
+            </Link>
+          </p>
+        </div>
+        {closeButton}
+      </div>
+      {errorMessage}
+      <div className="cookie-consent__actions">
+        <button
+          className="cookie-consent__btn cookie-consent__btn--equal"
+          disabled={pending}
+          onClick={() => choose("preferences")}
+          type="button"
+        >
+          Accept all
+        </button>
+        <button
+          className="cookie-consent__btn cookie-consent__btn--equal"
+          disabled={pending}
+          onClick={() => choose("essential")}
+          type="button"
+        >
+          Essential only
+        </button>
+      </div>
+    </>
+  )
 
-              <div className="cookie-consent__choice-card">
-                <div className="cookie-consent__choice-header">
-                  <span className="cookie-consent__choice-title">
-                    Optional preferences
-                  </span>
-                  <label
-                    aria-label="Toggle optional preferences"
-                    className="cookie-consent__toggle"
-                  >
+  return (
+    <CookieConsentContext.Provider value={contextValue}>
+      {children}
+      {isOpen &&
+        (showChoices ? (
+          <Dialog.Root
+            open
+            onOpenChange={(open) => {
+              if (!open && !pending) closePreferences()
+            }}
+          >
+            <Dialog.Portal
+              container={document.getElementById("app-device-viewport")}
+            >
+              <Dialog.Overlay className="cookie-sheet__overlay" />
+              <Dialog.Content
+                aria-modal="true"
+                className="cookie-sheet"
+                onCloseAutoFocus={(event) => {
+                  event.preventDefault()
+                  returnFocus.current?.focus({ preventScroll: true })
+                }}
+              >
+                <span aria-hidden="true" className="cookie-sheet__grip" />
+                <header>
+                  <Dialog.Title>Manage cookie choices</Dialog.Title>
+                  {closeButton}
+                </header>
+                <Dialog.Description className="sr-only">
+                  Choose what Traketo can remember on this device.
+                </Dialog.Description>
+                <section
+                  className="cookie-sheet__list"
+                  aria-label="Cookie choices"
+                >
+                  <div className="cookie-sheet__row">
+                    <span className="cookie-sheet__icon">
+                      <ShieldCheck aria-hidden="true" size={19} />
+                    </span>
+                    <div>
+                      <strong>Essential cookies &amp; storage</strong>
+                      <p>Keep you signed in securely.</p>
+                    </div>
+                    <span className="cookie-sheet__badge">Always active</span>
+                  </div>
+                  <label className="cookie-sheet__row">
+                    <span className="cookie-sheet__icon">
+                      <SlidersHorizontal aria-hidden="true" size={18} />
+                    </span>
+                    <span>
+                      <strong>Optional preferences</strong>
+                      <span id="optional-storage-description">
+                        Remember which alerts you’ve read and notices you’ve
+                        dismissed.
+                      </span>
+                    </span>
                     <input
+                      type="checkbox"
+                      aria-label="Toggle optional preferences"
+                      aria-describedby="optional-storage-description"
                       checked={customPreferencesAllowed}
                       disabled={pending}
                       onChange={(e) =>
                         setExplicitPreferencesAllowed(e.target.checked)
                       }
-                      type="checkbox"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="cookie-consent__toggle-slider"
                     />
                   </label>
+                </section>
+                <Link
+                  className="cookie-sheet__policy"
+                  href="/privacy"
+                  onNavigate={closePreferences}
+                  prefetch={false}
+                >
+                  Read our privacy policy{" "}
+                  <ChevronRight aria-hidden="true" size={15} />
+                </Link>
+                {errorMessage}
+                <div className="cookie-sheet__actions">
+                  <button
+                    type="button"
+                    aria-label="Essential cookies only (withdraw consent)"
+                    disabled={pending}
+                    onClick={() => choose("essential")}
+                  >
+                    Essential only
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      pending ||
+                      (consent !== null &&
+                        customPreferencesAllowed ===
+                          (consent === "preferences"))
+                    }
+                    onClick={handleSaveChoices}
+                  >
+                    {pending ? "Saving…" : "Save choices"}
+                  </button>
                 </div>
-                <p className="cookie-consent__choice-desc">
-                  Remembers non-essential UI preferences, deadline notification
-                  alerts, and dismissed notices across visits.
-                </p>
-              </div>
-            </div>
-
-            <div className="cookie-consent__actions">
-              <button
-                className="cookie-consent__btn cookie-consent__btn--equal"
-                disabled={pending}
-                onClick={handleSaveChoices}
-                type="button"
-              >
-                Save choices
-              </button>
-              <button
-                aria-label="Essential cookies only (withdraw consent)"
-                className="cookie-consent__btn cookie-consent__btn--equal"
-                disabled={pending}
-                onClick={() => choose("essential")}
-                type="button"
-              >
-                Essential only
-              </button>
-            </div>
-          </>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         ) : (
-          <div className="cookie-consent__actions">
-            <button
-              className="cookie-consent__btn cookie-consent__btn--equal"
-              disabled={pending}
-              onClick={() => choose("preferences")}
-              type="button"
+          <div className="cookie-consent-overlay cookie-consent-overlay--bar">
+            <div
+              aria-describedby="cookie-consent-description"
+              aria-labelledby="cookie-consent-title"
+              className="cookie-consent"
+              role="dialog"
             >
-              Accept all
-            </button>
-            <button
-              className="cookie-consent__btn cookie-consent__btn--equal"
-              disabled={pending}
-              onClick={() => choose("essential")}
-              type="button"
-            >
-              Essential only
-            </button>
+              {banner}
+            </div>
           </div>
-        )}
-      </div>
-    </div>
-  ) : null
-
-  return (
-    <CookieConsentContext.Provider value={contextValue}>
-      {children}
-      {dialogContent}
+        ))}
     </CookieConsentContext.Provider>
   )
 }

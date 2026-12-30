@@ -53,6 +53,7 @@ vi.mock("@/features/quests/application/actions", () => questActions)
 vi.mock("@/features/offline/components/offline-provider", () => ({
   useOptionalOffline: () => null,
   useOffline: () => ({
+    offlineCompletedIds: new Set(),
     queueCompletion: vi.fn(),
     snapshotQuests: vi.fn().mockResolvedValue(undefined),
   }),
@@ -100,6 +101,7 @@ function CompletionUnmountHarness() {
     <button
       onClick={() => {
         showCompletion({
+          caughtUpCount: 4,
           id: "last-task",
           title: "Last visible task",
           version: 2,
@@ -127,12 +129,16 @@ describe("Quest organisation controls", () => {
     await user.click(screen.getByRole("button", { name: "Complete last task" }))
 
     expect(screen.getByText("Completion source unmounted")).toBeVisible()
-    expect(screen.getByText("Task complete!")).toBeVisible()
-    expect(screen.getByText("Momentum gained")).toBeVisible()
+    expect(
+      screen.getByRole("dialog", { name: "You’re all caught up!" }),
+    ).toBeVisible()
+    expect(screen.getByText("4 of 4 tasks complete")).toBeVisible()
+    expect(screen.getByRole("timer")).toHaveTextContent("Closes in 8s")
     expect(screen.getByText("+50 XP")).toBeVisible()
+    expect(document.querySelector("[data-reaction]")).toBeNull()
   })
 
-  it("opens the XP celebration after completing a Today task", async () => {
+  it("plays a non-blocking fox reaction for an ordinary Today task", async () => {
     questActions.completeQuestAction.mockResolvedValue({
       data: {
         id: "today-task",
@@ -174,9 +180,17 @@ describe("Quest organisation controls", () => {
       screen.getByRole("button", { name: "Clear Morning workout" }),
     )
 
-    expect(await screen.findByText("Task complete!")).toBeVisible()
-    expect(screen.getByText("Momentum gained")).toBeVisible()
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Morning workout complete",
+    )
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(document.querySelector("[data-reaction]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    )
     expect(screen.getByText("+35 XP")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(document.querySelector("[data-reaction]")).toBeNull()
   })
 
   it("opens the streak celebration when completion grows the streak", async () => {
@@ -184,6 +198,7 @@ describe("Quest organisation controls", () => {
       data: {
         id: "streak-task",
         progression: {
+          caughtUpCount: 1,
           currentStreak: 5,
           rank: "E",
           rankAdvanced: false,
@@ -227,12 +242,13 @@ describe("Quest organisation controls", () => {
     )
 
     expect(
-      await screen.findByRole("dialog", { name: "5 days strong" }),
+      await screen.findByRole("dialog", { name: "5-day streak" }),
     ).toBeVisible()
-    expect(screen.getByText("New streak reached")).toBeVisible()
+    expect(screen.getByText("2 days to a full week.")).toBeVisible()
     expect(screen.getByText("+35 XP")).toBeVisible()
-    expect(screen.queryByText("Task complete!")).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Keep going" })).toBeVisible()
+    expect(screen.queryByText("You’re all caught up!")).not.toBeInTheDocument()
+    expect(document.querySelector("[data-reaction]")).toBeNull()
+    expect(screen.getByRole("button", { name: "Done" })).toBeVisible()
   })
 
   it("opens the current streak celebration from the Home streak button", async () => {
@@ -246,8 +262,10 @@ describe("Quest organisation controls", () => {
 
     await user.click(screen.getByRole("button", { name: "View 4 day streak" }))
 
-    expect(screen.getByRole("dialog", { name: "4 days strong" })).toBeVisible()
-    expect(screen.getByText("Your current streak")).toBeVisible()
+    expect(screen.getByRole("dialog", { name: "4-day streak" })).toBeVisible()
+    expect(
+      screen.getByText("Complete a task today to keep your streak going."),
+    ).toBeVisible()
     expect(
       screen.queryByRole("button", { name: "Undo completion" }),
     ).not.toBeInTheDocument()
@@ -300,7 +318,7 @@ describe("Quest organisation controls", () => {
     })
     expect(screen.queryByRole("article")).not.toBeInTheDocument()
     expect(
-      screen.getByRole("dialog", { name: "Moved to Trash" }),
+      screen.getByRole("status", { name: "Moved to Trash" }),
     ).toHaveTextContent("Expired task")
   })
 
@@ -332,6 +350,7 @@ describe("Quest organisation controls", () => {
     render(
       <TaskCompletedPopup
         onDismiss={onDismiss}
+        reaction="star"
         task={{
           id: "completed-task",
           title: "Morning workout",
@@ -345,6 +364,7 @@ describe("Quest organisation controls", () => {
     const refreshCallsBeforeUndo = navigation.refresh.mock.calls.length
     await user.click(screen.getByRole("button", { name: "Undo completion" }))
     expect(screen.getByText("Completion undone")).toBeVisible()
+    expect(document.querySelector("[data-reaction]")).toBeNull()
     expect(navigation.refresh).toHaveBeenCalledTimes(refreshCallsBeforeUndo)
     expect(navigation.prefetch).toHaveBeenCalledWith("/today")
 
@@ -452,6 +472,7 @@ describe("Quest organisation controls", () => {
       />,
     )
 
+    expect(screen.getByText("Nothing added yet today")).toBeVisible()
     await user.type(screen.getByLabelText("Task title"), "Invisible draft")
     await user.click(screen.getByRole("button", { name: "Create Task" }))
 
@@ -468,9 +489,34 @@ describe("Quest organisation controls", () => {
     expect(
       within(createdDialog).getByRole("link", { name: "Continue" }),
     ).toHaveAttribute("href", "/today?task=created-task")
+    // The header line counts it at once, before the page reloads.
+    expect(screen.getByText("1 added today ·")).toBeVisible()
+    expect(
+      screen.getByText("Invisible draft", {
+        selector: ".quest-overview__added-title",
+      }),
+    ).toBeVisible()
   })
 
-  it("switches between task creation and Trash, keeping Create panel free of task cards", async () => {
+  it("says what was added today under New task", () => {
+    render(
+      <QuestActiveBoard
+        addedToday={{ count: 2, lastTitle: "Pay the electricity bill" }}
+        attachmentsByQuest={{}}
+        deletedQuests={[]}
+        gates={[]}
+        labels={[]}
+        parentOptions={[]}
+        quests={[]}
+        storageAvailable
+        timezone="UTC"
+      />,
+    )
+    expect(screen.getByText("2 added today ·")).toBeVisible()
+    expect(screen.getByText("Pay the electricity bill")).toBeVisible()
+  })
+
+  it("shows New task with Trash a button away, keeping task cards off the page", async () => {
     const user = userEvent.setup()
 
     render(
@@ -492,13 +538,12 @@ describe("Quest organisation controls", () => {
       />,
     )
 
-    expect(screen.getAllByRole("tab")).toHaveLength(2)
-
-    // Create tab should be selected by default with task creation form rendered and active tasks omitted
-    expect(screen.getByRole("tab", { name: /Create/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    )
+    // New task is the page: just its title (the date lives on Home), with
+    // Trash as a button.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "New task" }),
+    ).toBeVisible()
+    expect(screen.queryByText("Thursday, 13 August")).toBeNull()
     expect(
       screen.getByLabelText("Task title", { selector: "#create-quest-title" }),
     ).toBeVisible()
@@ -509,22 +554,27 @@ describe("Quest organisation controls", () => {
         name: "Drag Quest visible-task to reorder",
       }),
     ).not.toBeInTheDocument()
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument()
 
-    // Trash tab is present and displays deleted quests
-    const trashTab = screen.getByRole("tab", { name: /Trash/i })
-    expect(trashTab).toBeVisible()
+    // Trash opens in place, with its count, and focus moves to its title.
+    const trashButton = screen.getByRole("button", { name: "Trash, 1 task" })
     expect(screen.getByText("Quest recoverable")).not.toBeVisible()
-
-    await user.click(trashTab)
-    expect(trashTab).toHaveAttribute("aria-selected", "true")
+    await user.click(trashButton)
+    const trashHeading = screen.getByRole("heading", {
+      level: 1,
+      name: "Trash",
+    })
+    expect(trashHeading).toHaveFocus()
+    expect(screen.getByText("1 task")).toBeVisible()
     expect(screen.getByText("Quest recoverable")).toBeVisible()
 
-    // Switching back to Create tab works
-    const createTab = screen.getByRole("tab", { name: /Create/i })
-    await user.click(createTab)
-    expect(createTab).toHaveAttribute("aria-selected", "true")
+    // Back returns to New task.
+    await user.click(screen.getByRole("button", { name: "Back to New task" }))
     expect(
-      within(screen.getByRole("tabpanel", { name: /Create/i })).getByLabelText(
+      screen.getByRole("heading", { level: 1, name: "New task" }),
+    ).toHaveFocus()
+    expect(
+      within(screen.getByRole("region", { name: "New task" })).getByLabelText(
         "Task title",
         { selector: "#create-quest-title" },
       ),
@@ -577,23 +627,28 @@ describe("Quest organisation controls", () => {
     )
 
     expect(screen.getByText("Quest recoverable")).toBeVisible()
-    expect(screen.getByText("Ready to recover")).toBeVisible()
-    expect(screen.getByText("Restorable today")).toBeVisible()
-    expect(screen.getByText(/Moved to Trash/u)).toBeVisible()
-    expect(screen.getByRole("button", { name: "Restore Task" })).toBeVisible()
-    expect(screen.getByRole("button", { name: "Delete Task" })).toBeVisible()
-
-    const trashCard = screen.getByRole("article", {
-      name: "Quest recoverable",
-    })
-    expect(trashCard).toHaveClass("trash-task-card")
+    const today = screen.getByRole("region", { name: "Deleted today" })
+    expect(within(today).getByText("1")).toBeVisible()
+    expect(within(today).getByText("Restore before midnight")).toBeVisible()
     expect(
-      within(trashCard).getByText(
-        "Restore with a new timeline before today ends, or remove this task permanently.",
-      ),
+      screen.getByText("Tasks are permanently deleted after 30 days."),
     ).toBeVisible()
 
-    await user.click(screen.getByRole("button", { name: "Delete Task" }))
+    const trashRow = screen.getByRole("article", {
+      name: "Quest recoverable",
+    })
+    expect(trashRow).toHaveClass("trash-row")
+    expect(within(trashRow).getByText("Personal · 9:00 AM")).toBeVisible()
+    expect(
+      within(trashRow).getByRole("button", { name: "Restore task" }),
+    ).toBeVisible()
+    expect(
+      within(trashRow).getByRole("button", { name: "Delete task forever" }),
+    ).toBeVisible()
+
+    await user.click(
+      screen.getByRole("button", { name: "Delete task forever" }),
+    )
     const deleteDialog = screen.getByRole("alertdialog", {
       name: "Delete task forever?",
     })
@@ -608,7 +663,7 @@ describe("Quest organisation controls", () => {
     await user.click(cancel)
     expect(questActions.permanentlyDeleteQuestAction).not.toHaveBeenCalled()
     await user.click(
-      within(trashCard).getByRole("button", { name: "Delete Task" }),
+      within(trashRow).getByRole("button", { name: "Delete task forever" }),
     )
     const reopened = screen.getByRole("alertdialog", {
       name: "Delete task forever?",
@@ -630,40 +685,17 @@ describe("Quest organisation controls", () => {
     expect(await screen.findByText("Task deleted")).toBeVisible()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "Restore Task" }))
+    await user.click(screen.getByRole("button", { name: "Restore task" }))
     const restoreTimeline = screen.getByRole("alertdialog", {
       name: "Restore for today",
     })
     const restoreForm = within(restoreTimeline)
     expect(restoreTimeline).toBeVisible()
-    expect(restoreForm.getByLabelText("Start date · UTC")).toHaveTextContent(
-      "13 Aug 2026",
-    )
-    expect(restoreForm.getByLabelText("Start time · UTC")).toHaveTextContent(
-      "12:15",
-    )
-    expect(restoreForm.getByLabelText("Due date · UTC")).toHaveTextContent(
-      "13 Aug 2026",
-    )
-    expect(restoreForm.getByLabelText("Due time · UTC")).toHaveTextContent(
-      "13:15",
-    )
-    expect(restoreForm.getByLabelText("Start date · UTC")).toBeDisabled()
-    expect(restoreForm.getByLabelText("Due date · UTC")).toBeDisabled()
-    expect(
-      screen.queryByRole("dialog", { name: "Select a date" }),
-    ).not.toBeInTheDocument()
-    await user.click(restoreForm.getByLabelText("Start time · UTC"))
-    const timePicker = screen.getByRole("dialog", {
-      name: "Choose an exact time",
-    })
-    expect(timePicker).toBeVisible()
-    expect(restoreTimeline).toContainElement(timePicker)
-    expect(screen.queryByLabelText("Time shortcuts")).not.toBeInTheDocument()
-    expect(
-      screen.getByLabelText("Start time · UTC exact value"),
-    ).toHaveAttribute("max", "23:58")
-    await user.keyboard("{Escape}")
+    // Restoring is today-only: no day switch, just From and To.
+    expect(restoreForm.queryByRole("group", { name: "Day" })).toBeNull()
+    expect(restoreForm.getByLabelText("Start time · UTC")).toHaveValue("12:15")
+    expect(restoreForm.getByLabelText("Due time · UTC")).toHaveValue("1:15")
+    expect(restoreForm.getByText("1 hr · before midnight, UTC")).toBeVisible()
     const refreshCallsBeforeRestore = navigation.refresh.mock.calls.length
     await user.click(screen.getByRole("button", { name: "Restore to Home" }))
     expect(navigation.prefetch).toHaveBeenCalledWith("/today")
@@ -701,17 +733,18 @@ describe("Quest organisation controls", () => {
       />,
     )
 
-    expect(screen.getByText("Restore unavailable")).toBeVisible()
-    expect(screen.getByText("Restore day ended")).toBeVisible()
+    const earlier = screen.getByRole("region", { name: "Earlier" })
+    expect(within(earlier).getByText("Restore window closed")).toBeVisible()
+    expect(within(earlier).getByText("Personal · Yesterday")).toBeVisible()
     expect(
-      screen.getByText(
-        "This task can still be permanently removed from Trash.",
-      ),
-    ).toBeVisible()
-    expect(
-      screen.queryByRole("button", { name: "Restore Task" }),
+      screen.queryByRole("region", { name: "Deleted today" }),
     ).not.toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Delete Task" })).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: "Restore task" }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Delete task forever" }),
+    ).toBeVisible()
   })
 
   it("shows a direct Create task action on an empty current Home", () => {
@@ -972,82 +1005,115 @@ describe("Quest organisation controls", () => {
       />,
     )
 
-    expect(screen.getByRole("group", { name: "Task type" })).toBeVisible()
+    // Priority and Type are two compact selects under When.
+    const priority = screen.getByRole("combobox", { name: "Priority" })
+    const type = screen.getByRole("combobox", { name: "Type" })
+    expect(within(priority).getAllByRole("option")).toHaveLength(4)
+    expect(priority).toHaveValue("medium")
+    // Four types and "No type", which is where a new task starts.
+    expect(within(type).getAllByRole("option")).toHaveLength(5)
+    expect(type).toHaveValue("")
     expect(screen.queryByRole("group", { name: "Effort" })).toBeNull()
 
-    const typeGroup = screen.getByRole("group", { name: "Task type" })
-    const typeOptions = typeGroup.querySelector(
-      ".quest-classification__options--type",
-    )
-    expect(typeOptions?.children).toHaveLength(4)
+    await user.selectOptions(type, "work")
+    expect(type).toHaveValue("work")
 
-    const priorityGroup = screen.getByRole("group", { name: "Priority" })
-    const priorityOptions = priorityGroup.querySelector(
-      ".quest-priority__options",
-    )
-    expect(priorityOptions?.children).toHaveLength(4)
-
-    await user.click(screen.getByLabelText("Work"))
-    expect(screen.getByLabelText("Work")).toBeChecked()
-
-    await user.click(screen.getByLabelText("Custom"))
-    expect(screen.getByLabelText("Custom")).toBeChecked()
+    await user.selectOptions(type, "custom")
     expect(screen.getByPlaceholderText("Enter custom task type…")).toBeVisible()
   })
 
-  it("applies schedule presets and keeps priority selection explicit", async () => {
+  it("names the Custom segment after the type and offers names used before", async () => {
     const user = userEvent.setup()
 
     render(
-      <QuestFormFields idPrefix="schedule" timezone="UTC" variant="create" />,
+      <QuestFormFields
+        customTypes={["Errands", "Fitness"]}
+        idPrefix="custom-names"
+        timezone="UTC"
+        variant="create"
+      />,
     )
 
-    await user.click(screen.getByLabelText("Critical"))
-    expect(screen.getByLabelText("Critical")).toBeChecked()
+    const type = screen.getByRole("combobox", { name: "Type" })
+    await user.selectOptions(type, "custom")
+    const usedBefore = screen.getByRole("group", { name: "Used before" })
+    await user.click(
+      within(usedBefore).getByRole("button", { name: "Errands" }),
+    )
 
-    await user.click(screen.getByRole("button", { name: "Tomorrow · 9–5" }))
-    const startDate = screen.getByLabelText("Start date")
-    const startTime = screen.getByLabelText("Start time")
-    const dueDate = screen.getByLabelText("Due date")
-    const dueTime = screen.getByLabelText("Due time")
-    expect(startDate).toHaveTextContent(/\d{4}$/u)
-    expect(startTime).toHaveTextContent("09:00")
-    expect(dueDate).toHaveTextContent(/\d{4}$/u)
-    expect(dueTime).toHaveTextContent("17:00")
-
-    await user.click(startTime)
-    const exactTime = screen.getByLabelText("Start time exact value")
-    fireEvent.change(exactTime, { target: { value: "" } })
-    expect(exactTime).toHaveValue("")
-    expect(startTime).toHaveTextContent("09:00")
-    expect(screen.getByRole("button", { name: "Use time" })).toBeDisabled()
-    expect(exactTime).toHaveAttribute("step", "60")
-    fireEvent.change(exactTime, { target: { value: "09:03" } })
-    expect(exactTime).toHaveValue("09:03")
-    expect(startTime).toHaveTextContent("09:03")
-    await user.click(screen.getByRole("button", { name: "Use time" }))
+    expect(screen.getByPlaceholderText("Enter custom task type…")).toHaveValue(
+      "Errands",
+    )
     expect(
-      screen.queryByLabelText("Start time exact value"),
-    ).not.toBeInTheDocument()
+      within(usedBefore).getByRole("button", { name: "Errands" }),
+    ).toHaveAttribute("aria-pressed", "true")
+    // The Type select now reads the type's name.
+    expect(type).toHaveValue("custom")
+    expect(
+      type.closest(".quest-select")?.querySelector(".quest-select__value"),
+    ).toHaveTextContent("Errands")
+  })
 
-    await user.click(startDate)
-    expect(screen.getByText("Select a date")).toBeVisible()
-    expect(screen.getByRole("button", { name: "Clear date" })).toBeVisible()
-    await user.keyboard("{Escape}")
+  it("sets When as Day and From → To, or Anytime, and keeps priority explicit", async () => {
+    const user = userEvent.setup()
 
-    await user.click(screen.getByRole("button", { name: "Clear" }))
-    expect(startDate).toHaveTextContent("Choose date")
-    expect(startTime).toBeDisabled()
-    expect(dueDate).toHaveTextContent("Choose date")
-    expect(dueTime).toBeDisabled()
+    const { container } = render(
+      <QuestFormFields idPrefix="schedule" timezone="UTC" variant="create" />,
+    )
+    const hidden = (name: string) =>
+      container.querySelector<HTMLInputElement>(`input[name="${name}"]`)
 
-    // Test late-night Today preset clamp
-    const todayButton = screen.getByRole("button", { name: "Today · 2 hours" })
-    await user.click(todayButton)
-    expect(startDate).toHaveTextContent(/\d{4}$/u)
-    expect(startTime).not.toBeDisabled()
-    expect(dueDate).toHaveTextContent(/\d{4}$/u)
-    expect(dueTime).not.toBeDisabled()
+    const priority = screen.getByRole("combobox", { name: "Priority" })
+    await user.selectOptions(priority, "critical")
+    expect(priority).toHaveValue("critical")
+
+    // A new task starts with no set time.
+    const day = screen.getByRole("group", { name: "Day" })
+    expect(
+      within(day).getByRole("button", { name: "Anytime" }),
+    ).toHaveAttribute("aria-pressed", "true")
+    expect(
+      screen.getByText("No set time. It stays on your day until it's done."),
+    ).toBeVisible()
+    expect(hidden("startAt")).toHaveValue("")
+    expect(hidden("dueAt")).toHaveValue("")
+
+    // Tomorrow, then a typed From: To keeps the one-hour length.
+    await user.click(within(day).getByRole("button", { name: "Tomorrow" }))
+    const tomorrow = new Date(Date.now() + 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+    const start = screen.getByLabelText("Start time · UTC")
+    await user.click(start)
+    await user.clear(start)
+    await user.type(start, "9:15am")
+    await user.tab()
+    expect(start).toHaveValue("9:15")
+    expect(screen.getByLabelText("Due time · UTC")).toHaveValue("10:15")
+    expect(hidden("startAt")).toHaveValue(`${tomorrow}T09:15`)
+    expect(hidden("dueAt")).toHaveValue(`${tomorrow}T10:15`)
+    expect(screen.getByText("1 hr · times in UTC")).toBeVisible()
+
+    // To before From is flagged and holds back the save.
+    const due = screen.getByLabelText("Due time · UTC")
+    await user.click(due)
+    await user.clear(due)
+    await user.type(due, "8am")
+    await user.tab()
+    expect(screen.getByText("To must be after From.")).toBeVisible()
+    expect(hidden("scheduleInvalid")).toHaveValue("1")
+
+    // Anytime clears the window again.
+    await user.click(within(day).getByRole("button", { name: "Anytime" }))
+    expect(hidden("startAt")).toHaveValue("")
+    expect(hidden("scheduleInvalid")).toBeNull()
+    expect(screen.queryByLabelText("Start time · UTC")).not.toBeInTheDocument()
+
+    // Today picks the next quarter hour, still ahead.
+    await user.click(within(day).getByRole("button", { name: "Today" }))
+    expect(
+      new Date(`${hidden("startAt")!.value}:00Z`).getTime(),
+    ).toBeGreaterThan(Date.now())
   })
 
   it("hides elapsed time choices while allowing any future minute", async () => {

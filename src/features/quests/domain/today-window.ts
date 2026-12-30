@@ -128,13 +128,27 @@ export function getLocalDayWindow(localDate: string, timeZone: string) {
   return start && end ? { end, start } : null
 }
 
+/** How far ahead Today's week strip and arrows can go. */
+export const todayLookAheadDays = 366
+
+/** The latest date Today opens: a year ahead of the real today. */
+export function latestTodayDate(todayDate: string) {
+  const date = new Date(`${todayDate}T12:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + todayLookAheadDays)
+  return date.toISOString().slice(0, 10)
+}
+
+/**
+ * The day Today shows: the requested date when it is a real day from the
+ * past up to a year ahead, so upcoming tasks have a home; else today.
+ */
 export function resolveTodayDate(
   requestedDate: string | undefined,
   todayDate: string,
   timeZone: string,
 ) {
   return requestedDate &&
-    requestedDate <= todayDate &&
+    requestedDate <= latestTodayDate(todayDate) &&
     getLocalDayWindow(requestedDate, timeZone)
     ? requestedDate
     : todayDate

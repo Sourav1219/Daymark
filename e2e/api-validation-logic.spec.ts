@@ -163,7 +163,10 @@ test.describe("Phase 5 — API, Input Validation & Business-Logic Audit", () => 
       has: page.getByRole("button", { name: "Create Task" }),
     })
     await createForm.getByLabel("Task title").fill(taskTitle)
-    await createForm.getByRole("button", { name: "Today · 2 hours" }).click()
+    await createForm
+      .getByRole("group", { name: "Day" })
+      .getByRole("button", { name: "Today", exact: true })
+      .click()
     await createForm.getByRole("button", { name: "Create Task" }).click()
 
     // 3.2 Follow the "Continue" CTA on TaskCreatedPopup to /today
@@ -183,7 +186,7 @@ test.describe("Phase 5 — API, Input Validation & Business-Logic Audit", () => 
       .filter({ hasText: taskTitle })
     await expect(completionDialog).toBeVisible({ timeout: 15_000 })
     await completionDialog
-      .getByRole("button", { name: /Keep going|Continue/iu })
+      .getByRole("button", { name: /Done|Continue/iu })
       .click()
     await expect(task).toHaveAttribute("data-status", "completed", {
       timeout: 15_000,

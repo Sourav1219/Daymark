@@ -1,0 +1,73 @@
+.icon {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  inline-size: var(--brand-icon-size);
+  block-size: var(--brand-icon-size);
+  overflow: hidden;
+  border-radius: 25%;
+  background: linear-gradient(145deg, #263d96 0%, #18265f 48%, #101733 100%);
+  box-shadow: inset 0 0 0 1px rgb(209 224 255 / 18%);
+  vertical-align: middle;
+}
+
+.icon::before,
+.icon::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.icon::before {
+  background: linear-gradient(146deg, #f3f9ff 24%, #c3d8ff 47%, #829cff 76%);
+  clip-path: polygon(
+    18% 37%,
+    25% 26%,
+    27% 24%,
+    72% 24%,
+    74% 25%,
+    73% 27%,
+    68% 36%,
+    65% 38%,
+    53% 38%,
+    46% 59%,
+    56% 65%,
+    73% 47%,
+    77% 45%,
+    85% 45%,
+    61% 76%,
+    58% 78%,
+    54% 78%,
+    35% 67%,
+    33% 64%,
+    33% 61%,
+    40% 38%,
+    18% 38%
+  );
+}
+
+.icon::after {
+  background: linear-gradient(150deg, #dcf5ff 41%, #86caff 78%);
+  clip-path: polygon(
+    56% 65%,
+    73% 47%,
+    77% 45%,
+    85% 45%,
+    61% 76%,
+    58% 78%,
+    54% 78%
+  );
+}
+
+.lockup {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.42em;
+  font-family: var(--font-nunito, system-ui), sans-serif;
+  font-size: calc(var(--brand-icon-size) * 0.74);
+  font-weight: 900;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}

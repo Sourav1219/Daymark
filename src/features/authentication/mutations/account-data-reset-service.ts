@@ -21,9 +21,16 @@ import {
   xpLedger,
 } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
+import { queueAttachmentErasures } from "@/features/attachments/mutations/attachment-erasure-service"
+import { calculateTimerElapsedMs } from "@/features/timer/domain/timer"
+import { leaveGroupStudyForTimer } from "@/features/timer/mutations/group-study-mutation-service"
+import { findActiveGroupStudyParticipant } from "@/features/timer/repositories/group-study-repository"
+import { findActiveTimerSessionRecord } from "@/features/timer/repositories/timer-repository"
+import { lockWorkspaceForMutation } from "@/features/workspaces/infrastructure/workspace-access-repository"
 
 export type AccountDataResetSummary = Readonly<{
   attachmentKeys: readonly string[]
+  changedGroupRoomIds: readonly string[]
 }>
 
 /**
@@ -39,17 +46,36 @@ export async function resetUserContentData(
   access: AccessContext,
 ): Promise<AccountDataResetSummary> {
   return database.transaction(async (transaction) => {
-    const attachmentRows = await transaction
-      .select({ storageKey: attachments.storageKey })
-      .from(attachments)
-      .where(eq(attachments.workspaceId, access.workspaceId))
+    if (!(await lockWorkspaceForMutation(transaction, access))) {
+      throw new Error("Personal workspace access is no longer active")
+    }
 
     // Closing rooms hosted from the personal workspace cascades their room
     // activity. Remove the user's participation in rooms hosted elsewhere
     // before deleting the timer records pinned by those participation rows.
-    await transaction
+    const deletedRooms = await transaction
       .delete(groupStudySessions)
       .where(eq(groupStudySessions.workspaceId, access.workspaceId))
+      .returning({ id: groupStudySessions.id })
+    const changedGroupRoomIds = deletedRooms.map(({ id }) => id)
+
+    const participant = await findActiveGroupStudyParticipant(
+      transaction,
+      access,
+    )
+    if (participant) {
+      const timer = await findActiveTimerSessionRecord(transaction, access)
+      const now = new Date()
+      await leaveGroupStudyForTimer(transaction, access, {
+        now,
+        timerElapsedMs:
+          timer && timer.id === participant.timerSessionId
+            ? calculateTimerElapsedMs({ ...timer, nowMs: now.getTime() })
+            : 0,
+        timerSessionId: participant.timerSessionId,
+      })
+      changedGroupRoomIds.push(participant.groupSessionId)
+    }
     await transaction
       .delete(groupStudyJoinRequests)
       .where(eq(groupStudyJoinRequests.userId, access.userId))
@@ -71,9 +97,14 @@ export async function resetUserContentData(
       .delete(reminders)
       .where(eq(reminders.workspaceId, access.workspaceId))
 
-    await transaction
+    const attachmentRows = await transaction
       .delete(attachments)
       .where(eq(attachments.workspaceId, access.workspaceId))
+      .returning({
+        storageKey: attachments.storageKey,
+        uploadExpiresAt: attachments.uploadExpiresAt,
+      })
+    await queueAttachmentErasures(transaction, attachmentRows)
 
     // Ledger entries pin both activity events and quests, so progression is
     // removed before workspace content. Re-seed the owner's zeroed projection
@@ -108,6 +139,7 @@ export async function resetUserContentData(
 
     return {
       attachmentKeys: attachmentRows.map((row) => row.storageKey),
+      changedGroupRoomIds,
     }
   })
 }

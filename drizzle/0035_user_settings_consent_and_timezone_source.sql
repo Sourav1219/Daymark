@@ -1,0 +1,2 @@
+ALTER TABLE "user_settings" ADD COLUMN "email_reminders_consent_changed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "user_settings" ADD COLUMN "timezone_set_manually_at" timestamp with time zone;

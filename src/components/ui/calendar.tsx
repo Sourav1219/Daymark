@@ -69,7 +69,7 @@ function Calendar({
         ),
         week: cn("mt-1 flex w-full", defaults.week),
         weekday: cn(
-          "flex-1 text-[0.68rem] font-black tracking-[0.08em] text-muted-foreground uppercase select-none",
+          "flex-1 text-xs font-black tracking-[0.08em] text-muted-foreground uppercase select-none",
           defaults.weekday,
         ),
         weekdays: cn("flex", defaults.weekdays),

@@ -21,6 +21,8 @@ import {
   getOfflineStorageStatus,
   listOfflineMutations,
   lockPrivateOfflineData,
+  protectOfflineChanges,
+  parkOfflineChanges,
   markOfflineMutationConflict,
   offlineDatabaseName,
   queueOfflineMutation,
@@ -125,7 +127,50 @@ describe("private offline IndexedDB", () => {
 
     const state = await readOfflineQuestState()
     expect(state?.pendingCount).toBe(2)
+    expect(
+      state?.queuedCreationIds.has(createMutation.optimisticQuest.id),
+    ).toBe(true)
     expect(state?.quests.map(({ title }) => title)).toEqual(["Queued Quest"])
+  })
+
+  it("applies offline changes in replay order, including reopening and priority", async () => {
+    const task = quest()
+    await cacheOfflineQuests(scope, [task])
+    const common = {
+      conflict: null,
+      scopeKey: scope.key,
+      status: "pending",
+      workspaceId: scope.workspaceId,
+      payload: {
+        questId: task.id,
+        expectedVersion: task.version,
+        title: task.title,
+      },
+    } as const
+    await queueOfflineMutation({
+      ...common,
+      type: "reopen",
+      createdAt: "2026-08-09T10:02:00Z",
+      id: "a",
+    })
+    await queueOfflineMutation({
+      ...common,
+      type: "complete",
+      createdAt: "2026-08-09T10:01:00Z",
+      id: "z",
+    })
+    await queueOfflineMutation({
+      ...common,
+      type: "classify",
+      createdAt: "2026-08-09T10:03:00Z",
+      id: "b",
+      payload: { ...common.payload, priority: "critical" },
+    })
+    expect((await readOfflineFullState())?.quests[0]).toMatchObject({
+      id: task.id,
+      status: "open",
+      priority: "critical",
+    })
   })
 
   it("retains conflicts until the user accepts or retries a server version", async () => {
@@ -229,8 +274,27 @@ describe("private offline IndexedDB", () => {
 
   it("deletes all private data during logout", async () => {
     await cacheOfflineQuests(scope, [quest()])
-    await clearPrivateOfflineData()
-    expect(await readOfflineQuestState()).toBeNull()
+    const otherTab = await openDB(offlineDatabaseName)
+    try {
+      await clearPrivateOfflineData()
+      expect(await otherTab.count("snapshots")).toBe(0)
+      expect(await readOfflineQuestState()).toBeNull()
+    } finally {
+      otherTab.close()
+    }
+  })
+
+  it("keeps workspace and visited-day tasks when another day is empty", async () => {
+    await cacheOfflineQuests(scope, [quest()])
+    const scheduled = quest({ id: "future-task", title: "Plan tomorrow" })
+    await cacheOfflineQuests(scope, [scheduled], undefined, "2026-08-21")
+    await cacheOfflineQuests(scope, [], undefined, "2026-08-22")
+    const titles = (await readOfflineQuestState())?.quests.map(
+      ({ title }) => title,
+    )
+    expect(titles).toEqual(
+      expect.arrayContaining(["Cached Quest", "Plan tomorrow"]),
+    )
   })
 
   it("requires the local passcode after the offline store is locked", async () => {
@@ -247,6 +311,88 @@ describe("private offline IndexedDB", () => {
     expect((await readOfflineQuestState())?.quests[0]?.title).toBe(
       "Cached Quest",
     )
+  })
+
+  it("locks queued edits on session expiry and restores them only after unlocking", async () => {
+    await queueOfflineMutation({
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      type: "delete",
+      status: "pending",
+      scopeKey: scope.key,
+      workspaceId: scope.workspaceId,
+      conflict: null,
+      payload: {
+        questId: crypto.randomUUID(),
+        expectedVersion: 1,
+        title: "Draft",
+      },
+    })
+    await protectOfflineChanges()
+    expect(await listOfflineMutations(scope.key)).toEqual([])
+    expect(await unlockPrivateOfflineData("offline-passcode")).toBe(true)
+    expect(await listOfflineMutations(scope.key)).toHaveLength(1)
+  })
+
+  it("isolates locked pending and conflicted work across logout and another account's storage reset", async () => {
+    const other = {
+      ...scope,
+      key: "user-b:workspace-b",
+      userId: "user-b",
+      workspaceId: "workspace-b",
+    }
+    const task = quest()
+    await cacheOfflineQuests(scope, [task])
+    for (const status of ["pending", "conflict"] as const)
+      await queueOfflineMutation({
+        type: "complete",
+        status,
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        scopeKey: scope.key,
+        workspaceId: scope.workspaceId,
+        payload: {
+          questId: task.id,
+          title: "Private draft",
+          expectedVersion: task.version,
+        },
+        conflict:
+          status === "pending"
+            ? null
+            : { message: "Private conflict", serverQuest: null },
+      })
+    lockPrivateOfflineData()
+    await parkOfflineChanges()
+    expect(await unlockPrivateOfflineData("offline-passcode")).toBe(false)
+    const raw = await openDB(offlineDatabaseName)
+    expect(await raw.count("snapshots")).toBe(0)
+    expect(await raw.count("mutations")).toBe(0)
+    expect(JSON.stringify(await raw.getAll("meta"))).not.toContain("Private")
+    expect(JSON.stringify(await raw.getAll("meta"))).not.toContain(scope.key)
+    raw.close()
+    await setActiveOfflineScope(other)
+    await enablePrivateOfflineData("second-passcode", other.key)
+    await setActiveOfflineScope(other)
+    expect(await listOfflineMutations(scope.key)).toEqual([])
+    await clearPrivateOfflineData()
+    await setActiveOfflineScope(scope)
+    expect(await getOfflineStorageStatus()).toEqual({
+      enabled: true,
+      locked: true,
+    })
+    expect(await listOfflineMutations(scope.key)).toEqual([])
+    expect(await unlockPrivateOfflineData("offline-passcode", other.key)).toBe(
+      false,
+    )
+    expect(await unlockPrivateOfflineData("second-passcode", scope.key)).toBe(
+      false,
+    )
+    expect(await unlockPrivateOfflineData("offline-passcode", scope.key)).toBe(
+      true,
+    )
+    expect(
+      (await listOfflineMutations(scope.key)).map((m) => m.status).sort(),
+    ).toEqual(["conflict", "pending"])
   })
 
   it("expires stale snapshots", async () => {

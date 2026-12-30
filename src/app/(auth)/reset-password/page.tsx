@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 
+import "@/app/styles/sign-in-register-forms.css"
 import { PasswordResetForm } from "@/features/authentication/ui/password-reset-form"
 import { isPasswordResetTokenActive } from "@/features/authentication/repositories/password-reset-repository"
 

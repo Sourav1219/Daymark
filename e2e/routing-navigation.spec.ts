@@ -14,15 +14,14 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
     })
 
     const publicRoutes = [
-      { path: "/about", headingText: "About" },
+      { path: "/about", headingText: "About Traketo" },
       { path: "/contact", headingText: "Contact" },
       { path: "/terms", headingText: "Terms" },
       { path: "/privacy", headingText: "Privacy" },
       { path: "/privacy/policy", headingText: "Policy" },
       { path: "/privacy/inventory", headingText: "Inventory" },
       { path: "/privacy/consent", headingText: "Consent" },
-      { path: "/privacy/rights", headingText: "Rights" },
-      { path: "/privacy/nominee", headingText: "Nominee" },
+      { path: "/privacy/rights", headingText: "Privacy requests" },
       { path: "/~offline", headingText: "Offline" },
     ]
 
@@ -32,14 +31,24 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
       expect(res?.status()).toBeLessThan(400)
 
       // Verify page is not a blank screen
-      const bodyText = await page.innerText("body")
-      expect(bodyText.trim().length).toBeGreaterThan(50)
+      const heading = page.getByRole("heading", {
+        level: 1,
+        name: new RegExp(route.headingText, "i"),
+      })
+      await expect(heading).toBeVisible()
 
       // Refresh
       await page.reload({ waitUntil: "domcontentloaded" })
-      const bodyAfterReload = await page.innerText("body")
-      expect(bodyAfterReload.trim().length).toBeGreaterThan(50)
+      await expect(heading).toBeVisible()
     }
+
+    await page.goto("/privacy/policy")
+    await page.getByRole("link", { name: "Data Inventory" }).click()
+    await expect(page).toHaveURL(/\/privacy\/inventory$/u)
+    await page.reload()
+    await expect(
+      page.getByRole("link", { name: "Data Inventory" }),
+    ).toHaveAttribute("aria-current", "page")
 
     // Test browser back and forward history
     await page.goto("/about", { waitUntil: "domcontentloaded" })
@@ -63,15 +72,22 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
   test("2. Auth Pages: Direct Open, Dynamic Query Params, Session Expired Messaging", async ({
     page,
   }) => {
-    // /sign-in welcome mode
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    // /sign-in first visit: the intro, with sign-in one tap away
     await page.goto("/sign-in", { waitUntil: "domcontentloaded" })
     expect((await page.title()).toLowerCase()).toContain("sign in")
-    await expect(
-      page.getByRole("button", { name: "Get started" }),
-    ).toBeVisible()
+    await expect(page.getByRole("button", { name: "Skip" })).toBeVisible()
     await expect(
       page.getByRole("button", { name: "I already have an account" }),
     ).toBeVisible()
+    // Skipping the intro opens the sign-up sheet. Retry until the page has
+    // hydrated: a tap before React attaches its handlers does nothing.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Skip" }).click({ timeout: 2_000 })
+      await expect(
+        page.getByRole("heading", { name: "Create your account" }),
+      ).toBeVisible({ timeout: 2_000 })
+    }).toPass({ timeout: 20_000 })
 
     // /sign-in login mode
     await page.goto("/sign-in?mode=login", { waitUntil: "domcontentloaded" })
@@ -80,9 +96,7 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
 
     // /sign-up
     await page.goto("/sign-up", { waitUntil: "domcontentloaded" })
-    expect(
-      await page.locator("input[name='name'], input[id='name']").count(),
-    ).toBeGreaterThan(0)
+    await expect(page.getByLabel("Name", { exact: true })).toBeVisible()
 
     // /forgot-password
     await page.goto("/forgot-password", { waitUntil: "domcontentloaded" })
@@ -103,7 +117,7 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
       waitUntil: "domcontentloaded",
     })
     expect((await page.innerText("body")).toLowerCase()).toContain(
-      "session ended",
+      "session expired",
     )
 
     // /sign-out?reason=deleted
@@ -119,7 +133,7 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
     expect(page.url()).toContain("/sign-out")
     expect(page.url()).toContain("reason=expired")
     expect((await page.innerText("body")).toLowerCase()).toContain(
-      "session ended",
+      "session expired",
     )
 
     // /unauthorized redirect
@@ -140,6 +154,9 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
     await homeLink.click()
     await page.waitForURL("**/sign-in*")
     expect(page.url()).toContain("/sign-in")
+
+    const retired = await page.goto("/privacy/nominee")
+    expect(retired?.status()).toBe(404)
   })
 
   test("4. Protected Route Guards: Bypassed Direct Navigation Prevention", async ({
@@ -178,13 +195,15 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fapp$/u)
 
     // Switch to sign-up mode and register
-    await page.getByRole("button", { name: "Get started" }).click()
+    await page.getByRole("button", { name: "Sign up with email" }).click()
     await page.getByLabel("Name").fill("Audit Lead")
     await page.getByLabel("Email").fill(email)
     await page.getByLabel("Password", { exact: true }).fill(password)
     await page.locator("#termsAccepted").check()
     await page.locator("#privacyNoticeAcknowledged").check()
-    await page.getByRole("button", { name: "Create" }).click()
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click()
     await completeEmailVerification(page)
 
     // Expect entrance into Today
@@ -222,18 +241,15 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
     const settingsBody = await page.innerText("body")
     expect(settingsBody).toContain("Reminder")
 
-    // Verify Profile page contains Settings link and navigate through it by expanding accordion
     await page.goto("/profile")
-    await page.waitForLoadState("networkidle")
-    const helpSummary = page.locator(".profile-help-settings__trigger")
-    await expect(helpSummary).toBeVisible()
-    await helpSummary.click()
+    await expect(page.getByRole("region", { name: "Tasks" })).toHaveCount(0)
 
-    const settingsLink = page.locator("a[href='/settings']")
-    await expect(settingsLink).toBeVisible()
-    await settingsLink.click()
-    await page.waitForURL("**/settings*")
-    expect(page.url()).toContain("/settings")
+    await page.waitForLoadState("networkidle")
+    await page.getByRole("button", { name: /^Time zone/u }).click()
+    await expect(page.getByRole("dialog", { name: "Time zone" })).toBeVisible()
+    await expect(
+      page.getByRole("button", { name: "Save time zone" }),
+    ).toBeVisible()
 
     // Test forbidden workspace boundary
     await page.goto(`/app/workspaces/${randomUUID()}`)
@@ -242,14 +258,19 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
         name: "This workspace is outside your access boundary.",
       }),
     ).toBeVisible()
+    await page.getByRole("link", { name: "Return to your tasks" }).click()
+    await expect(page).toHaveURL(/\/today$/u)
 
     // Test Browser Back and Forward in authenticated state
-    const timerLink = page.locator("a[href='/timer']").first()
+    const navigation = page.getByRole("navigation", {
+      name: "Primary navigation",
+    })
+    const timerLink = navigation.getByRole("link", { name: /^Timer/u })
     await timerLink.click()
     await page.waitForURL("**/timer*")
     expect(page.url()).toContain("/timer")
 
-    const todayLink = page.locator("a[href='/today']").first()
+    const todayLink = navigation.getByRole("link", { name: /^Home/u })
     await todayLink.click()
     await page.waitForURL("**/today*")
     expect(page.url()).toContain("/today")
@@ -264,7 +285,7 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
 
     // Logout
     await page.getByRole("link", { name: "Profile" }).click()
-    await page.getByRole("button", { name: "Log out" }).click()
+    await page.getByRole("button", { name: "Sign out" }).click()
     await expect(page).toHaveURL(/\/sign-out\?next=%2Ftoday$/u)
   })
 })

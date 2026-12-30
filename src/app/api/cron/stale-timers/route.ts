@@ -2,8 +2,9 @@ import { NextResponse } from "next/server"
 
 import { getDatabase } from "@/db/client"
 import { timerSessions } from "@/db/schema"
-import { eq, and, lte } from "drizzle-orm"
+import { eq, and, lte, sql } from "drizzle-orm"
 import { calculateTimerElapsedMs } from "@/features/timer/domain/timer"
+import { closeTimerFocusInterval } from "@/features/timer/repositories/timer-repository"
 import { authorizeCronRequest } from "@/app/api/cron/cron-auth"
 import { logger } from "@/lib/observability/logger"
 import { observeCronOutcome } from "@/lib/observability/metrics"
@@ -81,6 +82,8 @@ async function capStaleTimers() {
       and(
         eq(timerSessions.status, "running"),
         lte(timerSessions.lastStartedAt, cutoff),
+        // Group timers must close together with their membership and host transfer.
+        sql`not exists (select 1 from group_study_participants p where p.timer_session_id = "timer_sessions"."id" and p.left_at is null)`,
       ),
     )
     .limit(MAX_TIMERS_PER_RUN)
@@ -102,6 +105,7 @@ async function capStaleTimers() {
 
       const cappedMs = Math.min(elapsedMs, MAX_TIMER_DURATION_MS)
       const currentRunMs = Math.max(0, cappedMs - timer.accumulatedMs)
+      const endedAt = new Date(timer.lastStartedAt.getTime() + currentRunMs)
 
       const [updated] = await database
         .update(timerSessions)
@@ -109,7 +113,11 @@ async function capStaleTimers() {
           // calculateTimerElapsedMs already includes accumulatedMs. Persist the
           // capped total directly instead of adding the prior elapsed time again.
           accumulatedMs: cappedMs,
-          endedAt: new Date(timer.lastStartedAt.getTime() + currentRunMs),
+          endedAt,
+          focusIntervals:
+            timer.accumulatedMs > cappedMs
+              ? null
+              : closeTimerFocusInterval(endedAt),
           // The lifecycle CHECK requires completed rows to carry an endedAt and
           // a NULL lastStartedAt; leaving it set fails the constraint and aborts
           // the whole run, so no timer would ever be capped.

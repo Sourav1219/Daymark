@@ -192,7 +192,9 @@ function ReminderRow({
             · {reminder.channel === "email" ? "Email + in app" : "In app"}
           </p>
         </div>
-        <Badge variant="outline">{reminder.status}</Badge>
+        <Badge variant="outline">
+          {reminder.held ? "On hold" : reminder.status}
+        </Badge>
       </div>
 
       {editable ? (
@@ -212,7 +214,14 @@ function ReminderRow({
               emailDeliveryEnabled={emailDeliveryEnabled}
               idPrefix={`edit-reminder-${reminder.id}`}
               questId={reminder.questId}
-              quests={quests}
+              quests={
+                quests.some((task) => task.id === reminder.questId)
+                  ? quests
+                  : [
+                      { id: reminder.questId, title: reminder.questTitle },
+                      ...quests,
+                    ]
+              }
               remindAt={reminder.remindAt}
               timezone={timezone}
             />

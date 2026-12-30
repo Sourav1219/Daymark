@@ -1,7 +1,18 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { CalendarDays, Clock3, RotateCcw } from "lucide-react"
+import { adjustTaskSchedule } from "@/features/quests/domain/task-schedule"
+import { useEffect, useState, type ReactNode } from "react"
+import {
+  CalendarDays,
+  ChevronDown,
+  Clock3,
+  Flag,
+  PencilLine,
+  Repeat2,
+  RotateCcw,
+  StickyNote,
+  Tag,
+} from "lucide-react"
 
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
@@ -14,12 +25,12 @@ import {
 import { QuestRecurrenceFields } from "@/features/quests/components/quest-recurrence-fields"
 import { QuestDatePicker } from "@/features/quests/components/quest-date-picker"
 import { QuestTimePicker } from "@/features/quests/components/quest-time-picker"
+import { QuestWhenField } from "@/features/quests/components/quest-when-field"
 import {
   addDaysToLocalDate,
   addMinutesToLocalTime,
   defaultTimezone,
   formatZonedLocalInput,
-  parseZonedLocalDateTime,
   timezoneAbbreviation,
 } from "@/features/reminders/domain/timezone"
 
@@ -44,9 +55,13 @@ type QuestFormFieldsProps = Readonly<{
     taskType?: TaskType | undefined
     title: string
   }>
+  /** Custom type names already in use, offered under the Custom field. */
+  customTypes?: readonly string[] | undefined
   fieldErrors?: Readonly<Record<string, readonly string[]>> | undefined
   gates?: readonly QuestGateOption[] | undefined
   idPrefix: string
+  initialDate?: string | undefined
+  inSheet?: boolean
   timezone?: string | undefined
   variant?: "create" | "default" | undefined
 }>
@@ -84,10 +99,13 @@ function FieldError({
 }
 
 export function QuestFormFields({
+  customTypes = [],
   defaults,
   fieldErrors,
   gates,
   idPrefix,
+  initialDate,
+  inSheet = false,
   timezone = defaultTimezone,
   variant = "default",
 }: QuestFormFieldsProps) {
@@ -131,6 +149,9 @@ export function QuestFormFields({
     dueAt: formatZonedLocalInput(defaults?.dueAt, timezone),
     startAt: formatZonedLocalInput(defaults?.startAt, timezone),
   }))
+  const [priority, setPriority] = useState<QuestPriority>(
+    () => defaults?.priority ?? "medium",
+  )
   const [selectedType, setSelectedType] = useState<TaskType | undefined>(
     () => defaults?.taskType,
   )
@@ -202,41 +223,7 @@ export function QuestFormFields({
           : requested
 
       const nextValue = date ? `${date}T${time}` : ""
-      const next = { ...current, [key]: nextValue }
-
-      // If startAt moves to or past dueAt, push dueAt forward
-      if (
-        key === "startAt" &&
-        nextValue &&
-        current.dueAt &&
-        current.dueAt <= nextValue
-      ) {
-        const shiftedDue = parseZonedLocalDateTime(nextValue, timezone)
-        if (shiftedDue) {
-          next.dueAt = formatZonedLocalInput(
-            new Date(shiftedDue.getTime() + 60 * 60_000),
-            timezone,
-          )
-        }
-      }
-
-      // If dueAt moves to or before startAt, push dueAt forward
-      if (
-        key === "dueAt" &&
-        nextValue &&
-        current.startAt &&
-        nextValue <= current.startAt
-      ) {
-        const shiftedDue = parseZonedLocalDateTime(current.startAt, timezone)
-        if (shiftedDue) {
-          next.dueAt = formatZonedLocalInput(
-            new Date(shiftedDue.getTime() + 60 * 60_000),
-            timezone,
-          )
-        }
-      }
-
-      return next
+      return adjustTaskSchedule({ ...current, [key]: nextValue }, timezone)
     })
   }
 
@@ -266,6 +253,48 @@ export function QuestFormFields({
     </div>
   ) : null
 
+  const customTypeField =
+    selectedType === "custom" ? (
+      <div className="quest-classification__custom-input-wrap">
+        <Input
+          aria-describedby={
+            fieldErrors?.customType ? customTypeErrorId : undefined
+          }
+          aria-invalid={Boolean(fieldErrors?.customType)}
+          autoComplete="off"
+          className="h-8 text-xs"
+          maxLength={64}
+          name="customType"
+          onChange={(e) => setCustomTypeValue(e.target.value)}
+          placeholder="Enter custom task type…"
+          required
+          value={customTypeValue}
+        />
+        <FieldError errors={fieldErrors?.customType} id={customTypeErrorId} />
+        {customTypes.length ? (
+          <div
+            aria-label="Used before"
+            className="quest-custom-suggestions"
+            role="group"
+          >
+            <span aria-hidden="true">Used before:</span>
+            {customTypes.slice(0, 6).map((name) => (
+              <button
+                aria-pressed={customTypeValue.trim() === name}
+                key={name}
+                onClick={() => setCustomTypeValue(name)}
+                type="button"
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    ) : (
+      <input name="customType" type="hidden" value="" />
+    )
+
   return (
     <div className={createMode ? "quest-fields" : "grid gap-4"}>
       {defaults?.parentTaskId ? (
@@ -277,6 +306,7 @@ export function QuestFormFields({
       ) : null}
       <div className={createMode ? "quest-fields__title" : "grid gap-2"}>
         <Label htmlFor={`${idPrefix}-title`}>Task title</Label>
+        {inSheet ? <PencilLine aria-hidden="true" size={18} /> : null}
         <Input
           aria-describedby={fieldErrors?.title ? titleErrorId : undefined}
           aria-invalid={Boolean(fieldErrors?.title)}
@@ -285,7 +315,9 @@ export function QuestFormFields({
           id={`${idPrefix}-title`}
           maxLength={160}
           name="title"
-          placeholder="Name the outcome you want"
+          placeholder={
+            createMode ? "What needs doing?" : "Name the outcome you want"
+          }
           required
         />
         <FieldError errors={fieldErrors?.title} id={titleErrorId} />
@@ -293,6 +325,7 @@ export function QuestFormFields({
 
       <div className={createMode ? "quest-fields__description" : "grid gap-2"}>
         <Label htmlFor={`${idPrefix}-description`}>Description</Label>
+        {inSheet ? <StickyNote aria-hidden="true" size={17} /> : null}
         <textarea
           aria-describedby={
             fieldErrors?.description ? descriptionErrorId : undefined
@@ -303,32 +336,17 @@ export function QuestFormFields({
           id={`${idPrefix}-description`}
           maxLength={5_000}
           name="description"
-          placeholder="Add notes, context, or the first step…"
+          placeholder={
+            createMode
+              ? "Notes (optional)"
+              : "Add notes, context, or the first step…"
+          }
         />
         <FieldError errors={fieldErrors?.description} id={descriptionErrorId} />
       </div>
 
       <div className={createMode ? "quest-fields__planning" : "grid gap-4"}>
-        {createMode ? (
-          <fieldset className="quest-priority">
-            <legend>Priority</legend>
-            <div className="quest-priority__options">
-              {priorities.map((priority) => (
-                <label key={priority.value}>
-                  <input
-                    defaultChecked={
-                      (defaults?.priority ?? "medium") === priority.value
-                    }
-                    name="priority"
-                    type="radio"
-                    value={priority.value}
-                  />
-                  <span data-priority={priority.value}>{priority.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : (
+        {createMode ? null : (
           <div className="grid gap-2">
             <Label htmlFor={`${idPrefix}-priority`}>Priority</Label>
             <select
@@ -351,207 +369,270 @@ export function QuestFormFields({
         )}
         <FieldError errors={fieldErrors?.priority} id={priorityErrorId} />
 
-        <fieldset className="quest-classification-field">
-          <legend>Task type</legend>
-          <div className="quest-classification__options quest-classification__options--type">
-            {taskTypes.map((type) => (
-              <label key={type}>
-                <input
-                  checked={selectedType === type}
-                  name="taskType"
-                  onChange={() => setSelectedType(type)}
-                  type="radio"
-                  value={type}
-                />
-                <span data-type={type}>{typeLabels[type]}</span>
-              </label>
-            ))}
-          </div>
-          {selectedType === "custom" ? (
-            <div className="quest-classification__custom-input-wrap">
-              <Input
-                aria-describedby={
-                  fieldErrors?.customType ? customTypeErrorId : undefined
+        {createMode ? null : (
+          <fieldset className="quest-classification-field">
+            <legend>Task type</legend>
+            <div className="quest-classification__options quest-classification__options--type">
+              {taskTypes.map((type) => {
+                // Picked Custom with a name: the segment shows that name.
+                const customName =
+                  type === "custom" && selectedType === "custom"
+                    ? customTypeValue.trim()
+                    : ""
+                return (
+                  <label key={type}>
+                    <input
+                      aria-label={
+                        customName ? `Custom: ${customName}` : undefined
+                      }
+                      checked={selectedType === type}
+                      name="taskType"
+                      onChange={() => setSelectedType(type)}
+                      type="radio"
+                      value={type}
+                    />
+                    <span data-type={type} title={customName || undefined}>
+                      {customName || typeLabels[type]}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+            {customTypeField}
+          </fieldset>
+        )}
+
+        {createMode ? (
+          <>
+            <QuestWhenField
+              errors={fieldErrors?.startAt ?? fieldErrors?.dueAt}
+              idPrefix={idPrefix}
+              initialDate={initialDate}
+              inSheet={inSheet}
+              timezone={timezone}
+            />
+            {/* Priority and Type, compact and side by side under When. */}
+            <div className="quest-pair">
+              <CompactSelect
+                display={
+                  <span data-priority={priority}>
+                    {inSheet ? <Flag aria-hidden="true" size={15} /> : null}
+                    {priorities.find((item) => item.value === priority)
+                      ?.label ?? "Medium"}
+                  </span>
                 }
-                aria-invalid={Boolean(fieldErrors?.customType)}
-                autoComplete="off"
-                className="h-8 text-xs"
-                maxLength={64}
-                name="customType"
-                onChange={(e) => setCustomTypeValue(e.target.value)}
-                placeholder="Enter custom task type…"
-                required
-                value={customTypeValue}
-              />
-              <FieldError
-                errors={fieldErrors?.customType}
-                id={customTypeErrorId}
-              />
+                id={`${idPrefix}-priority`}
+                label="Priority"
+                name="priority"
+                onChange={(value) => setPriority(value as QuestPriority)}
+                value={priority}
+              >
+                {priorities.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </CompactSelect>
+              <CompactSelect
+                display={
+                  selectedType ? (
+                    <span data-type={selectedType}>
+                      {(selectedType === "custom" && customTypeValue.trim()) ||
+                        typeLabels[selectedType]}
+                    </span>
+                  ) : (
+                    <span data-empty="">
+                      {inSheet ? <Tag aria-hidden="true" size={15} /> : null}
+                      No type
+                    </span>
+                  )
+                }
+                id={`${idPrefix}-type`}
+                label="Type"
+                name="taskType"
+                onChange={(value) =>
+                  setSelectedType(value ? (value as TaskType) : undefined)
+                }
+                value={selectedType ?? ""}
+              >
+                <option value="">No type</option>
+                {taskTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {typeLabels[type]}
+                  </option>
+                ))}
+              </CompactSelect>
             </div>
-          ) : (
-            <input name="customType" type="hidden" value="" />
-          )}
-        </fieldset>
-
-        <fieldset className="quest-schedule">
-          <div className="quest-schedule__heading">
-            <div>
-              <legend>
-                <CalendarDays aria-hidden="true" />
-                Schedule
-              </legend>
-              <p>Set a time window, or leave the task flexible.</p>
+            <FieldError errors={fieldErrors?.priority} id={priorityErrorId} />
+            {customTypeField}
+          </>
+        ) : (
+          <fieldset className="quest-schedule">
+            <div className="quest-schedule__heading">
+              <div>
+                <legend>
+                  <CalendarDays aria-hidden="true" />
+                  Schedule
+                </legend>
+                <p>Set a time window, or leave the task flexible.</p>
+              </div>
+              <span className="quest-schedule__timezone" title={timezone}>
+                <Clock3 aria-hidden="true" />
+                {zoneLabel}
+              </span>
             </div>
-            <span className="quest-schedule__timezone" title={timezone}>
-              <Clock3 aria-hidden="true" />
-              {zoneLabel}
-            </span>
-          </div>
 
-          <div
-            aria-label="Schedule presets"
-            className="quest-schedule__presets"
-          >
-            <button onClick={() => applySchedulePreset("today")} type="button">
-              Today · 2 hours
-            </button>
-            <button
-              onClick={() => applySchedulePreset("tomorrow")}
-              type="button"
+            <div
+              aria-label="Schedule presets"
+              className="quest-schedule__presets"
             >
-              Tomorrow · 9–5
-            </button>
-            <button onClick={() => applySchedulePreset("clear")} type="button">
-              <RotateCcw aria-hidden="true" />
-              Clear
-            </button>
-          </div>
+              <button
+                onClick={() => applySchedulePreset("today")}
+                type="button"
+              >
+                Today · 2 hours
+              </button>
+              <button
+                onClick={() => applySchedulePreset("tomorrow")}
+                type="button"
+              >
+                Tomorrow · 9–5
+              </button>
+              <button
+                onClick={() => applySchedulePreset("clear")}
+                type="button"
+              >
+                <RotateCcw aria-hidden="true" />
+                Clear
+              </button>
+            </div>
 
-          <div className="quest-schedule__range">
-            {(() => {
-              const startParts = scheduleParts(schedule.startAt)
-              const nextMinuteAfterStart =
-                startParts.date && startParts.time
-                  ? addMinutesToLocalTime(startParts.time, 1)
-                  : undefined
-              const dueMinDate =
-                startParts.date && startParts.time === "23:59"
-                  ? addDaysToLocalDate(startParts.date, 1)
-                  : startParts.date && earliestDate
-                    ? startParts.date < earliestDate
-                      ? earliestDate
-                      : startParts.date
-                    : startParts.date || earliestDate
+            <div className="quest-schedule__range">
+              {(() => {
+                const startParts = scheduleParts(schedule.startAt)
+                const nextMinuteAfterStart =
+                  startParts.date && startParts.time
+                    ? addMinutesToLocalTime(startParts.time, 1)
+                    : undefined
+                const dueMinDate =
+                  startParts.date && startParts.time === "23:59"
+                    ? addDaysToLocalDate(startParts.date, 1)
+                    : startParts.date && earliestDate
+                      ? startParts.date < earliestDate
+                        ? earliestDate
+                        : startParts.date
+                      : startParts.date || earliestDate
 
-              return (
-                [
-                  {
-                    error: fieldErrors?.startAt,
-                    errorId: startErrorId,
-                    key: "startAt",
-                    label: "Starts",
-                  },
-                  {
-                    error: fieldErrors?.dueAt,
-                    errorId: dueErrorId,
-                    key: "dueAt",
-                    label: "Due",
-                  },
-                ] as const
-              ).map((moment) => {
-                const parts = scheduleParts(schedule[moment.key])
-                const labelPrefix = moment.key === "startAt" ? "Start" : "Due"
-                const momentMinDate =
-                  moment.key === "dueAt" ? dueMinDate : earliestDate
-                const momentMinTime =
-                  moment.key === "dueAt"
-                    ? parts.date &&
-                      startParts.date &&
-                      parts.date === startParts.date &&
-                      nextMinuteAfterStart
-                      ? enforceFuture &&
-                        parts.date === earliestDate &&
-                        earliestTime > nextMinuteAfterStart
-                        ? earliestTime
-                        : nextMinuteAfterStart
+                return (
+                  [
+                    {
+                      error: fieldErrors?.startAt,
+                      errorId: startErrorId,
+                      key: "startAt",
+                      label: "Starts",
+                    },
+                    {
+                      error: fieldErrors?.dueAt,
+                      errorId: dueErrorId,
+                      key: "dueAt",
+                      label: "Due",
+                    },
+                  ] as const
+                ).map((moment) => {
+                  const parts = scheduleParts(schedule[moment.key])
+                  const labelPrefix = moment.key === "startAt" ? "Start" : "Due"
+                  const momentMinDate =
+                    moment.key === "dueAt" ? dueMinDate : earliestDate
+                  const momentMinTime =
+                    moment.key === "dueAt"
+                      ? parts.date &&
+                        startParts.date &&
+                        parts.date === startParts.date &&
+                        nextMinuteAfterStart
+                        ? enforceFuture &&
+                          parts.date === earliestDate &&
+                          earliestTime > nextMinuteAfterStart
+                          ? earliestTime
+                          : nextMinuteAfterStart
+                        : enforceFuture && parts.date === earliestDate
+                          ? earliestTime
+                          : undefined
                       : enforceFuture && parts.date === earliestDate
                         ? earliestTime
                         : undefined
-                    : enforceFuture && parts.date === earliestDate
-                      ? earliestTime
+                  const momentMinTimeMessage =
+                    moment.key === "dueAt" &&
+                    parts.date &&
+                    startParts.date &&
+                    parts.date === startParts.date &&
+                    nextMinuteAfterStart
+                      ? "Due time must be after start time."
                       : undefined
-                const momentMinTimeMessage =
-                  moment.key === "dueAt" &&
-                  parts.date &&
-                  startParts.date &&
-                  parts.date === startParts.date &&
-                  nextMinuteAfterStart
-                    ? "Due time must be after start time."
-                    : undefined
 
-                return (
-                  <div className="quest-schedule__moment" key={moment.key}>
-                    <div className="quest-schedule__moment-title">
-                      <span aria-hidden="true" />
-                      <strong>{moment.label}</strong>
-                      <small>{parts.date ? "Scheduled" : "Not set"}</small>
-                    </div>
-
-                    <input
-                      name={moment.key}
-                      type="hidden"
-                      value={schedule[moment.key]}
-                    />
-
-                    <div className="quest-schedule__controls">
-                      <div className="quest-schedule__control">
-                        <Label htmlFor={`${idPrefix}-${moment.key}-date`}>
-                          Date
-                        </Label>
-                        <QuestDatePicker
-                          ariaDescribedby={
-                            moment.error ? moment.errorId : undefined
-                          }
-                          ariaInvalid={Boolean(moment.error)}
-                          ariaLabel={`${labelPrefix} date`}
-                          id={`${idPrefix}-${moment.key}-date`}
-                          minDate={momentMinDate}
-                          onChange={(value) =>
-                            updateSchedule(moment.key, "date", value)
-                          }
-                          value={parts.date}
-                        />
+                  return (
+                    <div className="quest-schedule__moment" key={moment.key}>
+                      <div className="quest-schedule__moment-title">
+                        <span aria-hidden="true" />
+                        <strong>{moment.label}</strong>
+                        <small>{parts.date ? "Scheduled" : "Not set"}</small>
                       </div>
 
-                      <div className="quest-schedule__control">
-                        <Label htmlFor={`${idPrefix}-${moment.key}-time`}>
-                          Time
-                        </Label>
-                        <QuestTimePicker
-                          ariaDescribedby={
-                            moment.error ? moment.errorId : undefined
-                          }
-                          ariaInvalid={Boolean(moment.error)}
-                          ariaLabel={`${labelPrefix} time`}
-                          disabled={!parts.date}
-                          id={`${idPrefix}-${moment.key}-time`}
-                          minTime={momentMinTime}
-                          minTimeMessage={momentMinTimeMessage}
-                          onChange={(value) =>
-                            updateSchedule(moment.key, "time", value)
-                          }
-                          value={parts.time}
-                        />
-                      </div>
-                    </div>
+                      <input
+                        name={moment.key}
+                        type="hidden"
+                        value={schedule[moment.key]}
+                      />
 
-                    <FieldError errors={moment.error} id={moment.errorId} />
-                  </div>
-                )
-              })
-            })()}
-          </div>
-        </fieldset>
+                      <div className="quest-schedule__controls">
+                        <div className="quest-schedule__control">
+                          <Label htmlFor={`${idPrefix}-${moment.key}-date`}>
+                            Date
+                          </Label>
+                          <QuestDatePicker
+                            ariaDescribedby={
+                              moment.error ? moment.errorId : undefined
+                            }
+                            ariaInvalid={Boolean(moment.error)}
+                            ariaLabel={`${labelPrefix} date`}
+                            id={`${idPrefix}-${moment.key}-date`}
+                            minDate={momentMinDate}
+                            onChange={(value) =>
+                              updateSchedule(moment.key, "date", value)
+                            }
+                            value={parts.date}
+                          />
+                        </div>
+
+                        <div className="quest-schedule__control">
+                          <Label htmlFor={`${idPrefix}-${moment.key}-time`}>
+                            Time
+                          </Label>
+                          <QuestTimePicker
+                            ariaDescribedby={
+                              moment.error ? moment.errorId : undefined
+                            }
+                            ariaInvalid={Boolean(moment.error)}
+                            ariaLabel={`${labelPrefix} time`}
+                            disabled={!parts.date}
+                            id={`${idPrefix}-${moment.key}-time`}
+                            minTime={momentMinTime}
+                            minTimeMessage={momentMinTimeMessage}
+                            onChange={(value) =>
+                              updateSchedule(moment.key, "time", value)
+                            }
+                            value={parts.time}
+                          />
+                        </div>
+                      </div>
+
+                      <FieldError errors={moment.error} id={moment.errorId} />
+                    </div>
+                  )
+                })
+              })()}
+            </div>
+          </fieldset>
+        )}
       </div>
 
       {createMode ? (
@@ -562,7 +643,8 @@ export function QuestFormFields({
           <summary>
             <span>More options</span>
             <small>
-              {assignmentFields ? "Repeat and organise" : "Repeat schedule"}
+              {inSheet ? <Repeat2 aria-hidden="true" size={16} /> : null}
+              {assignmentFields ? "Repeat, list" : "Repeat"}
             </small>
           </summary>
           <div className="quest-fields__advanced-body">
@@ -586,6 +668,49 @@ export function QuestFormFields({
           {assignmentFields}
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * A small select that shows its label over the chosen value. The real
+ * native select sits invisibly on top, so phones open their own picker and
+ * keyboards and screen readers get a standard control.
+ */
+export function CompactSelect({
+  children,
+  display,
+  id,
+  label,
+  name,
+  onChange,
+  value,
+}: Readonly<{
+  children: ReactNode
+  display: ReactNode
+  id: string
+  label: string
+  name: string
+  onChange: (value: string) => void
+  value: string
+}>) {
+  return (
+    <div className="quest-select">
+      <label className="quest-select__text" htmlFor={id}>
+        <span className="quest-select__label">{label}</span>
+        <span className="quest-select__value">{display}</span>
+      </label>
+      <ChevronDown aria-hidden="true" className="quest-select__chevron" />
+      <select
+        aria-label={label}
+        className="quest-select__native"
+        id={id}
+        name={name}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        {children}
+      </select>
     </div>
   )
 }

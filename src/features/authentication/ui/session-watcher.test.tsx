@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionWatcher } from "./session-watcher"
 
 const mocks = vi.hoisted(() => ({
-  clearPrivateOfflineData: vi.fn(async () => undefined),
+  protectOfflineChanges: vi.fn(async () => undefined),
   replace: vi.fn(),
 }))
 
@@ -13,12 +13,12 @@ vi.mock("next/navigation", () => ({
 }))
 
 vi.mock("@/features/offline/storage/offline-database", () => ({
-  clearPrivateOfflineData: mocks.clearPrivateOfflineData,
+  protectOfflineChanges: mocks.protectOfflineChanges,
 }))
 
 describe("SessionWatcher", () => {
   beforeEach(() => {
-    mocks.clearPrivateOfflineData.mockClear()
+    mocks.protectOfflineChanges.mockClear()
     mocks.replace.mockClear()
     vi.stubGlobal(
       "fetch",
@@ -42,7 +42,7 @@ describe("SessionWatcher", () => {
       ).toBeInTheDocument()
     })
     expect(mocks.replace).toHaveBeenCalledWith("/sign-out?next=%2F")
-    expect(mocks.clearPrivateOfflineData).toHaveBeenCalledOnce()
+    expect(mocks.protectOfflineChanges).toHaveBeenCalledOnce()
   })
 
   it("rechecks the session periodically without opening an event stream", async () => {

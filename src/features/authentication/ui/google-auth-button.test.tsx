@@ -68,9 +68,13 @@ describe("GoogleAuthButton", () => {
     )
 
     expect(authClient.signIn.social).toHaveBeenCalledWith({
-      callbackURL: "/quests",
+      callbackURL: expect.stringMatching(
+        /^\/quests\?traketoArrival=[a-f0-9-]+$/u,
+      ),
       errorCallbackURL: "/sign-in?authError=google&next=%2Fquests",
-      newUserCallbackURL: "/quests",
+      newUserCallbackURL: expect.stringMatching(
+        /^\/quests\?traketoArrival=[a-f0-9-]+$/u,
+      ),
       provider: "google",
       requestSignUp: false,
     })
@@ -151,7 +155,7 @@ describe("GoogleAuthButton", () => {
     })
   })
 
-  it("directs unknown Google users to register first", () => {
+  it("directs unknown Google users to create an account first", () => {
     render(
       <GoogleAuthButton
         configured
@@ -162,7 +166,7 @@ describe("GoogleAuthButton", () => {
     )
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "No Traketo account exists for that Google email yet. Select Register, then use Sign up with Google first.",
+      "We couldn't find a Traketo account for that Google email. Tap Create an account below, then sign up with Google.",
     )
   })
 
@@ -204,11 +208,15 @@ describe("GoogleAuthButton", () => {
     )
 
     expect(authClient.signIn.social).toHaveBeenCalledWith({
-      callbackURL: "daymark://auth/callback?next=%2Ftoday",
+      callbackURL: expect.stringContaining(
+        "daymark://auth/callback?next=%2Ftoday%3FtraketoArrival%3D",
+      ),
       disableRedirect: true,
       errorCallbackURL:
         "daymark://auth/callback?authError=google&next=%2Ftoday",
-      newUserCallbackURL: "daymark://auth/callback?next=%2Ftoday",
+      newUserCallbackURL: expect.stringContaining(
+        "daymark://auth/callback?next=%2Ftoday%3FtraketoArrival%3D",
+      ),
       provider: "google",
       requestSignUp: false,
     })

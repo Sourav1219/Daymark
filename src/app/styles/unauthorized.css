@@ -154,32 +154,13 @@
 .unauth__wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
   color: #172e50;
-  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
-  font-size: 1.05rem;
-  font-weight: 850;
   text-decoration: none;
   transition: color 0.15s ease;
 }
 
 .unauth__wordmark:hover {
   color: #2f6bf6;
-}
-
-.unauth__diamond {
-  display: inline-block;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 3px solid #3978f4;
-  border-radius: 4px;
-  transform: rotate(45deg);
-  box-shadow: 0 0 0 4px rgba(57, 120, 244, 0.12);
-  transition: transform 0.2s ease;
-}
-
-.unauth__wordmark:hover .unauth__diamond {
-  transform: rotate(135deg);
 }
 
 .unauth__status-pill {
@@ -191,7 +172,7 @@
   border-radius: 999px;
   background: rgba(57, 120, 244, 0.08);
   color: #2563eb;
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -304,7 +285,7 @@
   border-radius: 0.85rem;
   background: rgba(255, 255, 255, 0.9);
   color: #334d6e;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 800;
   box-shadow:
     0 0.75rem 1.75rem -0.75rem rgba(31, 62, 139, 0.35),
@@ -340,7 +321,7 @@
   display: inline-block;
   margin-bottom: 0.4rem;
   color: #3978f4;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -369,7 +350,7 @@
   max-width: 25rem;
   margin: 0 auto;
   color: #5d6f8a;
-  font-size: 0.86rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.52;
   text-wrap: pretty;
@@ -386,7 +367,7 @@
   border-radius: 0.95rem;
   background: rgba(239, 246, 255, 0.7);
   color: #1e3a63;
-  font-size: 0.76rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   backdrop-filter: blur(0.4rem);
 }
@@ -431,7 +412,7 @@
   background: linear-gradient(135deg, #3978f4 0%, #2f6bf6 55%, #6557e6 100%);
   color: #ffffff;
   font-family: var(--font-nunito), var(--font-sans);
-  font-size: 0.95rem;
+  font-size: var(--text-base);
   font-weight: 850;
   letter-spacing: 0.01em;
   text-decoration: none;
@@ -480,7 +461,7 @@
   background: rgba(255, 255, 255, 0.78);
   color: #263c5e;
   font-family: var(--font-nunito), var(--font-sans);
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   font-weight: 800;
   text-decoration: none;
   cursor: pointer;
@@ -510,8 +491,8 @@
 
 .unauth__footer-text {
   margin: 0 0 0.45rem;
-  color: #697b97;
-  font-size: 0.75rem;
+  color: #5c6e8b;
+  font-size: var(--text-xs);
   font-weight: 650;
 }
 
@@ -528,8 +509,8 @@
 
 .unauth__note {
   margin: 0;
-  color: #92a2ba;
-  font-size: 0.65rem;
+  color: #5d6e89;
+  font-size: var(--text-xs);
   line-height: 1.35;
 }
 

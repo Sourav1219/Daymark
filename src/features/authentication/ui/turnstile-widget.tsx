@@ -9,6 +9,9 @@ type TurnstileApi = Readonly<{
     container: HTMLElement,
     options: Readonly<{
       action: string
+      appearance: "always" | "interaction-only"
+      "after-interactive-callback": () => void
+      "before-interactive-callback": () => void
       callback: (token: string) => void
       "error-callback": () => void
       "expired-callback": () => void
@@ -28,12 +31,25 @@ declare global {
 }
 
 type TurnstileWidgetProps = Readonly<{
+  /**
+   * "interaction-only" keeps the widget hidden while Cloudflare checks the
+   * browser silently, and shows it only when a visitor must click it. The
+   * token is required by the server either way.
+   */
+  appearance?: "always" | "interaction-only"
+  /** Called when the check needs (true) or no longer needs (false) a click. */
+  onInteractionChange?: (needed: boolean) => void
+  /** Called when the check cannot load or errors, so callers can stop waiting. */
+  onUnavailable?: () => void
   onVerifiedChange: (verified: boolean) => void
   resetSignal: unknown
   siteKey: string
 }>
 
 export function TurnstileWidget({
+  appearance = "always",
+  onInteractionChange,
+  onUnavailable,
   onVerifiedChange,
   resetSignal,
   siteKey,
@@ -55,6 +71,9 @@ export function TurnstileWidget({
 
     widgetIdRef.current = window.turnstile.render(containerRef.current, {
       action: "authentication",
+      appearance,
+      "after-interactive-callback": () => onInteractionChange?.(false),
+      "before-interactive-callback": () => onInteractionChange?.(true),
       callback: (response) => {
         setUnavailable(false)
         setToken(response)
@@ -63,6 +82,7 @@ export function TurnstileWidget({
       "error-callback": () => {
         setUnavailable(true)
         clearVerification()
+        onUnavailable?.()
       },
       "expired-callback": clearVerification,
       "response-field": false,
@@ -70,7 +90,14 @@ export function TurnstileWidget({
       size: "flexible",
       theme: "auto",
     })
-  }, [clearVerification, onVerifiedChange, siteKey])
+  }, [
+    appearance,
+    clearVerification,
+    onInteractionChange,
+    onUnavailable,
+    onVerifiedChange,
+    siteKey,
+  ])
 
   useEffect(() => {
     if (
@@ -105,6 +132,7 @@ export function TurnstileWidget({
         onError={() => {
           setUnavailable(true)
           clearVerification()
+          onUnavailable?.()
         }}
         onReady={renderWidget}
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"

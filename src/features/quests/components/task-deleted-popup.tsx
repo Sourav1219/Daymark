@@ -2,12 +2,13 @@
 
 import { useEffect } from "react"
 import { createPortal } from "react-dom"
-import { ArrowRight, Check, Sparkles, Trash2 } from "lucide-react"
+import { ArrowRight, Check, Sparkles, Trash2, Undo2 } from "lucide-react"
 
 export type DeletedTaskNotice = Readonly<{
   id: string
   kind: "cancelled" | "missed" | "permanent"
   title: string
+  undo?: () => Promise<void>
 }>
 
 function deletionCopy(kind: DeletedTaskNotice["kind"]) {
@@ -97,6 +98,18 @@ export function TaskDeletedPopup({
         </div>
 
         <div className="task-created-popup__actions">
+          {task.undo && (
+            <button
+              type="button"
+              className="task-created-popup__undo"
+              onClick={() => {
+                onDismiss()
+                void task.undo?.()
+              }}
+            >
+              <Undo2 aria-hidden="true" /> Undo
+            </button>
+          )}
           <button
             autoFocus
             className="task-created-popup__continue"

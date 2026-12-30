@@ -5,10 +5,13 @@ import { completeEmailVerification } from "./helpers/complete-email-verification
 
 test.use({ locale: "en-IN", timezoneId: "Asia/Kolkata" })
 
+/** Seconds shown by the timer: "25:00", "1:05:12" or "+02:14". */
 function clockSeconds(value: string | null) {
-  const clock = value?.match(/\d{2}:\d{2}:\d{2}/u)?.[0] ?? "00:00:00"
-  const [hours = 0, minutes = 0, seconds = 0] = clock.split(":").map(Number)
-  return hours * 3600 + minutes * 60 + seconds
+  const clock = value?.match(/\d{1,2}(?::\d{2}){1,2}/u)?.[0] ?? "00:00"
+  return clock
+    .split(":")
+    .map(Number)
+    .reduce((total, part) => total * 60 + part, 0)
 }
 
 test("room code entry keeps an iOS-safe font size without viewport zoom", async ({
@@ -36,7 +39,7 @@ test("room code entry keeps an iOS-safe font size without viewport zoom", async 
   expect(fontSize).toBeGreaterThanOrEqual(16)
 })
 
-test("runs, pauses, resumes, edits, isolates history, and stops on close", async ({
+test("runs, pauses, resumes, edits, isolates history, and pauses on close", async ({
   context,
   page,
 }) => {
@@ -62,12 +65,11 @@ test("runs, pauses, resumes, edits, isolates history, and stops on close", async
     .getByRole("link")
   await expect(primaryLinks).toHaveText([
     "Home",
-    "Tasks",
     "Timer",
     "Progress",
     "Profile",
   ])
-  await page.getByRole("link", { name: "Timer" }).click()
+  await page.getByRole("link", { name: "Timer", exact: true }).click()
   await expect(page).toHaveURL(/\/timer$/u)
   await expect(
     page.getByRole("heading", { name: "Timer", exact: true }),
@@ -76,7 +78,9 @@ test("runs, pauses, resumes, edits, isolates history, and stops on close", async
 
   await page.getByRole("radio", { name: "Stopwatch" }).check()
   await page.getByLabel("Session subject").fill("Deep work")
-  await page.getByRole("button", { name: /^Start /u }).click()
+  await page
+    .getByRole("button", { name: "Start stopwatch", exact: true })
+    .click()
   await expect(
     page.getByRole("dialog", { name: "Timer started!" }),
   ).toBeVisible()
@@ -127,24 +131,31 @@ test("runs, pauses, resumes, edits, isolates history, and stops on close", async
   ).toBeVisible()
   await expect(page.getByText("Session saved to Timer history")).toHaveCount(0)
   await page.getByRole("button", { name: "Continue" }).click()
-  await expect(page.getByRole("button", { name: /^Start /u })).toBeVisible()
   await expect(
-    page.getByRole("heading", { name: "Timer history" }),
+    page.getByRole("button", { name: "Start stopwatch", exact: true }),
   ).toBeVisible()
-  await expect(page.getByText("Algorithms", { exact: true })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Today's sessions" }),
+  ).toBeVisible()
+  const history = page.getByRole("region", { name: "Today's sessions" })
+  await expect(history.getByText("Algorithms", { exact: true })).toBeVisible()
+  await expect(
+    history.getByRole("button", { name: "Start again: Algorithms" }),
+  ).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Edit subject Algorithms" }),
   ).toHaveCount(0)
 
   await page.getByRole("link", { name: "Progress" }).click()
-  await expect(
-    page.getByRole("heading", { name: "Progress history" }),
-  ).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Recent wins" })).toBeVisible()
   await expect(page.getByText("Algorithms", { exact: true })).toHaveCount(0)
 
-  await page.getByRole("link", { name: "Timer" }).click()
+  await page.getByRole("link", { name: "Timer", exact: true }).click()
+  await page.getByRole("radio", { name: "Stopwatch" }).check()
   await page.getByLabel("Session subject").fill("Close boundary")
-  await page.getByRole("button", { name: /^Start /u }).click()
+  await page
+    .getByRole("button", { name: "Start stopwatch", exact: true })
+    .click()
   await expect(
     page.getByRole("dialog", { name: "Timer started!" }),
   ).toBeVisible()
@@ -158,13 +169,17 @@ test("runs, pauses, resumes, edits, isolates history, and stops on close", async
     window.dispatchEvent(new PageTransitionEvent("pagehide")),
   )
   await page.close({ runBeforeUnload: true })
-  await backgroundPage.waitForTimeout(1_000)
-  await backgroundPage.goto("/timer")
+  // The exit beacon can finish after the next page's initial server read.
+  await expect(async () => {
+    await backgroundPage.goto("/timer")
+    await expect(
+      backgroundPage.getByRole("button", { name: "Resume", exact: true }),
+    ).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
   await expect(
-    backgroundPage.getByRole("button", { name: /^Start /u }),
-  ).toBeVisible()
-  await expect(
-    backgroundPage.getByText("Close boundary", { exact: true }),
+    backgroundPage
+      .getByRole("main")
+      .getByText("Close boundary", { exact: true }),
   ).toBeVisible()
   expect(consoleErrors).toEqual([])
 })

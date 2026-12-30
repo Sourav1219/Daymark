@@ -3,9 +3,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const cleanup = vi.hoisted(() => vi.fn())
+const erasures = vi.hoisted(() => vi.fn())
 const readServerEnv = vi.hoisted(() => vi.fn())
 
 vi.mock("@/db/client", () => ({ getDatabase: () => ({}) }))
+vi.mock("@/features/attachments/mutations/attachment-erasure-service", () => ({
+  processAttachmentErasures: erasures,
+}))
 vi.mock("@/features/attachments/mutations/attachment-mutation-service", () => ({
   cleanupAbandonedAttachments: cleanup,
 }))
@@ -33,6 +37,7 @@ describe("attachment cleanup Route Handler", () => {
     vi.clearAllMocks()
     readServerEnv.mockReturnValue(env)
     cleanup.mockResolvedValue({ failed: 0, processed: 2, removed: 2 })
+    erasures.mockResolvedValue({ failed: 0, processed: 1, removed: 1 })
   })
 
   it("requires the scheduler bearer secret", async () => {
@@ -64,9 +69,20 @@ describe("attachment cleanup Route Handler", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     await expect(response.json()).resolves.toEqual({
       failed: 0,
-      processed: 2,
-      removed: 2,
+      processed: 3,
+      removed: 3,
     })
+  })
+
+  it("drains another batch when the first erasure batch is full", async () => {
+    erasures.mockResolvedValueOnce({ failed: 0, processed: 16, removed: 16 })
+    const response = await GET(
+      new Request("https://questly.example.test/api/cron/attachments", {
+        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+      }),
+    )
+    expect(erasures).toHaveBeenCalledTimes(2)
+    expect(await response.json()).toMatchObject({ processed: 19, removed: 19 })
   })
 
   it("is unavailable without complete R2 configuration", async () => {

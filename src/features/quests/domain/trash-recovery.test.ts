@@ -89,4 +89,25 @@ describe("trash recovery day", () => {
       ),
     ).toBe(false)
   })
+
+  it("lets Anytime today through: no start, due later today", () => {
+    const restoredAt = new Date("2026-09-06T23:40:00.000Z")
+
+    expect(
+      canUseRestorationTimeline(
+        null,
+        new Date("2026-09-06T23:59:00.000Z"),
+        restoredAt,
+        "UTC",
+      ),
+    ).toBe(true)
+    expect(
+      canUseRestorationTimeline(
+        null,
+        new Date("2026-09-07T00:30:00.000Z"),
+        restoredAt,
+        "UTC",
+      ),
+    ).toBe(false)
+  })
 })

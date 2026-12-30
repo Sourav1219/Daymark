@@ -1,0 +1,359 @@
+/* Design lab: welcome-screen concepts shown inside an Android-sized frame. */
+
+.wl-stage {
+  --wl-ink: #0f1b3d;
+  --wl-muted: #5b6b8c;
+  --wl-blue: #2f6bf6;
+  --wl-blue-deep: #1d4fd8;
+  --wl-surface: #f4f7ff;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 18px;
+  background:
+    radial-gradient(60rem 40rem at 50% -10%, #dfe8ff 0%, transparent 60%),
+    #eef2fb;
+  color: var(--wl-ink);
+  font-family: var(--font-nunito), system-ui, sans-serif;
+}
+
+/* ---------- Toolbar (outside the phone) ---------- */
+.wl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wl-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 27, 61, 0.08);
+}
+
+.wl-segment button {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--wl-muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.wl-segment button[aria-pressed="true"] {
+  background: var(--wl-ink);
+  color: #fff;
+}
+
+.wl-note {
+  max-width: 34rem;
+  margin: 0;
+  color: var(--wl-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+/* ---------- Device frame ---------- */
+.wl-device {
+  position: relative;
+  width: var(--wl-device-w, 412px);
+  height: min(var(--wl-device-h, 915px), calc(100svh - 128px));
+  flex: none;
+  padding: 9px;
+  border-radius: 46px;
+  background: #0b0f19;
+  box-shadow:
+    0 0 0 2px #2a3142,
+    0 40px 80px -30px rgba(15, 27, 61, 0.55);
+}
+
+.wl-screen {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 38px;
+  background: #fff;
+}
+
+.wl-statusbar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
+  display: flex;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 26px;
+  color: var(--wl-status-color, var(--wl-ink));
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.wl-statusbar__icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.wl-camera {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  z-index: 41;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #05070c;
+  transform: translateX(-50%);
+}
+
+.wl-gesturebar {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  z-index: 40;
+  width: 112px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--wl-gesture-color, rgba(15, 27, 61, 0.5));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* The app area between the system bars. */
+.wl-app {
+  --wl-inset-top: 34px;
+  --wl-inset-bottom: 22px;
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding-top: var(--wl-inset-top);
+  padding-bottom: var(--wl-inset-bottom);
+}
+
+/* A full-bleed layer that draws under the system bars but keeps its
+   content clear of them. */
+.wl-edge-to-edge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wl-edge-to-edge--padded {
+  padding-top: var(--wl-inset-top);
+  padding-bottom: var(--wl-inset-bottom);
+}
+
+/* Screens on a dark background switch the status bar to light icons. */
+.wl-screen:has([data-wl-status="light"]) {
+  --wl-status-color: #ffffff;
+}
+
+/* ---------- Android-style buttons ---------- */
+.wl-button {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.wl-button--filled {
+  background: var(--wl-blue);
+  color: #fff;
+  box-shadow: 0 10px 24px -12px rgba(47, 107, 246, 0.9);
+}
+
+.wl-button--tonal {
+  background: #e7eeff;
+  color: var(--wl-blue-deep);
+}
+
+.wl-button--outlined {
+  border: 1.5px solid #d6deef;
+  background: #fff;
+  color: var(--wl-ink);
+}
+
+.wl-button--text {
+  min-height: 48px;
+  background: transparent;
+  color: var(--wl-blue-deep);
+}
+
+.wl-button--on-dark {
+  background: #fff;
+  color: var(--wl-blue-deep);
+}
+
+.wl-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0);
+  animation: wl-ripple 0.55s ease-out;
+}
+
+@keyframes wl-ripple {
+  from {
+    opacity: 0.22;
+    transform: scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* ---------- Shared bits ---------- */
+.wl-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.wl-wordmark__mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #5b8cff, var(--wl-blue));
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+}
+
+.wl-display {
+  margin: 0;
+  font-family: var(--font-baloo), var(--font-nunito), sans-serif;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.wl-body {
+  margin: 0;
+  color: var(--wl-muted);
+  font-size: 15.5px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.wl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgba(15, 27, 61, 0.06),
+    0 12px 24px -16px rgba(15, 27, 61, 0.45);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- On a real phone: no fake frame or system bars ---------- */
+@media (max-width: 639px) {
+  .wl-stage {
+    gap: 0;
+    padding: 0;
+  }
+
+  .wl-toolbar {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top));
+    right: 6px;
+    z-index: 60;
+  }
+
+  .wl-note,
+  .wl-device-picker {
+    display: none;
+  }
+
+  .wl-device {
+    width: 100vw;
+    height: 100svh;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .wl-screen {
+    border-radius: 0;
+  }
+
+  .wl-statusbar,
+  .wl-camera,
+  .wl-gesturebar {
+    display: none;
+  }
+
+  .wl-app {
+    --wl-inset-top: max(12px, env(safe-area-inset-top));
+    --wl-inset-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-ripple {
+    animation: none;
+  }
+}
+
+/* ---------- Constellation splash ---------- */
+.wl-twinkle {
+  animation: wl-twinkle var(--wl-twinkle-duration, 3s) ease-in-out infinite;
+  animation-delay: var(--wl-twinkle-delay, 0s);
+}
+
+@keyframes wl-twinkle {
+  0%,
+  100% {
+    opacity: var(--wl-twinkle-min, 0.25);
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-twinkle {
+    animation: none;
+  }
+}

@@ -6,12 +6,15 @@ import {
   desc,
   eq,
   exists,
+  gt,
   gte,
   ilike,
   inArray,
   isNotNull,
   isNull,
   lt,
+  notExists,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -25,14 +28,18 @@ import {
   type TaskType,
 } from "@/features/quests/domain/classification"
 import {
+  type PendingSchedule,
+  activityEvents,
   gates,
   labels,
   questLabels,
   tasks,
+  userSettings,
   workspaceMembers,
   workspaces,
 } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
+import { erasePurgedQuestContent } from "./task-retention-repository"
 import { maxSubquestDepth } from "@/features/quests/domain/subquest-depth"
 import type {
   QuestLabelBadge,
@@ -56,7 +63,12 @@ export type QuestRecord = Partial<TaskClassification> &
     recurrenceRule: string | null
     recurrenceSequence: number | null
     recurrenceSeriesId: string | null
+    scheduleTimezone?: string | null
+    offlineCreatedAt?: Date | null
     recurrenceTimezone: string | null
+    pendingSchedule?: PendingSchedule | null
+    createdAt?: Date
+    updatedAt?: Date
     offlineMutationId: string | null
     xpReward: number
     completedAt: Date | null
@@ -70,6 +82,7 @@ export type QuestListItem = QuestRecord &
   Readonly<{
     gateName: string | null
     subquestCount: number
+    totalCount?: number
   }>
 
 export type QuestParentRecord = Readonly<{
@@ -98,6 +111,8 @@ export type CreateQuestRecord = TaskOptionalClassification &
     recurrenceRule: string | null
     recurrenceSequence: number | null
     recurrenceSeriesId: string | null
+    scheduleTimezone?: string | null
+    offlineCreatedAt?: Date | null
     recurrenceTimezone: string | null
     offlineMutationId?: string | null
   }>
@@ -134,10 +149,13 @@ export type QuestListOptions = Readonly<{
   /** Instant used to derive the read-only lifecycle of elapsed open tasks. */
   now?: Date
   priority?: QuestPriority
+  questId?: string
   search?: string | undefined
+  searchWords?: readonly string[]
   sort?: QuestListSort
   /** Narrows the active lifecycle: "open", "completed", or "all" (both). */
   status?: QuestStatus | "all"
+  withTotal?: boolean
 }>
 
 const questSelection = {
@@ -157,6 +175,7 @@ const questSelection = {
   recurrenceRule: tasks.recurrenceRule,
   recurrenceSequence: tasks.recurrenceSequence,
   recurrenceSeriesId: tasks.recurrenceSeriesId,
+  scheduleTimezone: tasks.scheduleTimezone,
   recurrenceTimezone: tasks.recurrenceTimezone,
   offlineMutationId: tasks.offlineMutationId,
   xpReward: tasks.xpReward,
@@ -308,6 +327,18 @@ function filterPredicates(
       or(ilike(tasks.title, pattern), ilike(tasks.description, pattern)),
     )
   }
+  for (const word of options.searchWords ?? []) {
+    const pattern = `%${escapeSearchTerm(word)}%`
+    predicates.push(
+      or(
+        ilike(tasks.title, pattern),
+        ilike(tasks.description, pattern),
+        ilike(tasks.customType, pattern),
+        ilike(tasks.taskType, pattern),
+      ),
+    )
+  }
+  if (options.questId) predicates.push(eq(tasks.id, options.questId))
 
   if (options.dueBefore) {
     predicates.push(
@@ -549,6 +580,13 @@ export async function createQuestRecord(
           >`${sql.param(input.recurrenceRule, tasks.recurrenceRule)}`.as(
             "recurrence_rule",
           ),
+          scheduleTimezone: sql<
+            string | null
+          >`${input.scheduleTimezone ?? null}::varchar`.as("schedule_timezone"),
+          offlineCreatedAt:
+            sql<Date | null>`${input.offlineCreatedAt?.toISOString() ?? null}::timestamptz`.as(
+              "offline_created_at",
+            ),
           recurrenceTimezone: sql<
             string | null
           >`${sql.param(input.recurrenceTimezone, tasks.recurrenceTimezone)}`.as(
@@ -573,12 +611,19 @@ export async function createQuestRecord(
           >`${sql.param(input.offlineMutationId ?? null, tasks.offlineMutationId)}`.as(
             "offline_mutation_id",
           ),
+          createdOffline:
+            sql<boolean>`${Boolean(input.offlineMutationId)}::boolean`.as(
+              "created_offline",
+            ),
           xpReward: sql<number>`0::integer`.as("xp_reward"),
           completedAt: sql<Date | null>`null::timestamptz`.as("completed_at"),
           version: sql<number>`1::integer`.as("version"),
           createdAt: sql<Date>`now()`.as("created_at"),
           updatedAt: sql<Date>`now()`.as("updated_at"),
           deletedAt: sql<Date | null>`null::timestamptz`.as("deleted_at"),
+          pendingSchedule: sql<PendingSchedule | null>`null::jsonb`.as(
+            "pending_schedule",
+          ),
           purgedAt: sql<Date | null>`null::timestamptz`.as("purged_at"),
         })
         .from(workspaceMembers)
@@ -614,6 +659,9 @@ export async function listQuestRecords(
       ...questSelection,
       gateName: gates.name,
       status: visibleStatus,
+      ...(options.withTotal
+        ? { totalCount: sql<number>`count(*) over ()::integer` }
+        : {}),
       subquestCount: sql<number>`(
         select count(*)::integer
         from ${tasks} as child_task
@@ -652,6 +700,88 @@ export async function listQuestRecords(
     .offset(options.offset ?? 0)
 }
 
+/**
+ * Run under the workspace mutation lock, after the next recurring occurrence
+ * has been created. Use the same local-day scope as Today, including missed
+ * and unscheduled tasks, regardless of the current search or page.
+ */
+export async function firstCaughtUpCount(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  now: Date,
+  day: { start: Date; end: Date },
+) {
+  const previous = database
+    .select({ id: activityEvents.id })
+    .from(activityEvents)
+    .where(
+      and(
+        eq(activityEvents.workspaceId, access.workspaceId),
+        eq(activityEvents.actorUserId, access.userId),
+        eq(activityEvents.eventType, "quest_completed"),
+        gte(activityEvents.occurredAt, day.start),
+        lt(activityEvents.occurredAt, day.end),
+        sql`${activityEvents.payload} ? 'caughtUpCount'`,
+      ),
+    )
+  const [result] = await database
+    .select({ count: sql<number>`count(*)::integer` })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        isNull(tasks.purgedAt),
+        notExists(previous),
+        ...filterPredicates(
+          database,
+          access,
+          {
+            dayStart: day.start,
+            dayEnd: day.end,
+            includeUnscheduledForDay: true,
+          },
+          now,
+        ),
+      ),
+    )
+    .having(sql`bool_and(${tasks.status} = 'completed')`)
+  return result?.count
+}
+
+/** How many tasks a list would hold, with the same scope as listQuestRecords. */
+export async function countQuestRecords(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  kind: QuestListKind,
+  options: QuestListOptions = {},
+): Promise<number> {
+  const now = options.now ?? new Date()
+  const [row] = await database
+    .select({ value: sql<number>`count(*)::integer` })
+    .from(tasks)
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, tasks.workspaceId),
+        eq(workspaceMembers.userId, access.userId),
+        isNull(workspaceMembers.deletedAt),
+      ),
+    )
+    .innerJoin(
+      workspaces,
+      and(eq(workspaces.id, tasks.workspaceId), isNull(workspaces.deletedAt)),
+    )
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        isNull(tasks.purgedAt),
+        lifecyclePredicate(kind, options, now),
+        ...filterPredicates(database, access, options, now),
+      ),
+    )
+  return Number(row?.value ?? 0)
+}
+
 export function listQuestParentRecords(
   database: DatabaseExecutor,
   access: AccessContext,
@@ -682,7 +812,7 @@ export function listQuestOrderRecordsForUpdate(
     .where(
       and(
         eq(tasks.workspaceId, access.workspaceId),
-        eq(tasks.status, "open"),
+        effectiveStatusPredicate("open", new Date()),
         isNull(tasks.deletedAt),
       ),
     )
@@ -732,7 +862,13 @@ export async function findQuestRecord(
   includeDeleted = false,
 ): Promise<QuestRecord | null> {
   const [quest] = await database
-    .select(questSelection)
+    .select({
+      ...questSelection,
+      pendingSchedule: tasks.pendingSchedule,
+      createdAt: tasks.createdAt,
+      updatedAt: tasks.updatedAt,
+      offlineCreatedAt: tasks.offlineCreatedAt,
+    })
     .from(tasks)
     .where(
       and(
@@ -784,6 +920,7 @@ export async function updateQuestRecord(
       recurrenceRule?: string | null
       recurrenceSequence?: number | null
       recurrenceSeriesId?: string | null
+      scheduleTimezone?: string | null
       recurrenceTimezone?: string | null
       offlineMutationId?: string | null
       purgedAt?: Date | null
@@ -808,6 +945,18 @@ export async function updateQuestRecord(
     .update(tasks)
     .set({
       ...changes,
+      ...(changes.deletedAt ||
+      changes.purgedAt ||
+      changes.recurrenceRule === null ||
+      changes.status === "open"
+        ? { pendingSchedule: null }
+        : {}),
+      ...((changes.dueAt !== undefined || changes.startAt !== undefined) &&
+      changes.scheduleTimezone === undefined
+        ? {
+            scheduleTimezone: sql`(select ${userSettings.timezone} from ${userSettings} where ${userSettings.userId}=${access.userId})`,
+          }
+        : {}),
       updatedAt: new Date(),
       version: sql`${tasks.version} + 1`,
     })
@@ -847,6 +996,7 @@ export function editQuestRecord(
       recurrenceRule: input.recurrenceRule,
       recurrenceSequence: input.recurrenceSequence,
       recurrenceSeriesId: input.recurrenceSeriesId,
+      scheduleTimezone: input.scheduleTimezone ?? null,
       recurrenceTimezone: input.recurrenceTimezone,
       startAt: input.startAt,
       title: input.title,
@@ -859,7 +1009,7 @@ export async function createNextRecurringQuestRecord(
   database: DatabaseExecutor,
   access: AccessContext,
   current: QuestRecord,
-  nextOccurrenceAt: Date,
+  next: Readonly<{ at: Date; sequence: number }>,
 ): Promise<QuestRecord | null> {
   if (
     !current.recurrenceRule ||
@@ -871,13 +1021,13 @@ export async function createNextRecurringQuestRecord(
     return null
   }
 
-  const shift =
-    nextOccurrenceAt.getTime() - current.recurrenceOccurrenceAt.getTime()
+  const shift = next.at.getTime() - current.recurrenceOccurrenceAt.getTime()
   const shifted = (value: Date | null) =>
     value ? new Date(value.getTime() + shift) : null
   const [created] = await database
     .insert(tasks)
     .values({
+      createdOffline: false,
       taskType: current.taskType,
       customType: current.customType,
       typeManual: current.typeManual,
@@ -888,10 +1038,11 @@ export async function createNextRecurringQuestRecord(
       position: sql`coalesce((select max("position") from "tasks" where "workspace_id" = ${access.workspaceId}::uuid), -1) + 1`,
       priority: current.priority,
       projectId: current.projectId,
-      recurrenceOccurrenceAt: nextOccurrenceAt,
+      recurrenceOccurrenceAt: next.at,
       recurrenceRule: current.recurrenceRule,
-      recurrenceSequence: current.recurrenceSequence + 1,
+      recurrenceSequence: next.sequence,
       recurrenceSeriesId: current.recurrenceSeriesId,
+      scheduleTimezone: current.recurrenceTimezone,
       recurrenceTimezone: current.recurrenceTimezone,
       startAt: shifted(current.startAt),
       title: current.title,
@@ -929,6 +1080,83 @@ export async function createNextRecurringQuestRecord(
   return created ?? null
 }
 
+// Internal retries must not advance a user's edit version or modification time.
+export async function setPendingSchedule(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  id: string,
+  pendingSchedule: PendingSchedule | null,
+) {
+  await database
+    .update(tasks)
+    .set({ pendingSchedule, updatedAt: sql`${tasks.updatedAt}` })
+    .where(and(eq(tasks.id, id), eq(tasks.workspaceId, access.workspaceId)))
+}
+
+export function pendingScheduleCandidates(
+  database: DatabaseExecutor,
+  limit: number,
+  owner?: AccessContext,
+) {
+  return database
+    .select({
+      id: tasks.id,
+      userId: tasks.createdByUserId,
+      workspaceId: tasks.workspaceId,
+    })
+    .from(tasks)
+    .innerJoin(
+      workspaces,
+      and(eq(workspaces.id, tasks.workspaceId), isNull(workspaces.deletedAt)),
+    )
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, tasks.workspaceId),
+        eq(workspaceMembers.userId, tasks.createdByUserId),
+        isNull(workspaceMembers.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        isNotNull(tasks.pendingSchedule),
+        owner
+          ? and(
+              eq(tasks.workspaceId, owner.workspaceId),
+              eq(tasks.createdByUserId, owner.userId),
+              sql`${tasks.pendingSchedule}->>'advanceAt' is not null`,
+            )
+          : undefined,
+        isNull(tasks.deletedAt),
+        isNull(tasks.purgedAt),
+      ),
+    )
+    .orderBy(sql`${tasks.pendingSchedule}->>'retryAt'`, asc(tasks.id))
+    .limit(limit)
+}
+
+export async function hasLaterRecurringQuestRecord(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  quest: QuestRecord,
+) {
+  if (!quest.recurrenceSeriesId || quest.recurrenceSequence === null)
+    return false
+
+  const [successor] = await database
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        eq(tasks.recurrenceSeriesId, quest.recurrenceSeriesId),
+        gt(tasks.recurrenceSequence, quest.recurrenceSequence),
+      ),
+    )
+    .limit(1)
+  return Boolean(successor)
+}
+
 export function completeQuestRecord(
   database: DatabaseExecutor,
   access: AccessContext,
@@ -937,6 +1165,7 @@ export function completeQuestRecord(
   completedAt: Date,
   xpReward: number,
   offlineMutationId?: string,
+  previousStatus: "open" | "failed" = "open",
 ): Promise<QuestRecord | null> {
   return updateQuestRecord(
     database,
@@ -950,7 +1179,7 @@ export function completeQuestRecord(
       xpReward,
     },
     "active",
-    "open",
+    previousStatus,
   )
 }
 
@@ -986,11 +1215,16 @@ export function listOverdueQuestRecords(
   limit: number,
 ): Promise<readonly QuestRecord[]> {
   return database
-    .select(questSelection)
+    .select({
+      ...questSelection,
+      updatedAt: tasks.updatedAt,
+      pendingSchedule: tasks.pendingSchedule,
+    })
     .from(tasks)
     .where(
       and(
         eq(tasks.workspaceId, access.workspaceId),
+        eq(tasks.createdByUserId, access.userId),
         eq(tasks.status, "open"),
         isNull(tasks.deletedAt),
         isNotNull(tasks.dueAt),
@@ -1006,20 +1240,26 @@ export function listOverdueQuestRecords(
  * by the scheduled sweep, which has no AccessContext of its own and must build
  * one per owner so tenancy rules still apply.
  */
-export function listOverdueSweepCandidates(
-  database: DatabaseExecutor,
-  now: Date,
-  limit: number,
-): Promise<readonly Readonly<{ userId: string; workspaceId: string }>[]> {
+function overdueOwners(database: DatabaseExecutor, now: Date) {
   return database
-    .selectDistinct({
+    .select({
       userId: tasks.createdByUserId,
       workspaceId: tasks.workspaceId,
+      outstanding: sql<number>`count(*)::int`.as("outstanding"),
+      oldest: sql<string>`min(${tasks.dueAt})`.as("oldest"),
     })
     .from(tasks)
     .innerJoin(
       workspaces,
       and(eq(workspaces.id, tasks.workspaceId), isNull(workspaces.deletedAt)),
+    )
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, tasks.workspaceId),
+        eq(workspaceMembers.userId, tasks.createdByUserId),
+        isNull(workspaceMembers.deletedAt),
+      ),
     )
     .where(
       and(
@@ -1029,6 +1269,44 @@ export function listOverdueSweepCandidates(
         lt(tasks.dueAt, now),
       ),
     )
+    .groupBy(tasks.createdByUserId, tasks.workspaceId)
+}
+
+export async function overdueBacklog(database: DatabaseExecutor, now: Date) {
+  const groups = overdueOwners(database, now).as("overdue")
+  const [row] = await database
+    .select({
+      outstanding: sql<number>`coalesce(sum(${groups.outstanding}),0)::int`,
+      oldest: sql<string | null>`min(${groups.oldest})`,
+      remainingOwners: sql<number>`count(*)::int`,
+    })
+    .from(groups)
+  return {
+    remainingTasks: row?.outstanding ?? 0,
+    remainingOwners: row?.remainingOwners ?? 0,
+    oldestDeadline: row?.oldest ? new Date(row.oldest).toISOString() : null,
+  }
+}
+
+export function listOverdueSweepCandidates(
+  database: DatabaseExecutor,
+  now: Date,
+  limit: number,
+  visited: string[] = [],
+) {
+  const groups = overdueOwners(database, now).as("overdue")
+  return database
+    .select({ userId: groups.userId, workspaceId: groups.workspaceId })
+    .from(groups)
+    .where(
+      visited.length
+        ? notInArray(
+            sql`${groups.workspaceId}::text || '/' || ${groups.userId}::text`,
+            visited,
+          )
+        : undefined,
+    )
+    .orderBy(asc(groups.oldest), asc(groups.workspaceId), asc(groups.userId))
     .limit(limit)
 }
 
@@ -1066,14 +1344,32 @@ export function softDeleteQuestRecord(
   )
 }
 
+function completedDescendants(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  rows: readonly { id: string; status: QuestStatus }[],
+) {
+  const ids = rows
+    .filter((row) => row.status === "completed")
+    .map((row) => row.id)
+  if (!ids.length) return []
+  return database
+    .select(questSelection)
+    .from(tasks)
+    .where(
+      and(eq(tasks.workspaceId, access.workspaceId), inArray(tasks.id, ids)),
+    )
+    .orderBy(asc(tasks.id))
+}
+
 export async function softDeleteQuestDescendants(
   database: DatabaseExecutor,
   access: AccessContext,
   questId: string,
   deletedAt: Date,
-): Promise<number> {
+) {
   const deletedAtIso = deletedAt.toISOString()
-  const rows = await database.execute(sql`
+  const rows = await database.execute<{ id: string; status: QuestStatus }>(sql`
     with recursive descendants(id) as (
       select child.id
       from ${tasks} as child
@@ -1088,12 +1384,12 @@ export async function softDeleteQuestDescendants(
         and child.deleted_at is null
     )
     update ${tasks} as task
-    set deleted_at = ${deletedAtIso}::timestamptz, updated_at = ${deletedAtIso}::timestamptz, version = task.version + 1
+    set pending_schedule = null, deleted_at = ${deletedAtIso}::timestamptz, updated_at = ${deletedAtIso}::timestamptz, version = task.version + 1
     where task.id in (select id from descendants)
       and task.workspace_id = ${access.workspaceId}::uuid
-    returning task.id
+    returning task.id, task.status
   `)
-  return rows.length
+  return completedDescendants(database, access, rows)
 }
 
 export function restoreQuestRecord(
@@ -1117,29 +1413,31 @@ export async function restoreQuestDescendants(
   access: AccessContext,
   questId: string,
   deletedAt: Date,
-): Promise<number> {
+) {
   const deletedAtIso = deletedAt.toISOString()
-  const rows = await database.execute(sql`
+  const rows = await database.execute<{ id: string; status: QuestStatus }>(sql`
     with recursive descendants(id) as (
       select child.id
       from ${tasks} as child
       where child.workspace_id = ${access.workspaceId}::uuid
         and child.parent_task_id = ${questId}::uuid
         and child.deleted_at = ${deletedAtIso}::timestamptz
+        and child.purged_at is null
       union all
       select child.id
       from ${tasks} as child
       join descendants on child.parent_task_id = descendants.id
       where child.workspace_id = ${access.workspaceId}::uuid
         and child.deleted_at = ${deletedAtIso}::timestamptz
+        and child.purged_at is null
     )
     update ${tasks} as task
     set deleted_at = null, updated_at = now(), version = task.version + 1
     where task.id in (select id from descendants)
       and task.workspace_id = ${access.workspaceId}::uuid
-    returning task.id
+    returning task.id, task.status
   `)
-  return rows.length
+  return completedDescendants(database, access, rows)
 }
 
 export function restoreQuestWithScheduleRecord(
@@ -1149,7 +1447,9 @@ export function restoreQuestWithScheduleRecord(
     dueAt: Date
     expectedVersion: number
     questId: string
-    startAt: Date
+    scheduleTimezone: string
+    /** Null for "Anytime today". */
+    startAt: Date | null
   }>,
 ): Promise<QuestRecord | null> {
   return updateQuestRecord(
@@ -1165,6 +1465,7 @@ export function restoreQuestWithScheduleRecord(
       recurrenceRule: null,
       recurrenceSequence: null,
       recurrenceSeriesId: null,
+      scheduleTimezone: input.scheduleTimezone ?? null,
       recurrenceTimezone: null,
       startAt: input.startAt,
       status: "open",
@@ -1172,6 +1473,64 @@ export function restoreQuestWithScheduleRecord(
     },
     "deleted",
   )
+}
+
+// The version covers every page, including changes that leave the count unchanged.
+export async function readTrashSnapshot(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  now: Date,
+) {
+  const [snapshot] = await database
+    .select({
+      count: sql<number>`count(*)::int`,
+      revision: sql<string>`encode(sha256(convert_to(coalesce(string_agg(
+        ${tasks.id}::text || ':' || ${tasks.version}::text, ',' order by ${tasks.id}
+      ), ''), 'UTF8')), 'hex')`,
+    })
+    .from(tasks)
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, tasks.workspaceId),
+        eq(workspaceMembers.userId, access.userId),
+        isNull(workspaceMembers.deletedAt),
+      ),
+    )
+    .innerJoin(
+      workspaces,
+      and(eq(workspaces.id, tasks.workspaceId), isNull(workspaces.deletedAt)),
+    )
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        lifecyclePredicate("deleted", {}, now),
+      ),
+    )
+  return snapshot!
+}
+
+export async function purgeTrashRecords(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  now: Date,
+) {
+  const result = await database
+    .update(tasks)
+    .set({ purgedAt: now, updatedAt: now, version: sql`${tasks.version} + 1` })
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        lifecyclePredicate("deleted", {}, now),
+      ),
+    )
+    .returning({ id: tasks.id })
+  await erasePurgedQuestContent(
+    database,
+    result.map((row) => row.id),
+    now,
+  )
+  return result.length
 }
 
 export function purgeQuestRecord(
@@ -1200,19 +1559,21 @@ export async function purgeQuestDescendants(
 ): Promise<number> {
   const deletedAtIso = deletedAt.toISOString()
   const purgedAtIso = purgedAt.toISOString()
-  const rows = await database.execute(sql`
+  const rows = await database.execute<{ id: string }>(sql`
     with recursive descendants(id) as (
       select child.id
       from ${tasks} as child
       where child.workspace_id = ${access.workspaceId}::uuid
         and child.parent_task_id = ${questId}::uuid
         and child.deleted_at = ${deletedAtIso}::timestamptz
+        and child.purged_at is null
       union all
       select child.id
       from ${tasks} as child
       join descendants on child.parent_task_id = descendants.id
       where child.workspace_id = ${access.workspaceId}::uuid
         and child.deleted_at = ${deletedAtIso}::timestamptz
+        and child.purged_at is null
     )
     update ${tasks} as task
     set purged_at = ${purgedAtIso}::timestamptz, updated_at = ${purgedAtIso}::timestamptz, version = task.version + 1
@@ -1221,6 +1582,11 @@ export async function purgeQuestDescendants(
       and task.purged_at is null
     returning task.id
   `)
+  await erasePurgedQuestContent(
+    database,
+    [questId, ...rows.map((row) => row.id)],
+    purgedAt,
+  )
   return rows.length
 }
 
@@ -1304,4 +1670,137 @@ export async function getQuestLabelBadges(
   }
 
   return grouped
+}
+
+/**
+ * Tasks added since `since` (today's start), not counting ones moved to
+ * Trash, and the title of the latest: the Tasks page's "2 added today".
+ */
+export async function summarizeTasksAddedSince(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  since: Date,
+): Promise<Readonly<{ count: number; lastTitle: string | null }>> {
+  const scope = and(
+    eq(tasks.workspaceId, access.workspaceId),
+    isNull(tasks.purgedAt),
+    isNull(tasks.deletedAt),
+    gte(tasks.createdAt, since),
+  )
+  const [counted, latest] = await Promise.all([
+    database
+      .select({ value: sql<number>`count(*)::integer` })
+      .from(tasks)
+      .where(scope),
+    database
+      .select({ title: tasks.title })
+      .from(tasks)
+      .where(scope)
+      .orderBy(desc(tasks.createdAt))
+      .limit(1),
+  ])
+  return {
+    count: Number(counted[0]?.value ?? 0),
+    lastTitle: latest[0]?.title ?? null,
+  }
+}
+
+/** How many tasks went to Trash since `since` and are still there (not
+ * restored, not removed for good): Home's "Deleted today" row. */
+export async function countTasksDeletedSince(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  since: Date,
+): Promise<number> {
+  const [counted] = await database
+    .select({ value: sql<number>`count(*)::integer` })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        isNull(tasks.purgedAt),
+        gte(tasks.deletedAt, since),
+      ),
+    )
+  return Number(counted?.value ?? 0)
+}
+
+/**
+ * For a run of days (the week strip): which have tasks, and which have one
+ * that was missed. A task belongs to the local day of its due time, else its
+ * start time; open tasks with no time at all count toward `today`, where
+ * Home shows them. Tasks in Trash don't count.
+ *
+ * Kept light for every Home load: one round trip, and the week is matched
+ * on `due_at` directly (or `start_at` when there is no due time), so the
+ * (workspace, due_at) index does the work instead of a scan of all tasks.
+ */
+export async function summarizeTaskDays(
+  database: DatabaseExecutor,
+  access: AccessContext,
+  input: Readonly<{
+    from: Date
+    now: Date
+    timezone: string
+    to: Date
+    today: string
+  }>,
+): Promise<ReadonlyMap<string, Readonly<{ missed: number; total: number }>>> {
+  // Raw SQL bypasses column mapping, so the time goes in as ISO text cast
+  // to timestamptz (the driver won't take a Date here).
+  const now = sql`${input.now.toISOString()}::timestamptz`
+  const localDay = sql<
+    string | null
+  >`to_char((coalesce(${tasks.dueAt}, ${tasks.startAt}) at time zone ${input.timezone})::date, 'YYYY-MM-DD')`
+  const rows = await database
+    .select({
+      day: localDay,
+      missed: sql<number>`count(*) filter (where ${tasks.status} = 'failed' or (${tasks.status} = 'open' and ${tasks.dueAt} < ${now}))::integer`,
+      total: sql<number>`count(*)::integer`,
+    })
+    .from(tasks)
+    .innerJoin(
+      workspaceMembers,
+      and(
+        eq(workspaceMembers.workspaceId, tasks.workspaceId),
+        eq(workspaceMembers.userId, access.userId),
+        isNull(workspaceMembers.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(tasks.workspaceId, access.workspaceId),
+        isNull(tasks.deletedAt),
+        isNull(tasks.purgedAt),
+        or(
+          and(gte(tasks.dueAt, input.from), lt(tasks.dueAt, input.to)),
+          and(
+            isNull(tasks.dueAt),
+            gte(tasks.startAt, input.from),
+            lt(tasks.startAt, input.to),
+          ),
+          // No time at all: shown on today.
+          and(
+            eq(tasks.status, "open"),
+            isNull(tasks.dueAt),
+            isNull(tasks.startAt),
+          ),
+        ),
+      ),
+    )
+    // By position: the day expression carries the time zone as a
+    // parameter, and Postgres would not match a second copy of it.
+    .groupBy(sql`1`)
+
+  const summary = new Map<string, { missed: number; total: number }>()
+  for (const row of rows) {
+    // Untimed tasks group under a null day: they belong to today.
+    const day = row.day ?? input.today
+    const before = summary.get(day) ?? { missed: 0, total: 0 }
+    summary.set(day, {
+      missed: before.missed + Number(row.missed),
+      total: before.total + Number(row.total),
+    })
+  }
+  return summary
 }

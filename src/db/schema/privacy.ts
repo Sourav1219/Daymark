@@ -24,6 +24,7 @@ export const privacyRequests = pgTable(
     userId: uuid("user_id").references(() => users.id, {
       onDelete: "cascade",
     }),
+    browserReceiptHash: varchar("browser_receipt_hash", { length: 64 }),
     requesterEmail: varchar("requester_email", { length: 320 }).notNull(),
     type: varchar("type", { length: 32 }).$type<PrivacyRequestType>().notNull(),
     details: text("details").notNull(),
@@ -43,6 +44,10 @@ export const privacyRequests = pgTable(
     uniqueIndex("privacy_requests_ticket_unique").on(table.ticketNumber),
     index("privacy_requests_user_created_idx").on(
       table.userId,
+      table.createdAt,
+    ),
+    index("privacy_requests_browser_receipt_created_idx").on(
+      table.browserReceiptHash,
       table.createdAt,
     ),
     check(

@@ -38,52 +38,51 @@ describe("PushNotificationControl", () => {
     const user = userEvent.setup()
     render(<PushNotificationControl publicKey="test-public-key" />)
 
-    const enableButton = await screen.findByRole("button", {
-      name: "Enable notifications",
+    const toggle = await screen.findByRole("switch", {
+      name: "Browser notifications",
     })
-    expect(requestPermission).not.toHaveBeenCalled()
-
-    await user.click(enableButton)
-
+    expect(toggle).not.toBeChecked()
     expect(
-      screen.getByRole("alertdialog", {
-        name: "Enable browser notifications?",
-      }),
+      screen.getByText(/only reminders you create are sent/i),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText(/only reminders you create are sent/iu),
-    ).toBeInTheDocument()
+    expect(screen.getByText("Notification preview")).toBeInTheDocument()
     expect(requestPermission).not.toHaveBeenCalled()
-
-    await user.click(
-      screen.getByRole("button", { name: "Continue to browser" }),
-    )
-
-    await waitFor(() => expect(requestPermission).toHaveBeenCalledOnce())
+    await user.click(toggle)
+    expect(requestPermission).toHaveBeenCalledOnce()
     expect(mocks.enablePushNotifications).toHaveBeenCalledWith(
       "test-public-key",
     )
-    expect(
-      await screen.findByRole("button", { name: "Disable notifications" }),
-    ).toBeInTheDocument()
+    expect(toggle).toBeChecked()
   })
-
-  it("keeps notifications off when the user chooses Not now", async () => {
-    const user = userEvent.setup()
-    render(<PushNotificationControl publicKey="test-public-key" />)
-
-    await user.click(
-      await screen.findByRole("button", { name: "Enable notifications" }),
-    )
-    await user.click(screen.getByRole("button", { name: "Not now" }))
-
-    expect(requestPermission).not.toHaveBeenCalled()
+  it("keeps notifications off if the browser prompt is dismissed", async () => {
+    requestPermission.mockResolvedValueOnce("default")
+    render(<PushNotificationControl publicKey="key" />)
+    await userEvent.click(await screen.findByRole("switch"))
+    expect(screen.getByRole("switch")).not.toBeChecked()
     expect(mocks.enablePushNotifications).not.toHaveBeenCalled()
-    expect(
-      screen.getByRole("button", { name: "Enable notifications" }),
-    ).toBeInTheDocument()
   })
-
+  it("rechecks blocked permission without asking the browser again", async () => {
+    vi.stubGlobal("Notification", { permission: "denied", requestPermission })
+    render(<PushNotificationControl publicKey="key" />)
+    expect(
+      await screen.findByText("Blocked by your browser"),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("switch")).toBeNull()
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission })
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }))
+    expect(await screen.findByRole("switch")).not.toBeChecked()
+    expect(requestPermission).not.toHaveBeenCalled()
+  })
+  it("can remove a blocked subscription", async () => {
+    vi.stubGlobal("Notification", { permission: "denied", requestPermission })
+    mocks.getActivePushSubscription.mockResolvedValue({} as PushSubscription)
+    render(<PushNotificationControl publicKey="key" />)
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove subscription" }),
+    )
+    expect(mocks.disablePushNotifications).toHaveBeenCalledOnce()
+    expect(screen.queryByText("Remove subscription")).toBeNull()
+  })
   it("offers an easy disable control for an active subscription", async () => {
     const user = userEvent.setup()
     Object.defineProperty(Notification, "permission", {
@@ -93,15 +92,13 @@ describe("PushNotificationControl", () => {
     mocks.getActivePushSubscription.mockResolvedValue({} as PushSubscription)
     render(<PushNotificationControl publicKey="test-public-key" />)
 
-    await user.click(
-      await screen.findByRole("button", { name: "Disable notifications" }),
-    )
+    await user.click(await screen.findByRole("switch", { checked: true }))
 
     await waitFor(() =>
       expect(mocks.disablePushNotifications).toHaveBeenCalledOnce(),
     )
     expect(
-      await screen.findByRole("button", { name: "Enable notifications" }),
+      await screen.findByRole("switch", { checked: false }),
     ).toBeInTheDocument()
   })
 })

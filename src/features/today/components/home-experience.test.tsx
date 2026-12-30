@@ -1,7 +1,14 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
+import { loadHomePages } from "@/features/today/application/home-actions"
 import { HomeExperience } from "./home-experience"
+import { claimTodayPromoAction } from "@/features/today/application/today-promo-actions"
 import type { HomePage, TodayCard } from "@/features/today/types"
+
+/** The task list only, not the summary card's "Up next" line. */
+function taskList() {
+  return within(document.querySelector(".home-task-lists") as HTMLElement)
+}
 
 // Mock router and dependencies
 vi.mock("next/navigation", () => ({
@@ -60,6 +67,38 @@ const mockInitialPages: readonly HomePage[] = [
 ]
 
 describe("HomeExperience instant case-insensitive search", () => {
+  it("distinguishes a failed server search from no matches and lets the user retry", async () => {
+    vi.mocked(loadHomePages).mockRejectedValueOnce(new Error("offline"))
+    render(
+      <HomeExperience
+        activeLabelId="any"
+        facets={{ priorities: [], types: [] }}
+        history={[]}
+        inbox={{ dueSoonQuests: [] }}
+        initialPages={mockInitialPages}
+        labels={[]}
+        referenceNow="2026-09-06T00:00:00.000Z"
+        selectedDate="2026-09-06"
+        streak={3}
+        timezone="UTC"
+        todayDate="2026-09-06"
+      />,
+    )
+    fireEvent.click(
+      screen.getByRole("button", { name: "Search and filter tasks" }),
+    )
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), {
+      target: { value: "remote" },
+    })
+    const retry = await screen.findByRole(
+      "button",
+      { name: "Retry" },
+      { timeout: 2500 },
+    )
+    expect(screen.queryByText(/No tasks matching/)).toBeNull()
+    fireEvent.click(retry)
+    expect(await screen.findByText(/No tasks matching/)).toBeVisible()
+  })
   it("filters and sorts tasks instantly without case sensitivity on 1-2 letters", () => {
     render(
       <HomeExperience
@@ -89,7 +128,9 @@ describe("HomeExperience instant case-insensitive search", () => {
     expect(screen.queryByText("Archived task")).not.toBeInTheDocument()
 
     // Open search
-    const searchTrigger = screen.getByRole("button", { name: "Search tasks" })
+    const searchTrigger = screen.getByRole("button", {
+      name: "Search and filter tasks",
+    })
     fireEvent.click(searchTrigger)
 
     const searchInput = screen.getByRole("searchbox", { name: "Search tasks" })
@@ -101,8 +142,8 @@ describe("HomeExperience instant case-insensitive search", () => {
     expect(screen.getAllByText("Client contract review")[0]).toBeVisible()
     expect(screen.getAllByText("Reply to client email")[0]).toBeVisible()
     // Non-matching tasks disappear immediately!
-    expect(screen.queryByText("Buy groceries")).toBeNull()
-    expect(screen.queryByText("Design sprint planning")).toBeNull()
+    expect(taskList().queryByText("Buy groceries")).toBeNull()
+    expect(taskList().queryByText("Design sprint planning")).toBeNull()
 
     // Verify ranking: "Client contract review" (title starts with "CL") is ordered before "Reply to client email"
     const articles = screen.getAllByRole("article")
@@ -137,6 +178,7 @@ describe("HomeExperience instant case-insensitive search", () => {
             ...createCard("missed-1", "Test Task 1"),
             status: "failed",
             dueAt: "2026-09-06T15:00:00.000Z",
+            recurrenceSeriesId: "series-1",
           },
         ],
       },
@@ -149,6 +191,7 @@ describe("HomeExperience instant case-insensitive search", () => {
             ...createCard("completed-1", "Test Task 1"),
             status: "completed",
             completedAt: "2026-09-06T10:00:00.000Z",
+            recurrenceSeriesId: "series-1",
           },
           {
             ...createCard("completed-2", "Test Task 2"),
@@ -179,11 +222,140 @@ describe("HomeExperience instant case-insensitive search", () => {
       />,
     )
 
-    // "Test Task 1" should appear exactly once (in Missed), never simultaneously in Completed
+    // The finished occurrence of the repeating "Test Task 1" gives way to the
+    // missed occurrence of the same series.
     const task1Elements = screen.getAllByText("Test Task 1")
     expect(task1Elements).toHaveLength(1)
 
     // "Test Task 2" (which is completed) remains visible in Completed
     expect(screen.getByText("Test Task 2")).toBeVisible()
+  })
+
+  it("keeps a completed task visible when an unrelated open task shares its title", () => {
+    const pages: readonly HomePage[] = [
+      {
+        bucket: "active",
+        hasMore: false,
+        offset: 0,
+        cards: [createCard("evening", "Workout")],
+      },
+      { bucket: "missed", hasMore: false, offset: 0, cards: [] },
+      {
+        bucket: "completed",
+        hasMore: false,
+        offset: 0,
+        cards: [
+          {
+            ...createCard("morning", "Workout"),
+            completedAt: "2026-09-06T07:00:00.000Z",
+            status: "completed",
+          },
+        ],
+      },
+      { bucket: "deleted", hasMore: false, offset: 0, cards: [] },
+    ]
+
+    render(
+      <HomeExperience
+        activeLabelId="any"
+        facets={{
+          priorities: ["medium"],
+          types: [{ customType: null, taskType: "work" }],
+        }}
+        history={[]}
+        inbox={{ dueSoonQuests: [] }}
+        initialPages={pages}
+        labels={[]}
+        referenceNow="2026-09-06T18:00:00.000Z"
+        selectedDate="2026-09-06"
+        streak={3}
+        timezone="UTC"
+        todayDate="2026-09-06"
+      />,
+    )
+
+    expect(taskList().getAllByText("Workout")).toHaveLength(2)
+  })
+})
+
+describe("HomeExperience Trash row", () => {
+  function renderHome(props: { deletedToday?: number; selectedDate?: string }) {
+    return render(
+      <HomeExperience
+        activeLabelId="any"
+        facets={{ priorities: [], types: [] }}
+        history={[]}
+        inbox={{ dueSoonQuests: [] }}
+        initialPages={mockInitialPages}
+        labels={[]}
+        referenceNow="2026-09-06T00:00:00.000Z"
+        selectedDate={props.selectedDate ?? "2026-09-06"}
+        streak={3}
+        timezone="UTC"
+        todayDate="2026-09-06"
+        deletedToday={props.deletedToday}
+      />,
+    )
+  }
+
+  it("shows Deleted today under the lists while Trash holds today's deletions", () => {
+    renderHome({ deletedToday: 2 })
+
+    const row = screen.getByRole("link", { name: /Deleted today · 2/u })
+    expect(row).toHaveAttribute("href", "/trash")
+    expect(row).toHaveTextContent("Restore")
+  })
+
+  it("leaves it out when nothing was deleted today, and on other days", () => {
+    const { unmount } = renderHome({ deletedToday: 0 })
+    expect(screen.queryByRole("link", { name: /Deleted today/u })).toBeNull()
+    unmount()
+
+    renderHome({ deletedToday: 2, selectedDate: "2026-09-07" })
+    expect(screen.queryByRole("link", { name: /Deleted today/u })).toBeNull()
+  })
+})
+
+describe("HomeExperience daily streak card", () => {
+  function renderToday(pages: readonly HomePage[]) {
+    return render(
+      <HomeExperience
+        activeLabelId="any"
+        facets={{ priorities: [], types: [] }}
+        history={[]}
+        inbox={{ dueSoonQuests: [] }}
+        initialPages={pages}
+        labels={[]}
+        referenceNow="2026-09-06T00:00:00.000Z"
+        selectedDate="2026-09-06"
+        streak={3}
+        timezone="UTC"
+        todayDate="2026-09-06"
+      />,
+    )
+  }
+
+  it("asks for the day's streak card while nothing is finished yet", () => {
+    vi.mocked(claimTodayPromoAction).mockClear()
+    renderToday(mockInitialPages)
+
+    expect(claimTodayPromoAction).toHaveBeenCalled()
+  })
+
+  it("leaves it out once a task is finished today, keeping its daily claim", () => {
+    vi.mocked(claimTodayPromoAction).mockClear()
+    renderToday([
+      ...mockInitialPages.filter((page) => page.bucket !== "completed"),
+      {
+        bucket: "completed",
+        cards: [
+          { ...createCard("done-1", "Already done"), status: "completed" },
+        ],
+        hasMore: false,
+        offset: 0,
+      },
+    ])
+
+    expect(claimTodayPromoAction).not.toHaveBeenCalled()
   })
 })

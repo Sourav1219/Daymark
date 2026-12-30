@@ -30,6 +30,9 @@ describe("reminder scheduler Route Handler", () => {
     readServerEnv.mockReturnValue(env)
     processor.mockResolvedValue({
       cancelled: 0,
+      heldStale: 0,
+      providerTimeouts: 0,
+      pushFailures: 0,
       delivered: 1,
       failed: 0,
       processed: 1,
@@ -79,6 +82,31 @@ describe("reminder scheduler Route Handler", () => {
       error: "Unauthorized.",
     })
     expect(processor).not.toHaveBeenCalled()
+  })
+
+  it("drains another batch when due reminders remain", async () => {
+    processor.mockResolvedValueOnce({
+      cancelled: 0,
+      heldStale: 0,
+      providerTimeouts: 0,
+      pushFailures: 0,
+      delivered: 3,
+      failed: 0,
+      processed: 3,
+      remainingDue: 1,
+      retried: 0,
+    })
+    const response = await POST(
+      new Request("https://questly.example.test/api/cron/reminders", {
+        headers: { authorization: `Bearer ${env.CRON_SECRET}` },
+      }),
+    )
+    expect(processor).toHaveBeenCalledTimes(2)
+    await expect(response.json()).resolves.toMatchObject({
+      delivered: 4,
+      processed: 4,
+      remainingDue: 0,
+    })
   })
 
   it("accepts a dedicated reminder secret in addition to the shared secret", async () => {

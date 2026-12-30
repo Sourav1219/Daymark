@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto"
 
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import {
+  parseRescheduleQuest,
+  parseRestoreQuest,
   createQuestSchema,
   editQuestSchema,
   editQuestScheduleSchema,
@@ -143,6 +145,16 @@ describe("Quest validation", () => {
 })
 
 describe("schedule-only edits", () => {
+  // Fixtures use fixed 2026 dates as "future" values; pin the clock so the
+  // elapsed-schedule rule does not depend on when the suite runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-15T00:00:00.000Z"))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const base = { expectedVersion: 2, questId: randomUUID() }
 
   it("parses only supplied local minutes in the saved timezone", () => {
@@ -403,5 +415,90 @@ describe("new task schedules must stay in the future", () => {
     expect(reversed.success).toBe(false)
     expect(nextDay.success).toBe(false)
     expect(nextDayForOrdinaryReschedule.success).toBe(true)
+  })
+})
+
+describe("rescheduling a missed task", () => {
+  const questId = randomUUID()
+  const now = new Date("2026-12-06T23:40:00.000Z")
+
+  it("accepts Anytime: both times left empty", () => {
+    const parsed = parseRescheduleQuest(
+      { dueAt: "", expectedVersion: 2, questId, startAt: "" },
+      "UTC",
+      now,
+    )
+    expect(parsed).toEqual({
+      data: { dueAt: null, expectedVersion: 2, questId, startAt: null },
+      success: true,
+    })
+  })
+
+  it("accepts a future window", () => {
+    const parsed = parseRescheduleQuest(
+      {
+        dueAt: "2026-12-07T23:15",
+        expectedVersion: 2,
+        questId,
+        startAt: "2026-12-07T22:15",
+      },
+      "UTC",
+      now,
+    )
+    expect(parsed.success).toBe(true)
+  })
+
+  it("refuses one time without the other, or a time already past", () => {
+    expect(
+      parseRescheduleQuest(
+        { dueAt: "", expectedVersion: 2, questId, startAt: "2026-12-07T22:15" },
+        "UTC",
+        now,
+      ).success,
+    ).toBe(false)
+    expect(
+      parseRescheduleQuest(
+        {
+          dueAt: "2026-12-06T23:30",
+          expectedVersion: 2,
+          questId,
+          startAt: "2026-12-06T22:30",
+        },
+        "UTC",
+        now,
+      ).success,
+    ).toBe(false)
+  })
+})
+
+describe("restoring from Trash", () => {
+  const questId = randomUUID()
+
+  it("restores Anytime today as due at the last minute of the day", () => {
+    const parsed = parseRestoreQuest(
+      { dueAt: "", expectedVersion: 3, questId, startAt: "" },
+      "Asia/Kolkata",
+      new Date("2026-12-06T18:16:00.000Z"),
+    )
+    expect(parsed).toEqual({
+      data: {
+        // 23:59 IST
+        dueAt: new Date("2026-12-06T18:29:00.000Z"),
+        expectedVersion: 3,
+        questId,
+        startAt: null,
+      },
+      success: true,
+    })
+  })
+
+  it("refuses Anytime once the day has run out", () => {
+    expect(
+      parseRestoreQuest(
+        { dueAt: "", expectedVersion: 3, questId, startAt: "" },
+        "UTC",
+        new Date("2026-12-06T23:59:30.000Z"),
+      ).success,
+    ).toBe(false)
   })
 })

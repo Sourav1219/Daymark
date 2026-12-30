@@ -3,24 +3,34 @@
 import { useEffect, useState } from "react"
 import { LockKeyhole, Trash2 } from "lucide-react"
 
+import { useOptionalOffline } from "./offline-provider"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   clearPrivateOfflineData,
   enablePrivateOfflineData,
   getOfflineStorageStatus,
+  offlineStorageChangedEvent,
   offlinePasscodeMinLength,
   unlockPrivateOfflineData,
 } from "@/features/offline/storage/offline-database"
 
-export function OfflineStorageControl() {
+export function OfflineStorageControl({
+  onCleared,
+}: {
+  onCleared?: () => void
+}) {
+  const offline = useOptionalOffline()
   const [status, setStatus] = useState({ enabled: false, locked: false })
   const [passcode, setPasscode] = useState("")
   const [message, setMessage] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   useEffect(() => {
-    void getOfflineStorageStatus().then(setStatus)
+    const refresh = () => void getOfflineStorageStatus().then(setStatus)
+    refresh()
+    window.addEventListener(offlineStorageChangedEvent, refresh)
+    return () => window.removeEventListener(offlineStorageChangedEvent, refresh)
   }, [])
 
   // The stricter minimum applies only when creating a passcode. Unlocking
@@ -33,19 +43,19 @@ export function OfflineStorageControl() {
     setMessage(null)
     try {
       if (status.enabled) {
-        if (!(await unlockPrivateOfflineData(passcode))) {
+        if (!(await unlockPrivateOfflineData(passcode, offline?.scope.key))) {
           setMessage("The offline passcode is incorrect.")
           return
         }
       } else {
-        await enablePrivateOfflineData(passcode)
+        await enablePrivateOfflineData(passcode, offline?.scope.key)
       }
       setPasscode("")
       setStatus(await getOfflineStorageStatus())
       setMessage(
         status.enabled
           ? "Offline data is unlocked for this browser session."
-          : "Encrypted offline storage is enabled. Reloading to save a snapshot…",
+          : "Encrypted offline storage is enabled. Unlock it after this page reloads.",
       )
       if (!status.enabled) window.location.reload()
     } catch (error) {
@@ -59,18 +69,25 @@ export function OfflineStorageControl() {
 
   async function clear() {
     setPending(true)
-    await clearPrivateOfflineData()
-    setStatus({ enabled: false, locked: false })
-    setPasscode("")
-    setMessage("All offline task data was cleared from this device.")
-    setPending(false)
+    setMessage(null)
+    try {
+      await clearPrivateOfflineData()
+      setStatus({ enabled: false, locked: false })
+      setPasscode("")
+      setMessage("All offline task data was cleared from this device.")
+      onCleared?.()
+    } catch {
+      setMessage("Offline data could not be cleared. Please try again.")
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
     <div className="grid gap-3">
       <p className="text-sm text-ink-muted">
-        Offline storage is opt-in. Task snapshots and queued changes are
-        encrypted with a device passcode and expire after seven days.
+        Offline storage is optional and encrypted. Snapshots expire after seven
+        days. Queued changes stay until synced or cleared.
       </p>
       <Input
         aria-label={

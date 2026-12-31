@@ -296,19 +296,32 @@ export function ProfileExperience({
                 key={value}
                 type="button"
                 aria-pressed={selected}
-                onClick={() => appearance.select(value)}
+                data-mode={value}
+                onClick={(event) =>
+                  appearance.select(value, event.currentTarget)
+                }
               >
-                <Icon aria-hidden="true" size={20} />
-                {label}
-                {selected && <Check aria-hidden="true" size={19} />}
+                <span className="appearance-preview" aria-hidden="true">
+                  <HomeThumbnail dark={value === "dark"} />
+                  {value === "system" && <HomeThumbnail dark />}
+                  {selected && (
+                    <span className="appearance-check">
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="appearance-label">
+                  <Icon aria-hidden="true" size={15} />
+                  {label}
+                </span>
               </button>
             )
           })}
         </div>
         {consent !== "preferences" ? (
           <p className="appearance-info">
-            To remember this choice after a reload, allow optional preferences
-            in Cookie preferences.
+            To save this choice on this device, allow optional preferences in
+            Cookie preferences.
           </p>
         ) : appearance.temporary ? (
           <p role="status" className="appearance-info">
@@ -396,6 +409,18 @@ function Group({
       <h2>{title}</h2>
       <ul className="pf-card pf-list">{children}</ul>
     </section>
+  )
+}
+
+function HomeThumbnail({ dark }: { dark: boolean }) {
+  return (
+    <span className="appearance-mini" data-dark={dark}>
+      <span className="appearance-mini__header" />
+      <span className="appearance-mini__week" />
+      <span className="appearance-mini__progress" />
+      <span className="appearance-mini__task" />
+      <span className="appearance-mini__task" />
+    </span>
   )
 }
 

@@ -37,8 +37,10 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   const stored = () =>
     page.evaluate(() => localStorage.getItem("traketo:appearance"))
   await open.click()
+  await expect(dialog.locator(".appearance-preview")).toHaveCount(3)
   await dialog.getByRole("button", { name: "Light" }).click()
   await expect(root).not.toHaveClass(/\bdark\b/)
+  await expect(root).not.toHaveAttribute("data-appearance-transition", "")
   expect(await stored()).toBeNull()
   await dialog.getByRole("button", { name: "Close" }).click()
   await page.getByRole("button", { name: /Cookie preferences/ }).click()
@@ -50,9 +52,24 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   await page.reload()
   await expect(open).toContainText("Light")
   await expect(root).not.toHaveClass(/\bdark\b/)
-  await page.emulateMedia({ colorScheme: "light" })
+  await page.emulateMedia({
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  })
   await open.click()
+  await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName === "appearance-wipe") {
+        document.body.dataset.wipe = event.pseudoElement
+      }
+    })
+  })
   await dialog.getByRole("button", { name: "Dark" }).click()
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-wipe",
+    "::view-transition-new(root)",
+  )
+  await expect(root).not.toHaveAttribute("data-appearance-transition", "")
   await expect(root).toHaveClass(/\bdark\b/)
   await expect.poll(stored).toBe("dark")
   await dialog.getByRole("button", { name: "Close" }).click()

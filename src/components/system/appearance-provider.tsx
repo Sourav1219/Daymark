@@ -4,9 +4,11 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
+import { flushSync } from "react-dom"
 import { appearanceKey, systemDarkQuery, type Appearance } from "./appearance"
 import {
   cookieConsentChangedEvent,
@@ -32,7 +34,7 @@ const AppearanceContext = createContext<{
   preference: Appearance
   dark: boolean
   temporary: boolean
-  select: (value: Appearance) => void
+  select: (value: Appearance, trigger: HTMLElement) => void
 }>({ preference: "system", dark: false, temporary: false, select: () => {} })
 
 export function useAppearance() {
@@ -40,6 +42,7 @@ export function useAppearance() {
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const wipe = useRef<ViewTransition | null>(null)
   const [preference, setPreference] = useState<Appearance>("system")
   const [dark, setDark] = useState(false)
   const [temporary, setTemporary] = useState(false)
@@ -90,21 +93,46 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  function select(value: Appearance) {
+  function select(value: Appearance, trigger: HTMLElement) {
     if (value === preference) return
     const root = document.documentElement
+    const update = () => {
+      apply(value)
+      setTemporary(!persist(value))
+    }
     if (
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      document.startViewTransition &&
-      !document.documentElement.hasAttribute("data-auth-transition")
+      !document.startViewTransition ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      root.hasAttribute("data-auth-transition")
     ) {
-      root.dataset.appearanceTransition = ""
-      const transition = document.startViewTransition(() => apply(value))
-      void transition.finished.finally(() => {
-        delete root.dataset.appearanceTransition
-      })
-    } else apply(value)
-    setTemporary(!persist(value))
+      update()
+      return
+    }
+
+    // Use the tile centre for taps and keyboard activation. Cover the
+    // farthest corner even when the sheet sits low on a wide display.
+    const rect = trigger.getBoundingClientRect()
+    const x = rect.left + rect.width / 2
+    const y = rect.top + rect.height / 2
+    const radius = Math.ceil(
+      Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      ),
+    )
+    wipe.current?.skipTransition()
+    root.style.setProperty("--wipe-origin", `${x}px ${y}px`)
+    root.style.setProperty("--wipe-radius", `${radius}px`)
+    root.dataset.appearanceTransition = ""
+    const transition = document.startViewTransition(() => flushSync(update))
+    wipe.current = transition
+    void transition.finished.finally(() => {
+      if (wipe.current !== transition) return
+      wipe.current = null
+      delete root.dataset.appearanceTransition
+      root.style.removeProperty("--wipe-origin")
+      root.style.removeProperty("--wipe-radius")
+    })
   }
 
   return (

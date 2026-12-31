@@ -208,34 +208,57 @@ html.dark .text-success {
 
 .appearance-options {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 2.5vw, 12px);
+  padding: 5px 3px;
 }
 .appearance-options button {
+  display: grid;
+  gap: 10px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 16px;
+}
+.appearance-preview {
+  position: relative;
+  width: 100%;
+  height: clamp(98px, 30vw, 124px);
+  overflow: hidden;
+  border-radius: 15px;
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.appearance-label {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 54px;
-  padding: 12px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: 15px;
-  background: var(--night-panel, #fff);
-  color: var(--text-primary);
-  font-size: 1rem;
+  justify-content: center;
+  gap: 5px;
+  font-size: 0.875rem;
   font-weight: 800;
-  cursor: pointer;
 }
 .appearance-options button[aria-pressed="true"] {
-  background: var(--accent-blue-dim);
   color: var(--night-link, #1e52cb);
-  border-color: var(--night-link, #2f6bf6);
+}
+.appearance-options button[aria-pressed="true"] .appearance-preview {
+  box-shadow:
+    0 0 0 2px var(--night-sheet, white),
+    0 0 0 4px var(--system-blue);
 }
 .appearance-options button:focus-visible {
   outline: 2px solid var(--focus-outline);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
-.appearance-options svg:nth-of-type(2) {
-  margin-inline-start: auto;
+.appearance-check {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: #2964eb;
+  color: white;
+  border: 2px solid white;
+  border-radius: 50%;
 }
 .appearance-info {
   font-size: 0.875rem;
@@ -243,6 +266,86 @@ html.dark .text-success {
   margin: 14px 2px 0;
   color: var(--text-muted);
 }
-html[data-appearance-transition]::view-transition-group(root) {
-  animation-duration: 180ms;
+
+/* Each sample keeps its own palette as the surrounding sheet switches. */
+.appearance-mini {
+  --mini-card: white;
+  --mini-line: #c4cee4;
+  position: absolute;
+  inset: 0;
+  padding: 11% 9% 8%;
+  display: grid;
+  grid-template-rows: 8% 10% 30% 15% 15%;
+  align-content: space-between;
+  color: #18294c;
+  background: linear-gradient(#dce8ff, #f4f7ff);
+}
+.appearance-mini[data-dark="true"] {
+  --mini-card: #28282b;
+  --mini-line: #626269;
+  color: #eeeef1;
+  background: linear-gradient(#191919, #101010);
+}
+.appearance-mini + .appearance-mini {
+  clip-path: polygon(64% 0, 100% 0, 100% 100%, 36% 100%);
+}
+.appearance-mini__header {
+  background:
+    linear-gradient(currentColor, currentColor) left center / 53% 65% no-repeat,
+    radial-gradient(circle closest-side, var(--mini-card) 96%, transparent)
+      right center / 14% 100% no-repeat;
+}
+.appearance-mini__week {
+  background:
+    radial-gradient(circle closest-side, #427cff 90%, transparent) center / 14%
+      100% no-repeat,
+    radial-gradient(circle closest-side, var(--mini-line) 52%, transparent) left
+      center / calc(100% / 7) 100% repeat-x;
+}
+.appearance-mini__progress {
+  border-radius: 6px;
+  background:
+    radial-gradient(
+        circle closest-side,
+        transparent 54%,
+        #fffc 56% 74%,
+        transparent 77%
+      )
+      6% center / 28% 88% no-repeat,
+    linear-gradient(white, white) 69% 39% / 49% 12% no-repeat,
+    linear-gradient(#ffffffab, #ffffffab) 55% 65% / 36% 9% no-repeat,
+    linear-gradient(110deg, #2f6bf6, #275ee4);
+}
+.appearance-mini__task {
+  margin-left: 12%;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--mini-line), var(--mini-line)) 18% center / 52% 22%
+      no-repeat,
+    radial-gradient(
+        circle closest-side,
+        transparent 43%,
+        #739bff 46% 64%,
+        transparent 68%
+      )
+      94% center / 16% 95% no-repeat,
+    var(--mini-card);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-appearance-transition]::view-transition-group(root),
+  html[data-appearance-transition]::view-transition-old(root) {
+    animation: none;
+  }
+  html[data-appearance-transition]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: appearance-wipe 480ms cubic-bezier(0.35, 0, 0.18, 1) both;
+  }
+}
+@keyframes appearance-wipe {
+  from {
+    clip-path: circle(0px at var(--wipe-origin));
+  }
+  to {
+    clip-path: circle(var(--wipe-radius) at var(--wipe-origin));
+  }
 }

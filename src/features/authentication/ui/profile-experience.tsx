@@ -25,10 +25,6 @@ import {
   MessageCircleMore,
   MessageSquareWarning,
   MonitorSmartphone,
-  Moon,
-  Sun,
-  SunMoon,
-  Check,
   Pencil,
   ShieldCheck,
   Smartphone,
@@ -38,8 +34,6 @@ import {
 import "@/app/styles/profile-redesign.css"
 import "@/app/styles/timezone.css"
 import "@/app/styles/notification-sheet.css"
-import { appearances } from "@/components/system/appearance"
-import { useAppearance } from "@/components/system/appearance-provider"
 import { ProfileHeading } from "./profile-heading"
 import { PushNotificationControl } from "@/features/reminders/components/push-notification-control"
 import { modernTimezone } from "@/features/reminders/domain/timezone"
@@ -116,7 +110,6 @@ export function ProfileExperience({
   timezoneManual,
   settingsVersion,
 }: ProfileExperienceProps) {
-  const appearance = useAppearance()
   const showInstall = useShowInstall()
   const router = useRouter()
   const pathname = usePathname()
@@ -127,13 +120,7 @@ export function ProfileExperience({
         ? "notifications"
         : null
   const [sheet, setSheet] = useState<
-    | "appearance"
-    | "devices"
-    | "edit"
-    | "timezone"
-    | "notifications"
-    | "install"
-    | null
+    "devices" | "edit" | "timezone" | "notifications" | "install" | null
   >(deepLink)
   function closePreference() {
     setSheet(null)
@@ -200,12 +187,6 @@ export function ProfileExperience({
       </section>
 
       <Group title="Preferences">
-        <Row
-          icon={<SunMoon />}
-          title="Appearance"
-          value={appearanceLabels[appearance.preference]}
-          onClick={() => setSheet("appearance")}
-        />
         <Row
           onClick={() => setSheet("timezone")}
           icon={<Globe />}
@@ -277,52 +258,6 @@ export function ProfileExperience({
       </button>
       <p className="pf-foot">Traketo · Private to you</p>
 
-      <ProfileSheet
-        title="Appearance"
-        description="System matches your device’s theme."
-        open={sheet === "appearance"}
-        onClose={closePreference}
-      >
-        <div
-          className="appearance-options"
-          role="group"
-          aria-label="Color scheme"
-        >
-          {appearances.map((value) => {
-            const selected = appearance.preference === value
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selected}
-                onClick={(event) =>
-                  appearance.select(value, event.currentTarget)
-                }
-              >
-                <span className="appearance-preview" aria-hidden="true">
-                  <HomeThumbnail dark={value === "dark"} />
-                  {value === "system" && <HomeThumbnail dark />}
-                </span>
-                <span className="appearance-label">
-                  <span className="appearance-check" aria-hidden="true">
-                    {selected && <Check size={12} strokeWidth={3.5} />}
-                  </span>
-                  {appearanceLabels[value]}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {consent !== "preferences" ? (
-          <p className="appearance-info">
-            Enable optional preferences to remember your theme.
-          </p>
-        ) : appearance.temporary ? (
-          <p role="status" className="appearance-info">
-            This browser could only apply your choice for this visit.
-          </p>
-        ) : null}
-      </ProfileSheet>
       <ProfileSheet
         title="Install the app"
         hiddenDescription="Add Traketo to this device."
@@ -404,28 +339,6 @@ function Group({
       <ul className="pf-card pf-list">{children}</ul>
     </section>
   )
-}
-
-function HomeThumbnail({ dark }: { dark: boolean }) {
-  const Icon = dark ? Moon : Sun
-  return (
-    <span className="appearance-mini" data-dark={dark}>
-      <span className="appearance-mini__header">
-        <Icon size={16} strokeWidth={2.2} />
-      </span>
-      <span className="appearance-mini__progress">
-        <span />
-      </span>
-      <span className="appearance-mini__task" />
-      <span className="appearance-mini__task" />
-    </span>
-  )
-}
-
-const appearanceLabels = {
-  system: "System",
-  light: "Light",
-  dark: "Dark",
 }
 
 function RowInner({

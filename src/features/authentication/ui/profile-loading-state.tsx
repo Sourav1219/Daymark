@@ -12,7 +12,6 @@ import {
   MonitorSmartphone,
   Pencil,
   ShieldCheck,
-  SunMoon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -81,7 +80,7 @@ export function ProfileLoadingState() {
       role="status"
     >
       <span className="sr-only">Loading Profile</span>
-      <ProfileHeading />
+      <ProfileHeading loading />
       <div aria-hidden="true" style={{ display: "contents" }}>
         <section className="pf-card pf-me">
           <span className="pf-me__avatar">
@@ -106,7 +105,6 @@ export function ProfileLoadingState() {
         </section>
 
         <Group title="Preferences">
-          <Row icon={<SunMoon />} title="Appearance" value />
           <Row icon={<Globe />} title="Time zone" value />
           <Row
             icon={<Bell />}

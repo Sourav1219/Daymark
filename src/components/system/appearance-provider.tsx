@@ -21,21 +21,18 @@ function mode(value?: string | null): Appearance {
 
 function persist(value: Appearance) {
   try {
-    if (!hasPreferenceStorageConsent()) return false
+    if (!hasPreferenceStorageConsent()) return
     if (value === "system") localStorage.removeItem(appearanceKey)
     else localStorage.setItem(appearanceKey, value)
-    return true
   } catch {
-    return false
+    // A blocked storage API still allows switching for this visit.
   }
 }
 
 const AppearanceContext = createContext<{
-  preference: Appearance
   dark: boolean
-  temporary: boolean
-  select: (value: Appearance, trigger: HTMLElement) => void
-}>({ preference: "system", dark: false, temporary: false, select: () => {} })
+  toggle: (trigger: HTMLElement) => void
+}>({ dark: false, toggle: () => {} })
 
 export function useAppearance() {
   return useContext(AppearanceContext)
@@ -43,9 +40,7 @@ export function useAppearance() {
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const wipe = useRef<ViewTransition | null>(null)
-  const [preference, setPreference] = useState<Appearance>("system")
   const [dark, setDark] = useState(false)
-  const [temporary, setTemporary] = useState(false)
 
   function apply(value: Appearance) {
     const root = document.documentElement
@@ -59,7 +54,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       'meta[name="theme-color"]',
     )
     if (theme) theme.content = resolved ? "#101010" : "#eaf1fe"
-    setPreference(value)
     setDark(resolved)
   }
 
@@ -72,13 +66,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     function sync(event: StorageEvent) {
       if (event.key !== appearanceKey && event.key !== null) return
       if (!hasPreferenceStorageConsent() && event.newValue !== null) return
-      setTemporary(false)
       apply(mode(event.newValue))
     }
     function onConsent() {
-      if (hasPreferenceStorageConsent()) setTemporary(!persist(current()))
+      if (hasPreferenceStorageConsent()) persist(current())
       else {
-        setTemporary(false)
         apply("system")
       }
     }
@@ -93,12 +85,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  function select(value: Appearance, trigger: HTMLElement) {
-    if (value === preference) return
+  function toggle(trigger: HTMLElement) {
     const root = document.documentElement
     const update = () => {
-      apply(value)
-      setTemporary(!persist(value))
+      const next = root.classList.contains("dark") ? "light" : "dark"
+      apply(next)
+      persist(next)
     }
     if (
       !document.startViewTransition ||
@@ -109,7 +101,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Anchor both pointer and keyboard changes to the selected tile.
+    // Anchor both pointer and keyboard changes to the Profile button.
     const rect = trigger.getBoundingClientRect()
     const x = rect.left + rect.width / 2
     const y = rect.top + rect.height / 2
@@ -127,7 +119,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AppearanceContext.Provider value={{ preference, dark, temporary, select }}>
+    <AppearanceContext.Provider value={{ dark, toggle }}>
       {children}
     </AppearanceContext.Provider>
   )

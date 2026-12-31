@@ -32,17 +32,16 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   await page.keyboard.press("Escape")
   await expect(page.locator(".today-sheet")).toHaveCount(0)
   await page.goto("/profile")
-  const open = page.getByRole("button", { name: /^Appearance/ })
-  const dialog = page.getByRole("dialog", { name: "Appearance" })
+  const toggle = page.getByRole("button", {
+    name: /^Switch to (dark|light) theme$/,
+  })
   const stored = () =>
     page.evaluate(() => localStorage.getItem("traketo:appearance"))
-  await open.click()
-  await expect(dialog.locator(".appearance-preview")).toHaveCount(3)
-  await dialog.getByRole("button", { name: "Light" }).click()
+  await expect(toggle).toHaveAccessibleName("Switch to light theme")
+  await toggle.click()
   await expect(root).not.toHaveClass(/\bdark\b/)
   await expect(root).not.toHaveAttribute("data-appearance-transition", "")
   expect(await stored()).toBeNull()
-  await dialog.getByRole("button", { name: "Close" }).click()
   await page.getByRole("button", { name: /Cookie preferences/ }).click()
   await page
     .getByRole("checkbox", { name: "Toggle optional preferences" })
@@ -50,14 +49,24 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   await page.getByRole("button", { name: "Save choices" }).click()
   await expect.poll(stored).toBe("light")
   await page.reload()
-  await expect(open).toContainText("Light")
+  await expect(toggle).toHaveAccessibleName("Switch to dark theme")
   await expect(root).not.toHaveClass(/\bdark\b/)
   await page.emulateMedia({
     colorScheme: "light",
     reducedMotion: "no-preference",
   })
-  await open.click()
   await page.evaluate(() => {
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName !== "appearance-wipe") return
+      const root = document.documentElement
+      const bar = document.querySelector(".app-tabbar .tab-item")!
+      document.body.dataset.wipeTiming = getComputedStyle(
+        root,
+        event.pseudoElement,
+      ).animationTimingFunction
+      document.body.dataset.navTransition =
+        getComputedStyle(bar).transitionDuration
+    })
     document.addEventListener("animationend", (event) => {
       if (event.animationName === "appearance-wipe") {
         document.body.dataset.wipe = [
@@ -69,25 +78,34 @@ test("appearance follows the device, honors an explicit choice and clears it on 
     })
   })
   for (const name of ["Dark", "Light", "Dark"]) {
-    await dialog.getByRole("button", { name, exact: true }).click()
+    await expect(toggle).toHaveAccessibleName(
+      `Switch to ${name.toLowerCase()} theme`,
+    )
+    await toggle.click()
     await expect(page.locator("body")).toHaveAttribute(
       "data-wipe",
       `${name.toLowerCase()} ::view-transition-new(root) 0.6`,
     )
     await expect(root).not.toHaveAttribute("data-appearance-transition", "")
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-wipe-timing",
+      "cubic-bezier(0.65, 0, 0.35, 1)",
+    )
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-nav-transition",
+      "0s",
+    )
   }
   await expect(root).toHaveClass(/\bdark\b/)
   await expect.poll(stored).toBe("dark")
-  await dialog.getByRole("button", { name: "Close" }).click()
   await page.getByRole("button", { name: /Cookie preferences/ }).click()
   await page.getByRole("button", { name: /withdraw consent/ }).click()
   await expect.poll(stored).toBeNull()
-  await expect(open).toContainText("System")
+  await expect(root).toHaveAttribute("data-appearance", "system")
   await expect(root).not.toHaveClass(/\bdark\b/)
   await page.emulateMedia({ colorScheme: "dark" })
   await expect(root).toHaveClass(/\bdark\b/)
   await context.setOffline(true)
-  await open.click()
-  await dialog.getByRole("button", { name: "Light" }).click()
+  await toggle.click()
   await expect(root).not.toHaveClass(/\bdark\b/)
 })

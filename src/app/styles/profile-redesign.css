@@ -23,7 +23,55 @@
 }
 
 .pf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.15rem 0.1rem 0;
+}
+
+.pf-theme {
+  --toggle-bg: var(--night-panel, #fff);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pf-line);
+  border-radius: 50%;
+  background: var(--toggle-bg);
+  color: var(--pf-ink);
+  box-shadow: 0 2px 6px var(--night-shadow, #091a3810);
+  cursor: pointer;
+}
+.pf-theme:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 3px;
+}
+.pf-theme:active {
+  border-color: var(--night-link, #2964eb);
+}
+.pf-theme span {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pf-theme span::before,
+.pf-theme span::after {
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent 50%, var(--toggle-bg) 50%);
+  content: "";
+}
+.pf-theme span::after {
+  inset: 5.5px;
+  background: linear-gradient(90deg, var(--toggle-bg) 50%, currentColor 50%);
+}
+.dark .pf-theme span {
+  transform: rotate(180deg);
 }
 
 .pf-head p {

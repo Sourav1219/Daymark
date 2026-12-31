@@ -82,10 +82,11 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
     .getByRole("button", { name: "Start stopwatch", exact: true })
     .click()
   await expect(
-    page.getByRole("dialog", { name: "Timer started!" }),
+    page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible()
-  await expect(page.getByText("Focus session started")).toHaveCount(0)
-  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "Timer started!" }),
+  ).toHaveCount(0)
   await expect(
     page.getByText("Deep work", { exact: true }).first(),
   ).toBeVisible()
@@ -103,10 +104,11 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
 
   await page.getByRole("button", { name: "Pause" }).click()
   await expect(
-    page.getByRole("dialog", { name: "Timer paused!" }),
+    page.getByRole("button", { name: "Resume", exact: true }),
   ).toBeVisible()
-  await expect(page.getByText("Timer paused", { exact: true })).toHaveCount(0)
-  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("dialog", { name: "Timer paused!" })).toHaveCount(
+    0,
+  )
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible()
   const pausedAt = clockSeconds(await timer.textContent())
   await page.waitForTimeout(1_250)
@@ -157,9 +159,11 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
     .getByRole("button", { name: "Start stopwatch", exact: true })
     .click()
   await expect(
-    page.getByRole("dialog", { name: "Timer started!" }),
+    page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible()
-  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(
+    page.getByRole("dialog", { name: "Timer started!" }),
+  ).toHaveCount(0)
   await expect(
     page.getByText("Close boundary", { exact: true }).first(),
   ).toBeVisible()

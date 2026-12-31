@@ -31,7 +31,11 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   await expect(page.locator(".quest-date-popover")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await expect(page.locator(".today-sheet")).toHaveCount(0)
-  await page.goto("/profile")
+  const browserColor = page.locator('meta[name="theme-color"]')
+  await expect(browserColor).toHaveAttribute("content", "#101010")
+  await page.getByRole("link", { name: "Profile", exact: true }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(browserColor).toHaveAttribute("content", "#101010")
   const toggle = page.getByRole("button", {
     name: /^Switch to (dark|light) theme$/,
   })
@@ -39,6 +43,7 @@ test("appearance follows the device, honors an explicit choice and clears it on 
     page.evaluate(() => localStorage.getItem("traketo:appearance"))
   await expect(toggle).toHaveAccessibleName("Switch to light theme")
   await toggle.click()
+  await expect(browserColor).toHaveAttribute("content", "#eaf1fe")
   await expect(root).not.toHaveClass(/\bdark\b/)
   await expect(root).not.toHaveAttribute("data-appearance-transition", "")
   expect(await stored()).toBeNull()

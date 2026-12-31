@@ -157,11 +157,11 @@
 
 .tp-modes__item[data-active="true"],
 .tp .tp-btn--primary {
-  background: linear-gradient(165deg, #467fff, var(--tp-accent) 55%, #245deb);
+  background: linear-gradient(145deg, #2964eb, #2457d5);
   color: #fff;
   font-weight: 850;
   box-shadow:
-    0 6px 14px -6px #235de578,
+    0 4px 12px -8px #235de53d,
     inset 0 1px 1px var(--night-shine, #ffffff70);
 }
 
@@ -2540,4 +2540,41 @@
 .tp .tp-skel-button .skeleton-line__bar {
   background: rgba(255, 255, 255, 0.32);
   animation: none;
+}
+
+/* The dial stays on screen through start, pause and resume. */
+.dark .tp-ring::before {
+  background: var(--night-panel);
+  box-shadow: 0 0 0 1px var(--night-line);
+}
+.dark .tp-ring__track {
+  stroke: #44444a;
+}
+.dark .tp-ring[data-state="running"]:not([data-overtime="true"]) {
+  --tp-ring-color: #8fb4ff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tp-ring__time,
+  .tp-mini__time {
+    transition: color 0.18s ease;
+  }
+  .tp-status,
+  .tp-mini__caption {
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  .tp-ring[data-state="running"] .tp-ring__face,
+  .tp-mini__caption[data-state="running"] {
+    animation: timer-resume 0.28s ease-out;
+  }
+  @keyframes timer-resume {
+    from {
+      opacity: 0.74;
+      transform: translateY(2px);
+    }
+  }
+}
+.tp-ring[data-state="paused"] .tp-ring__time {
+  color: var(--night-muted, #53647b);
 }

@@ -12,7 +12,7 @@
     radial-gradient(ellipse 97% 55% at 0 0, var(--wash), transparent 84%),
     linear-gradient(
       160deg,
-      var(--sky),
+      var(--night-base, var(--sky)),
       var(--night-panel, #f8faff) 54%,
       var(--night-raised, #edf4ff)
     );

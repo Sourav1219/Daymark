@@ -538,7 +538,7 @@
 }
 .report-page__topics button[aria-pressed="true"] {
   border-color: #3774fa;
-  background: linear-gradient(150deg, #437eff, #265fee);
+  background: linear-gradient(150deg, #2964eb, #2457d5);
   color: white;
   box-shadow: 0 5px 10px -5px #336df877;
 }
@@ -623,7 +623,7 @@
   gap: 9px;
   min-height: 49px;
   border-radius: 30px;
-  background: linear-gradient(155deg, #407fff, #265feb);
+  background: linear-gradient(155deg, #2964eb, #2457d5);
   font-size: 16px;
   font-weight: 850;
   color: white;

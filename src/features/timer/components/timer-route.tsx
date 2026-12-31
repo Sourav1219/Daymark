@@ -431,12 +431,6 @@ export function TimerRoute({
   }, [runningSessionId])
 
   const dismissCelebration = useCallback(() => setCelebration(null), [])
-  const showGroupTimerCelebration = useCallback(
-    (groupSubject: string) =>
-      setCelebration({ kind: "started", subject: groupSubject }),
-    [],
-  )
-
   function handleResult(
     result: MutationResult,
     successMessage?: string,
@@ -524,7 +518,6 @@ export function TimerRoute({
       setSessionMinutes(minutes)
       setSubject("")
       chimePlayedRef.current = false
-      setCelebration({ kind: "started", subject: result.data.subject })
     })
   }
 
@@ -543,7 +536,6 @@ export function TimerRoute({
       chimePlayedRef.current = false
       setCelebration({
         durationMs: result.data.accumulatedMs,
-        kind: "finished",
         subject: result.data.subject,
       })
     })
@@ -596,10 +588,6 @@ export function TimerRoute({
       })
       if (!handleResult(result)) return
       cancelCompletionNotification()
-      // Focus view shows the pause itself; the popup is for the page.
-      if (!focusOpen) {
-        setCelebration({ kind: "paused", subject: result.data.subject })
-      }
     })
   }
 
@@ -611,7 +599,7 @@ export function TimerRoute({
         expectedVersion: activeSession.version,
         sessionId: activeSession.id,
       })
-      if (handleResult(result, "Timer resumed")) {
+      if (handleResult(result)) {
         scheduleCompletionNotification(result.data, mode, lengthMinutes)
       }
     })
@@ -707,7 +695,6 @@ export function TimerRoute({
       hasActiveTimer={Boolean(activeSession)}
       nowMs={now + serverOffset}
       onLeave={inRoom ? finishTimer : undefined}
-      onTimerStarted={showGroupTimerCelebration}
       pendingJoinRequest={initialDashboard.pendingJoinRequest}
       sharedHistory={initialDashboard.sharedHistory}
       sharedSession={sharedSession}
@@ -735,6 +722,13 @@ export function TimerRoute({
           onDismiss={dismissCelebration}
         />
       ) : null}
+      <span className="sr-only" role="status" aria-atomic="true">
+        {activeSession
+          ? ringState === "running"
+            ? "Timer running"
+            : "Timer paused"
+          : ""}
+      </span>
       <header className="tp-head">
         <div>
           <h1>Timer</h1>

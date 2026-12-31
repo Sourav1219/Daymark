@@ -1494,7 +1494,7 @@ Quest studio — creation-first workspace. The page borrows the
 }
 
 .restore-schedule-dialog__days > button[aria-pressed="true"] {
-  background: var(--night-raised, #fff);
+  background: var(--night-blue-tint, #fff);
   color: var(--night-ink, #0b1530);
   font-weight: 850;
   box-shadow: 0 1px 3px var(--night-shadow, rgba(16, 24, 40, 0.12));

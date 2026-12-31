@@ -1309,7 +1309,9 @@ function TodayTaskCard({
                 <TaskClassificationControl
                   card={card}
                   onClassified={onClassified}
-                  timezone={timezone}
+                  onSchedule={(task) =>
+                    onEdit?.({ card: task, scheduleOnly: true })
+                  }
                 />
               ) : null}
               <p className="today-card__meta">

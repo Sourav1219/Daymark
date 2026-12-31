@@ -1,7 +1,9 @@
 "use client"
 
 import * as Sentry from "@sentry/nextjs"
-import { useEffect } from "react"
+import { useEffect, useLayoutEffect } from "react"
+import { appearanceKey, systemDarkQuery } from "@/components/system/appearance"
+import { hasPreferenceStorageConsent } from "@/features/privacy/client/optional-browser-storage"
 
 import { BrandLockup } from "@/components/brand/traketo-brand"
 
@@ -16,6 +18,26 @@ type GlobalErrorProps = Readonly<{
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
   const recover = retry ?? reset
 
+  // Global errors replace the root layout, including the appearance provider.
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    let preference = root.dataset.appearance
+    try {
+      if (!preference && hasPreferenceStorageConsent())
+        preference = localStorage.getItem(appearanceKey) ?? undefined
+    } catch {
+      // Device settings also work when browser storage is blocked.
+    }
+    const dark =
+      preference === "dark" ||
+      (preference !== "light" &&
+        window.matchMedia?.(systemDarkQuery).matches === true)
+    root.classList.toggle("dark", dark)
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#101010" : "#eaf1fe")
+  }, [])
+
   useEffect(() => {
     Sentry.captureException(error)
   }, [error])
@@ -28,7 +50,7 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
           content="width=device-width, initial-scale=1, viewport-fit=cover"
           name="viewport"
         />
-        <meta content="#eaf1fe" name="theme-color" />
+        <meta content="#101010" name="theme-color" />
       </head>
       <body className="recovery-body">
         <main className="app-stage recovery-stage" role="alert">

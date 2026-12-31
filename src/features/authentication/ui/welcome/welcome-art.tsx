@@ -161,7 +161,7 @@ export function GrowArt({ active }: ArtProps) {
         className="absolute aspect-square w-[min(16rem,88cqmin)] rounded-full"
         style={{
           background:
-            "radial-gradient(circle at 50% 40%, var(--night-amber-tint,#fff7ef) 0%, var(--night-sheet,#ffe9d6) 55%, var(--night-panel,#ffd9bd) 100%)",
+            "radial-gradient(circle at 50% 40%, var(--wl-flame-center,#fff7ef) 0%, var(--wl-flame-edge,#ffe9d6) 55%, var(--wl-flame-edge,#ffd9bd) 100%)",
         }}
       />
       <div className="relative flex flex-col items-center gap-5">
@@ -172,7 +172,7 @@ export function GrowArt({ active }: ArtProps) {
           className="grid aspect-square w-[min(7rem,30cqmin)] place-items-center rounded-[30%] text-white"
           style={{
             background: "linear-gradient(145deg, #ffb057, #ff6a3d)",
-            boxShadow: "0 22px 40px -18px rgba(255, 106, 61, 0.85)",
+            boxShadow: "0 12px 38px -13px rgba(254, 113, 50, 0.33)",
           }}
           transition={{ damping: 12, stiffness: 200, type: "spring" }}
         >
@@ -185,8 +185,14 @@ export function GrowArt({ active }: ArtProps) {
               <motion.span
                 animate={
                   active
-                    ? { background: "#ff7a45", color: "#ffffff" }
-                    : { background: "#f1f3f9", color: "#8a96b0" }
+                    ? {
+                        background: "var(--night-amber-tint, #ffe0cd)",
+                        color: "var(--night-amber, #883500)",
+                      }
+                    : {
+                        background: "var(--night-raised, #f1f3f9)",
+                        color: "var(--night-muted, #57627a)",
+                      }
                 }
                 className="grid size-7 place-items-center rounded-full text-[11px] font-extrabold"
                 key={`${day}-${index}`}
@@ -205,7 +211,7 @@ export function GrowArt({ active }: ArtProps) {
         animate={active ? "shown" : "hidden"}
         className="wl-chip absolute"
         initial="hidden"
-        style={{ color: "var(--night-green,#16a34a)", right: "9%", top: "14%" }}
+        style={{ color: "var(--night-green,#097548)", right: "9%", top: "14%" }}
         transition={{ delay: reduceMotion ? 0 : 1.05, type: "spring" }}
         variants={pop}
       >

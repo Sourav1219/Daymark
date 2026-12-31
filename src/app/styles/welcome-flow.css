@@ -11,7 +11,7 @@
 .wl-flow {
   --wl-ink: var(--night-ink, #0f1b3d);
   --wl-muted: var(--night-muted, #5b6b8c);
-  --wl-blue: #2f6bf6;
+  --wl-blue: #2964eb;
   --wl-blue-deep: #1d4fd8;
   --wl-surface: var(--night-raised, #f4f7ff);
   --wl-inset-top: max(14px, env(safe-area-inset-top));
@@ -76,7 +76,7 @@
 .wl-button--filled {
   background: var(--wl-blue);
   color: #fff;
-  box-shadow: 0 10px 24px -12px rgba(47, 107, 246, 0.9);
+  box-shadow: 0 6px 18px -8px rgba(47, 107, 246, 0.3);
 }
 
 .wl-button--tonal {
@@ -297,4 +297,33 @@
       transform: translateX(24px);
     }
   }
+}
+
+/* Localize the accent to the artwork. Actions share the same blue. */
+.dark .wl-ambient {
+  opacity: 0.12;
+}
+.dark .wl-flow {
+  --wl-flame-center: #ff97410e;
+  --wl-flame-edge: transparent;
+}
+.dark .wl-slide {
+  --wl-title-accent: var(--slide-accent, var(--night-link));
+  position: relative;
+  isolation: isolate;
+}
+.dark .wl-slide::before {
+  position: absolute;
+  inset: 0 0 28%;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--wl-title-accent) 12%, transparent),
+    transparent
+  );
+  content: "";
+  pointer-events: none;
+}
+.dark .wl-dot {
+  color: var(--night-link);
 }

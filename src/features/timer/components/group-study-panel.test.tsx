@@ -97,7 +97,6 @@ function renderPanel() {
     <GroupStudyPanel
       hasActiveTimer={true}
       nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
-      onTimerStarted={vi.fn()}
       pendingJoinRequest={null}
       sharedHistory={[]}
       sharedSession={sharedSession}
@@ -280,7 +279,6 @@ describe("GroupStudyPanel, outside a room", () => {
         <GroupStudyPanel
           hasActiveTimer={false}
           nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
-          onTimerStarted={vi.fn()}
           pendingJoinRequest={null}
           sharedHistory={[]}
           sharedSession={null}
@@ -364,7 +362,6 @@ describe("GroupStudyPanel, in a room", () => {
       <GroupStudyPanel
         hasActiveTimer
         nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
-        onTimerStarted={vi.fn()}
         pendingJoinRequest={null}
         sharedHistory={[]}
         sharedSession={{
@@ -388,7 +385,6 @@ describe("GroupStudyPanel, in a room", () => {
           hasActiveTimer
           nowMs={Date.parse("2026-09-09T10:43:00.000Z")}
           onLeave={onLeave}
-          onTimerStarted={vi.fn()}
           pendingJoinRequest={null}
           sharedHistory={[]}
           sharedSession={sharedSession}
@@ -412,7 +408,6 @@ describe("GroupStudyPanel, in a room", () => {
         <GroupStudyPanel
           hasActiveTimer
           nowMs={Date.parse("2026-09-09T10:01:00.000Z")}
-          onTimerStarted={vi.fn()}
           pendingJoinRequest={null}
           sharedHistory={[]}
           sharedSession={sharedSession}

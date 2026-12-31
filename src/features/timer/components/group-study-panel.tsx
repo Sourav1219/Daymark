@@ -143,7 +143,6 @@ export function GroupStudyPanel({
   hasActiveTimer,
   nowMs,
   onLeave,
-  onTimerStarted,
   pendingJoinRequest,
   sharedHistory,
   sharedSession,
@@ -155,7 +154,6 @@ export function GroupStudyPanel({
   nowMs: number
   /** Stops your timer, which takes you out of the room. */
   onLeave?: (() => void) | undefined
-  onTimerStarted: (subject: string) => void
   pendingJoinRequest: GroupStudyJoinRequestView | null
   sharedHistory: readonly GroupStudyHistoryView[]
   sharedSession: GroupStudySessionView | null
@@ -396,7 +394,6 @@ export function GroupStudyPanel({
       setRoomName(defaultRoomName)
       setSubject("")
       setSheet(null)
-      onTimerStarted(result.data.subject)
       router.refresh()
     })
   }
@@ -416,7 +413,6 @@ export function GroupStudyPanel({
         router.refresh()
         return
       }
-      onTimerStarted(result.data.subject)
       router.refresh()
     })
   }

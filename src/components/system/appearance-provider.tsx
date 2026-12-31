@@ -50,10 +50,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         window.matchMedia?.(systemDarkQuery).matches === true)
     root.dataset.appearance = value
     root.classList.toggle("dark", resolved)
-    const theme = document.querySelector<HTMLMetaElement>(
-      'meta[name="theme-color"]',
-    )
-    if (theme) theme.content = resolved ? "#101010" : "#eaf1fe"
     setDark(resolved)
   }
 
@@ -120,6 +116,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppearanceContext.Provider value={{ dark, toggle }}>
+      <meta name="theme-color" content={dark ? "#101010" : "#eaf1fe"} />
       {children}
     </AppearanceContext.Provider>
   )

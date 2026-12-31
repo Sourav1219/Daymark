@@ -42,7 +42,7 @@ export function EmptyState({
           <h2 className="empty-state__title mt-5 text-xl font-bold tracking-tight">
             {title}
           </h2>
-          <p className="empty-state__description mt-2 font-serif text-sm leading-6 text-ink-muted italic text-pretty">
+          <p className="empty-state__description mt-2 text-sm leading-6 text-ink-muted text-pretty">
             {description}
           </p>
           {action ? <div className="mt-6">{action}</div> : null}

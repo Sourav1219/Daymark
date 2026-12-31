@@ -636,6 +636,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.9rem;
 }
 
@@ -756,12 +757,18 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__turnstile {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 4.1rem;
   place-items: center;
 }
 
 .auth__turnstile > div {
   width: 100%;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .auth__error {

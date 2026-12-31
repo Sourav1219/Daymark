@@ -13,7 +13,7 @@ html.dark {
   --night-line: #37373b;
   --night-edge: #54545a;
   --night-control: #80808a;
-  --night-disabled-opacity: 0.85;
+  --night-disabled-opacity: 0.95;
   --night-shadow: #0003;
   --night-shine: #ffffff0d;
   --night-scrim: #0009;
@@ -102,7 +102,7 @@ html.dark
   .today-timeline__row[data-next]
   .today-card {
   background: #172033;
-  border-color: #344d7b;
+  border-color: #46618c;
   box-shadow: none;
 }
 html.dark .today-page .today-topbar__title {
@@ -230,4 +230,62 @@ html[data-appearance-transition] *::after {
   to {
     clip-path: circle(150% at var(--wipe-origin));
   }
+}
+
+/* Distinguish editable fields from decorative hairlines. */
+html.dark
+  :is(
+    .auth--split .auth__input,
+    .today-sheet .quest-fields__title input,
+    .today-sheet .quest-fields__description textarea,
+    .today-sheet .quest-select,
+    .restore-schedule-dialog__time,
+    .report-page__field input,
+    .report-page__field textarea,
+    .tp-start__input,
+    .auth--split .auth__agreement input
+  ):not(
+    :focus-visible,
+    :checked,
+    [aria-invalid="true"],
+    [data-invalid="true"]
+  ) {
+  border-color: var(--night-control);
+}
+html.dark .restore-schedule-dialog__meridiem > button[aria-pressed="true"] {
+  background: #8fb4ff;
+  color: #0b1530;
+}
+html.dark .pg-meter,
+html.dark .pg-week__bar[data-empty="true"],
+html.dark .pg[data-fresh="true"] li[data-future="false"] .pg-week__bar {
+  background: var(--night-edge);
+}
+html.dark
+  .pg-week__bars
+  li:is([data-today="true"], [data-picked="true"])
+  .pg-week__bar {
+  background: var(--night-link);
+}
+html.dark .pg-streak-days li:not([data-state="done"]) span {
+  border-color: var(--night-control);
+}
+html.dark .unauth__title em {
+  background: none;
+  -webkit-text-fill-color: var(--night-link);
+  color: var(--night-link);
+}
+html.dark .today-page .today-summary,
+html.dark
+  .today-page
+  .today-bucket
+  .today-timeline__row[data-next]
+  .today-card {
+  box-shadow: none;
+}
+html.dark .today-page .today-card__meta button.today-card__date {
+  color: #bdd3ff;
+}
+html.dark .app-tabbar .tab-new__button {
+  box-shadow: none;
 }

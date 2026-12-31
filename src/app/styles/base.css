@@ -1770,3 +1770,53 @@ nav,
     animation-delay: 110ms;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter-fill {
+    transform-origin: left;
+    animation: meter-arrive 460ms var(--ease-emphasized) backwards;
+    transition: width 300ms var(--ease-emphasized);
+  }
+  @keyframes meter-arrive {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
+
+.management-heading,
+.device-main:has(.management-heading) {
+  font-family: var(--font-nunito), var(--font-sans);
+}
+.management-heading__section {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.management-heading__title {
+  margin: 0;
+  font:
+    900 1.75rem/1.15 var(--font-nunito),
+    var(--font-sans);
+  letter-spacing: -0.035em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.management-heading__description {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--text-muted);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.device-main:has(.management-heading) [data-slot="card"] {
+  border-radius: 18px;
+  border-color: var(--border-soft);
+  box-shadow: 0 3px 10px var(--night-shadow, #142f6c08);
+}
+.device-main:has(.management-heading) [data-slot="button"][data-size="default"],
+.device-main:has(.management-heading)
+  :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select) {
+  min-height: 44px;
+}

@@ -584,7 +584,7 @@
   border-color: #87aaff;
 }
 .terms-filter-strip button[aria-pressed="true"] {
-  background: linear-gradient(150deg, #407aff, #2559e6);
+  background: linear-gradient(150deg, #2964eb, #2457d5);
   border-color: #3774fa;
   box-shadow: 0 5px 10px -5px #336df877;
   color: #fff;

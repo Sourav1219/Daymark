@@ -4112,8 +4112,9 @@ Redesign — native mobile app shell, motion, and playful depth
 }
 
 .security-action-card--reset .security-action-card__button {
-  background: linear-gradient(135deg, #e89520, #c96c0b) !important;
-  box-shadow: 0 11px 22px -14px rgba(159, 82, 7, 0.82);
+  background: #ffb450 !important;
+  color: #251509 !important;
+  box-shadow: none;
 }
 
 .security-action-card__copy {
@@ -5797,9 +5798,9 @@ Redesign — native mobile app shell, motion, and playful depth
 
 .account-delete-dialog__submit {
   border-color: var(--night-line, rgba(190, 45, 65, 0.18)) !important;
-  background: linear-gradient(135deg, #e55461, #c9364c) !important;
+  background: #bb2744 !important;
   color: #fff !important;
-  box-shadow: 0 14px 24px -15px rgba(161, 38, 56, 0.78) !important;
+  box-shadow: none !important;
 }
 
 .account-reset-dialog::before {
@@ -5827,8 +5828,9 @@ Redesign — native mobile app shell, motion, and playful depth
 
 .account-reset-dialog .account-delete-dialog__submit {
   border-color: var(--night-line, rgba(190, 112, 18, 0.18)) !important;
-  background: linear-gradient(135deg, #e89520, #c96c0b) !important;
-  box-shadow: 0 14px 24px -15px rgba(159, 82, 7, 0.78) !important;
+  background: #ffb450 !important;
+  color: #251509 !important;
+  box-shadow: none !important;
 }
 
 @media (max-width: 350px) {

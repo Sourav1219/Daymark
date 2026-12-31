@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/features/quests/application/actions", () => ({
   classifyQuestAction: vi.fn(),
   completeQuestAction: vi.fn(),
-  editQuestScheduleAction: vi.fn(),
+  editQuestAction: vi.fn(),
   rescheduleMissedQuestAction: vi.fn(),
   softDeleteQuestAction: vi.fn(),
   restoreQuestAction: vi.fn(),
@@ -553,7 +553,7 @@ describe("TodayTasks completed section", () => {
     expect(screen.getByLabelText("Edit Active task")).toBeVisible()
   })
 
-  it("renders a single edit trigger that opens the unified panel with Task type, Priority, and Schedule sections", () => {
+  it("opens quick choices with a shortcut to the task schedule", () => {
     // The card's deadline is a fixed 2026 date; keep it in the future.
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-08-15T00:00:00.000Z"))
@@ -603,10 +603,8 @@ describe("TodayTasks completed section", () => {
     expect(screen.getByText("Priority")).toBeVisible()
     expect(screen.getByText("Schedule")).toBeVisible()
 
-    // Schedule inputs are present
-    expect(screen.getByLabelText("Start date")).toBeVisible()
-    expect(screen.getByLabelText("Due date")).toBeVisible()
-    expect(screen.getByText("Times shown in UTC")).toBeVisible()
+    expect(screen.queryByLabelText("Start date")).not.toBeInTheDocument()
+    expect(screen.queryByLabelText("Due date")).not.toBeInTheDocument()
   })
 
   it("does not render classification trigger on completed tasks", () => {
@@ -852,14 +850,13 @@ describe("TodayTasks completed section", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("saves schedule when clicking Done, shows Task updated popup, and omits Save schedule button", async () => {
-    const { editQuestScheduleAction } =
+  it("opens the same task editor from the quick panel and saves the new schedule", async () => {
+    const { editQuestAction } =
       await import("@/features/quests/application/actions")
-    vi.mocked(editQuestScheduleAction).mockResolvedValueOnce({
+    vi.mocked(editQuestAction).mockResolvedValueOnce({
       data: { id: "open-edit", version: 2 },
       ok: true,
     })
-
     render(
       <div id="app-device-viewport">
         <div className="device-main-viewport">
@@ -892,45 +889,18 @@ describe("TodayTasks completed section", () => {
     fireEvent.click(screen.getByRole("button", { name: /Edit Edit me:/i }))
     expect(screen.getByLabelText("Edit Edit me")).toBeVisible()
 
-    // Ensure there is no separate "Save schedule" button
-    expect(
-      screen.queryByRole("button", { name: /Save schedule/i }),
-    ).not.toBeInTheDocument()
-
-    // Open Start date picker
-    const startDateBtn = screen.getByRole("button", { name: "Start date" })
-    fireEvent.click(startDateBtn)
-
-    // Should portal to .device-main-viewport
-    expect(
-      document.querySelector(".device-main-viewport > .quest-picker-dialog"),
-    ).toBeInTheDocument()
-
-    // Pick date
-    const todayBtn = screen.getByRole("button", { name: "Today" })
-    fireEvent.click(todayBtn)
-
-    // Still no separate "Save schedule" button
-    expect(
-      screen.queryByRole("button", { name: /Save schedule/i }),
-    ).not.toBeInTheDocument()
-
-    // Click Done
+    fireEvent.click(screen.getByRole("button", { name: "Schedule" }))
+    const editor = screen.getByRole("dialog", { name: "Edit task" })
+    expect(editor).toHaveAttribute("data-step", "2")
+    expect(screen.getByLabelText("Task title")).toHaveValue("Edit me")
+    fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }))
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Done editing" }))
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
     })
-
-    expect(editQuestScheduleAction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        expectedVersion: 1,
-        questId: "open-edit",
-      }),
-    )
-    // Task updated popup is shown
-    expect(screen.getByText("Task updated!")).toBeVisible()
-    expect(
-      screen.getByText("Your changes are saved and updated on Home."),
-    ).toBeVisible()
+    const form = vi.mocked(editQuestAction).mock.calls[0]?.[1]
+    expect(form?.get("questId")).toBe("open-edit")
+    expect(form?.get("expectedVersion")).toBe("1")
+    expect(form?.get("dueAt")).toBeTruthy()
   })
 
   it("shows Task rescheduled popup when rescheduling a missed task", async () => {

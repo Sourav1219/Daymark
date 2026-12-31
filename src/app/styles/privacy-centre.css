@@ -121,7 +121,7 @@
   border-color: #87aaff;
 }
 .privacy-centre-tabs [aria-current="page"] {
-  background: linear-gradient(150deg, #407aff, #2559e6);
+  background: linear-gradient(150deg, #2964eb, #2457d5);
   color: white;
   box-shadow: 0 5px 10px -5px #336df877;
   border-color: #3774fa;
@@ -561,7 +561,7 @@
   font-size: 16px;
   font-weight: 850;
   color: white;
-  background: linear-gradient(155deg, #407fff, #2559e6);
+  background: linear-gradient(155deg, #2964eb, #2457d5);
   box-shadow: 0 6px 14px -6px #235de570;
 }
 .privacy-submit-btn svg {

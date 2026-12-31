@@ -31,6 +31,7 @@ const pages: readonly CarouselPage[] = [
     theme: {
       accent: "#2f6bf6",
       accentDeep: "#6d5cff",
+      darkAccent: "#9bbcff",
       bottom: "#f7f9ff",
       top: "#d9e6ff",
     },
@@ -43,6 +44,7 @@ const pages: readonly CarouselPage[] = [
     theme: {
       accent: "#6d5cff",
       accentDeep: "#b05cff",
+      darkAccent: "#c6afff",
       bottom: "#faf8ff",
       top: "#e6e0ff",
     },
@@ -55,6 +57,7 @@ const pages: readonly CarouselPage[] = [
     theme: {
       accent: "#ff6a3d",
       accentDeep: "#ff9f1c",
+      darkAccent: "#ffb076",
       bottom: "#fffaf6",
       top: "#ffe6d6",
     },

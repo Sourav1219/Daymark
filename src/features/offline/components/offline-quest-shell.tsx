@@ -17,6 +17,7 @@ import {
   User,
 } from "lucide-react"
 
+import { PageHeading } from "@/components/system/page-heading"
 import { BrandLockup } from "@/components/brand/traketo-brand"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -127,22 +128,16 @@ export function OfflineQuestShell() {
             className="text-warning border-warning/30 bg-warning/10"
             variant="outline"
           >
-            <CloudOff aria-hidden="true" className="size-3 mr-1" /> Airplane
-            Mode / Offline
+            <CloudOff aria-hidden="true" className="size-3 mr-1" /> Offline
           </Badge>
         </header>
         <ScrollableMain id="main-content">
           <div className="grid gap-section">
-            <div>
-              <p className="font-mono text-xs tracking-[0.22em] text-warning uppercase">
-                Offline Autonomy Active
-              </p>
-              <h1 className="mt-2 text-page-title">Offline Workspace</h1>
-              <p className="mt-2 text-sm leading-6 text-ink-muted">
-                Your tasks, project lists, tags, and settings are fully cached
-                on this device for zero-latency offline access.
-              </p>
-            </div>
+            <PageHeading
+              eyebrow="Offline Workspace"
+              title="Offline Workspace"
+              description="View data saved on this device. Queued changes sync when you reconnect."
+            />
 
             {!loaded ? (
               <p role="status">Opening private device storage…</p>

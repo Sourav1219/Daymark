@@ -29,10 +29,11 @@ import { TapButton } from "./tap-button"
 import { useWelcomeReducedMotion } from "./use-welcome-reduced-motion"
 
 export type CarouselTheme = Readonly<{
-  /** Primary colour of the page (button, accent words, indicator). */
+  /** Illustration lighting and headline colors. */
   accent: string
   /** Darker partner used for gradient text. */
   accentDeep: string
+  darkAccent?: string
   /** Background gradient, top to bottom. */
   bottom: string
   top: string
@@ -134,7 +135,7 @@ function Title({
                     segment.accent
                       ? {
                           backgroundClip: "text",
-                          backgroundImage: `linear-gradient(100deg, var(--night-link, ${page.theme.accent}), var(--night-purple, ${page.theme.accentDeep}))`,
+                          backgroundImage: `linear-gradient(100deg, var(--wl-title-accent, ${page.theme.accent}), var(--wl-title-accent, ${page.theme.accentDeep}))`,
                           color: "transparent",
                           WebkitBackgroundClip: "text",
                         }
@@ -199,8 +200,13 @@ function Slide({
       aria-hidden={!active}
       aria-label={`${index + 1} of 3`}
       aria-roledescription="slide"
-      className="flex h-full shrink-0 flex-col"
-      style={{ width: width || "100%" }}
+      className="wl-slide flex h-full shrink-0 flex-col"
+      style={
+        {
+          width: width || "100%",
+          "--slide-accent": page.theme.darkAccent,
+        } as React.CSSProperties
+      }
     >
       <motion.div
         className="min-h-0 flex-1 px-4"
@@ -257,7 +263,7 @@ function Dot({
   return (
     <motion.button
       aria-label={`Go to page ${index + 1}`}
-      className="relative h-2 overflow-hidden rounded-full"
+      className="wl-dot relative h-2 overflow-hidden rounded-full"
       onClick={onSelect}
       style={{ width }}
       type="button"
@@ -339,7 +345,6 @@ export function OnboardingCarousel({
     pages.map((page) => page.theme.accent),
   )
   const background = useMotionTemplate`radial-gradient(120% 70% at 50% 18%, var(--night-panel, ${top}) 0%, var(--night-base, ${bottom}) 72%)`
-  const buttonGlow = useMotionTemplate`0 16px 30px -14px ${accent}`
 
   useLayoutEffect(() => {
     const element = viewport.current
@@ -430,7 +435,7 @@ export function OnboardingCarousel({
       }}
       onFocusCapture={() => setFocused(true)}
       ref={root}
-      style={{ background, color: accent }}
+      style={{ background, color: "var(--wl-blue)" }}
     >
       {/* Slow ambient light for depth. */}
       <motion.span
@@ -438,7 +443,7 @@ export function OnboardingCarousel({
           reduceMotion ? { x: 0, y: 0 } : { x: [0, 24, 0], y: [0, 18, 0] }
         }
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-20 size-72 rounded-full opacity-50 blur-3xl"
+        className="wl-ambient pointer-events-none absolute -top-24 -left-20 size-72 rounded-full opacity-50 blur-3xl"
         style={{ background: accent }}
         transition={{ duration: 9, ease: "easeInOut", repeat: Infinity }}
       />
@@ -539,10 +544,6 @@ export function OnboardingCarousel({
             takeOver()
             if (isLast) onFinish("start", originOf(event, root.current))
             else goTo(index + 1)
-          }}
-          style={{
-            backgroundColor: accent,
-            boxShadow: buttonGlow,
           }}
           variant="filled"
         >

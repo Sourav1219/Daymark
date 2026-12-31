@@ -205,7 +205,7 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
               exit={{ opacity: 0, scale: 0.9, y: -6 }}
               initial={{ opacity: 0, scale: 0.8, y: 8 }}
               key={done}
-              style={{ color: "var(--night-green,#16a34a)" }}
+              style={{ color: "var(--night-green,#097548)" }}
               transition={{ damping: 18, stiffness: 300, type: "spring" }}
             >
               <SparklesIcon ref={sparkles} size={16} /> +{done * 20} points

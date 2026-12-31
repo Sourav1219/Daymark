@@ -2,11 +2,10 @@
 
 import { useEffect } from "react"
 import { createPortal } from "react-dom"
-import { ArrowRight, Check, Pause, Play, Sparkles } from "lucide-react"
+import { ArrowRight, Check, Sparkles } from "lucide-react"
 
 export type TimerSessionCelebration = Readonly<{
-  durationMs?: number
-  kind: "finished" | "paused" | "started"
+  durationMs: number
   subject: string
 }>
 
@@ -30,13 +29,10 @@ export function TimerSessionPopup({
   celebration: TimerSessionCelebration
   onDismiss: () => void
 }>) {
-  const finished = celebration.kind === "finished"
-  const paused = celebration.kind === "paused"
-
   useEffect(() => {
     const timeout = window.setTimeout(onDismiss, celebrationDurationMs)
     return () => window.clearTimeout(timeout)
-  }, [celebration.kind, celebration.subject, onDismiss])
+  }, [celebration, onDismiss])
 
   useEffect(() => {
     function dismissOnEscape(event: KeyboardEvent) {
@@ -47,12 +43,10 @@ export function TimerSessionPopup({
     return () => window.removeEventListener("keydown", dismissOnEscape)
   }, [onDismiss])
 
-  const titleId = `timer-session-popup-title-${celebration.kind}`
+  const titleId = "timer-session-popup-title-finished"
 
   return createPortal(
-    <div
-      className={`task-created-popup__stage timer-session-popup__stage timer-session-popup__stage--${celebration.kind}`}
-    >
+    <div className="task-created-popup__stage timer-session-popup__stage timer-session-popup__stage--finished">
       <div aria-hidden="true" className="task-created-popup__ambient">
         <span />
         <span />
@@ -66,48 +60,28 @@ export function TimerSessionPopup({
         aria-live="polite"
         aria-modal="true"
         className="task-created-popup timer-session-popup"
-        data-timer-kind={celebration.kind}
+        data-timer-kind="finished"
         role="dialog"
       >
         <div aria-hidden="true" className="task-created-popup__visual">
           <span className="task-created-popup__ring task-created-popup__ring--outer" />
           <span className="task-created-popup__ring task-created-popup__ring--inner" />
           <span className="task-created-popup__icon">
-            {finished ? <Check /> : paused ? <Pause /> : <Play />}
+            <Check />
             <Sparkles className="task-created-popup__sparkle" />
           </span>
         </div>
 
         <div className="task-created-popup__copy">
-          <span>
-            {finished
-              ? "Focus captured"
-              : paused
-                ? "Focus held"
-                : "Focus mode on"}
-          </span>
-          <h2 id={titleId}>
-            {finished
-              ? "Session complete!"
-              : paused
-                ? "Timer paused!"
-                : "Timer started!"}
-          </h2>
-          <p>
-            {finished
-              ? "Your focused time is saved safely in Timer history."
-              : paused
-                ? "Your place is saved. Resume whenever you’re ready."
-                : "You’re all set. Stay with this one thing."}
-          </p>
+          <span>Focus captured</span>
+          <h2 id={titleId}>Session complete!</h2>
+          <p>Your focused time is saved safely in Timer history.</p>
           <strong className="task-created-popup__task">
             {celebration.subject}
           </strong>
-          {finished && celebration.durationMs !== undefined ? (
-            <span className="timer-session-popup__duration">
-              {formatCelebrationDuration(celebration.durationMs)}
-            </span>
-          ) : null}
+          <span className="timer-session-popup__duration">
+            {formatCelebrationDuration(celebration.durationMs)}
+          </span>
         </div>
 
         <div className="task-created-popup__actions timer-session-popup__actions">

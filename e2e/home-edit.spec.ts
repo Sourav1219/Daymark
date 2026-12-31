@@ -83,7 +83,21 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
     exact: true,
   })
   await expect(updated.getByText("Add date")).toBeVisible()
-  await updated.getByText("Add date").click()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await updated.getByRole("button", { name: /^Edit Play tennis:/ }).click()
+  const done = updated.getByRole("button", { name: "Done editing" })
+  await expect
+    .poll(() =>
+      done.evaluate((button) => {
+        const bar = document.querySelector(".app-tabbar")!
+        return (
+          button.getBoundingClientRect().bottom <=
+          bar.getBoundingClientRect().top
+        )
+      }),
+    )
+    .toBe(true)
+  await updated.getByRole("button", { name: "Schedule", exact: true }).click()
   await expect(dialog).toHaveAttribute("data-step", "2")
   await expect(dialog.getByRole("combobox", { name: "Priority" })).toBeHidden()
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    background_color: "#eaf1fe",
+    background_color: "#101010",
     description:
       "A private, offline-capable space to turn your intentions into finished tasks.",
     display: "standalone",
@@ -32,6 +32,6 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     short_name: "Traketo",
     start_url: "/today?source=pwa",
-    theme_color: "#eaf1fe",
+    theme_color: "#2964eb",
   }
 }

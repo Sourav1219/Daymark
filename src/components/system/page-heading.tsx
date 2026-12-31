@@ -20,23 +20,23 @@ export function PageHeading({
   title,
 }: PageHeadingProps) {
   return (
-    <header className={cn("enter-up flex flex-col gap-4", className)}>
-      <div className="chip-badge pl-3">
-        <span aria-hidden="true" className="diamond" />
-        {eyebrow}
-      </div>
+    <header
+      className={cn(
+        "management-heading enter-up flex flex-col gap-2",
+        className,
+      )}
+    >
+      {eyebrow !== title && (
+        <span className="management-heading__section">{eyebrow}</span>
+      )}
 
       <div className="flex items-start justify-between gap-3">
-        <Component className="text-3xl font-bold tracking-tight text-balance text-ink">
-          {title}
-        </Component>
+        <Component className="management-heading__title">{title}</Component>
         {actions ? <div className="shrink-0 pt-1">{actions}</div> : null}
       </div>
 
       {description ? (
-        <p className="max-w-2xl font-serif text-lg leading-relaxed text-ink-muted italic text-pretty">
-          {description}
-        </p>
+        <p className="management-heading__description">{description}</p>
       ) : null}
     </header>
   )

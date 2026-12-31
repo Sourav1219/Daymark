@@ -1267,7 +1267,7 @@ describe("Quest organisation controls", () => {
           <QuestDatePicker
             ariaLabel="Start date · UTC"
             id="future-date"
-            minDate="2026-08-30"
+            minDate="2000-01-01"
             onChange={vi.fn()}
             value=""
           />
@@ -1278,7 +1278,11 @@ describe("Quest organisation controls", () => {
     await user.click(screen.getByLabelText("Start date · UTC"))
 
     expect(screen.getByText("Select a date")).toBeVisible()
-    expect(screen.getByText(/\w+\s+2026/u)).toBeVisible()
+    const currentMonth = new Intl.DateTimeFormat("en-US", {
+      month: "long",
+      year: "numeric",
+    }).format(new Date())
+    expect(screen.getByText(currentMonth)).toBeVisible()
     expect(screen.getByRole("button", { name: "Clear date" })).toBeDisabled()
     expect(
       document.querySelector(

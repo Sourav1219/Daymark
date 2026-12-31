@@ -86,9 +86,11 @@ test("keeps every Group Study participant independent", async ({ browser }) => {
     await startSheet.getByLabel("What you'll study").fill("Operating systems")
     await startSheet.getByRole("button", { name: "Start room" }).click()
     await expect(
-      first.getByRole("dialog", { name: "Timer started!" }),
+      first.getByRole("button", { name: "Pause", exact: true }),
     ).toBeVisible()
-    await first.getByRole("button", { name: "Continue" }).click()
+    await expect(
+      first.getByRole("dialog", { name: "Timer started!" }),
+    ).toHaveCount(0)
     const joinCode = await first.locator(".gs-invite__code").textContent()
     expect(joinCode).toMatch(/^[23456789A-HJ-NP-Z]{8}$/u)
 
@@ -96,9 +98,11 @@ test("keeps every Group Study participant independent", async ({ browser }) => {
     await joinSheet.getByLabel("Room code").fill(joinCode ?? "")
     await joinSheet.getByRole("button", { name: "Join room" }).click()
     await expect(
-      second.getByRole("dialog", { name: "Timer started!" }),
+      second.getByRole("button", { name: "Pause", exact: true }),
     ).toBeVisible()
-    await second.getByRole("button", { name: "Continue" }).click()
+    await expect(
+      second.getByRole("dialog", { name: "Timer started!" }),
+    ).toHaveCount(0)
 
     await first.bringToFront()
     await expect(participant(first, "Second Study Member")).toBeVisible({
@@ -155,9 +159,11 @@ test("keeps every Group Study participant independent", async ({ browser }) => {
     const secondBeforePause = clockSeconds(await secondTimer.textContent())
     await first.getByRole("button", { name: "Pause" }).click()
     await expect(
-      first.getByRole("dialog", { name: "Timer paused!" }),
+      first.getByRole("button", { name: "Resume", exact: true }),
     ).toBeVisible()
-    await first.getByRole("button", { name: "Continue" }).click()
+    await expect(
+      first.getByRole("dialog", { name: "Timer paused!" }),
+    ).toHaveCount(0)
 
     await second.bringToFront()
     await expect(participant(second, "First Study Member")).toContainText(

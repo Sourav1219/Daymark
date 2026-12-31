@@ -203,7 +203,7 @@ export function ProfileExperience({
         <Row
           icon={<SunMoon />}
           title="Appearance"
-          value={appearanceOptions[appearance.preference].label}
+          value={appearanceLabels[appearance.preference]}
           onClick={() => setSheet("appearance")}
         />
         <Row
@@ -279,7 +279,7 @@ export function ProfileExperience({
 
       <ProfileSheet
         title="Appearance"
-        description="System follows your device’s light or dark setting."
+        description="System matches your device’s theme."
         open={sheet === "appearance"}
         onClose={closePreference}
       >
@@ -289,14 +289,12 @@ export function ProfileExperience({
           aria-label="Color scheme"
         >
           {appearances.map((value) => {
-            const { label, Icon } = appearanceOptions[value]
             const selected = appearance.preference === value
             return (
               <button
                 key={value}
                 type="button"
                 aria-pressed={selected}
-                data-mode={value}
                 onClick={(event) =>
                   appearance.select(value, event.currentTarget)
                 }
@@ -304,15 +302,12 @@ export function ProfileExperience({
                 <span className="appearance-preview" aria-hidden="true">
                   <HomeThumbnail dark={value === "dark"} />
                   {value === "system" && <HomeThumbnail dark />}
-                  {selected && (
-                    <span className="appearance-check">
-                      <Check size={14} strokeWidth={3} />
-                    </span>
-                  )}
                 </span>
                 <span className="appearance-label">
-                  <Icon aria-hidden="true" size={15} />
-                  {label}
+                  <span className="appearance-check" aria-hidden="true">
+                    {selected && <Check size={12} strokeWidth={3.5} />}
+                  </span>
+                  {appearanceLabels[value]}
                 </span>
               </button>
             )
@@ -320,8 +315,7 @@ export function ProfileExperience({
         </div>
         {consent !== "preferences" ? (
           <p className="appearance-info">
-            To save this choice on this device, allow optional preferences in
-            Cookie preferences.
+            Enable optional preferences to remember your theme.
           </p>
         ) : appearance.temporary ? (
           <p role="status" className="appearance-info">
@@ -413,21 +407,25 @@ function Group({
 }
 
 function HomeThumbnail({ dark }: { dark: boolean }) {
+  const Icon = dark ? Moon : Sun
   return (
     <span className="appearance-mini" data-dark={dark}>
-      <span className="appearance-mini__header" />
-      <span className="appearance-mini__week" />
-      <span className="appearance-mini__progress" />
+      <span className="appearance-mini__header">
+        <Icon size={16} strokeWidth={2.2} />
+      </span>
+      <span className="appearance-mini__progress">
+        <span />
+      </span>
       <span className="appearance-mini__task" />
       <span className="appearance-mini__task" />
     </span>
   )
 }
 
-const appearanceOptions = {
-  system: { label: "System", Icon: MonitorSmartphone },
-  light: { label: "Light", Icon: Sun },
-  dark: { label: "Dark", Icon: Moon },
+const appearanceLabels = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
 }
 
 function RowInner({

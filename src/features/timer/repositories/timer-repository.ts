@@ -2,6 +2,7 @@ import "server-only"
 
 import { and, desc, eq, gte, lte, or, sql } from "drizzle-orm"
 
+import { modernTimezone } from "@/features/reminders/domain/timezone"
 import type { DatabaseExecutor } from "@/db/client"
 import { timerSessions } from "@/db/schema"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
@@ -147,10 +148,11 @@ export async function listTodayCompletedTimerSessions(
 export async function listDailyStudySummaryRecords(
   database: DatabaseExecutor,
   access: AccessContext,
-  timezone: string,
+  savedTimezone: string,
   since: Date,
   until?: Date,
 ) {
+  const timezone = modernTimezone(savedTimezone)
   const rows = await database.execute(sql`
     with completed as (
       select started_at, ended_at, accumulated_ms, focus_intervals

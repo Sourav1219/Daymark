@@ -263,6 +263,11 @@ integrationDescribe("Group Study timer isolation", () => {
       { localDate: "2026-08-21", sessionCount: 1, totalMs: 600_000 },
       { localDate: "2026-08-20", sessionCount: 0, totalMs: 300_000 },
     ])
+    await expect(
+      listDailyStudySummaryRecords(database, first, "Asia/Calcutta", startedAt),
+    ).resolves.toEqual([
+      { localDate: "2026-08-21", sessionCount: 1, totalMs: 900_000 },
+    ])
   })
 
   it("rechecks a stale participant after a heartbeat", async () => {

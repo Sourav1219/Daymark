@@ -18,6 +18,10 @@ import {
 } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
 
+import {
+  modernTimezone,
+  modernTimezoneNames,
+} from "@/features/reminders/domain/timezone"
 import type { DatabaseExecutor } from "@/db/client"
 import { isLoopbackE2ETestEnvironment } from "@/lib/env/schema"
 import { readServerEnv } from "@/lib/env/server"
@@ -687,9 +691,16 @@ export async function listCompletionDates(
   // A quick or capped completion has no ledger row. Match the current
   // completion timestamp to its original actor and local time zone. Undo,
   // Trash and rescheduling then drop the date without rewriting history.
+  // Older events keep the zone recorded at completion, even after the
+  // user moves. Resolve aliases in SQL before converting that instant.
+  const savedZone = sql`${activityEvents.payload}->>'timezone'`
+  const aliases = Object.entries(modernTimezoneNames).map(
+    ([legacy, current]) => sql`when ${legacy} then ${current}`,
+  )
+  const eventZone = sql`case ${savedZone} ${sql.join(aliases, sql` `)} else ${savedZone} end`
   const withoutXp = database
     .select({
-      date: sql<string>`(${activityEvents.occurredAt} at time zone (${activityEvents.payload}->>'timezone'))::date`,
+      date: sql<string>`(${activityEvents.occurredAt} at time zone (${eventZone}))::date`,
     })
     .from(tasks)
     .innerJoin(
@@ -756,7 +767,7 @@ export async function getQuestPointGoalsRecord(
       then ${tasks.dueAt}
     else coalesce(${tasks.dueAt}, ${tasks.startAt}, ${tasks.createdAt})
   end`
-  const scoreLocalDate = sql<string>`to_char(timezone(${options.timezone}, ${scoreInstant}), 'YYYY-MM-DD')`
+  const scoreLocalDate = sql<string>`to_char(timezone(${modernTimezone(options.timezone)}, ${scoreInstant}), 'YYYY-MM-DD')`
   const rows = await database
     .select({ localDate: scoreLocalDate, priority: tasks.priority })
     .from(tasks)

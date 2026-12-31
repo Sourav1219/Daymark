@@ -39,7 +39,10 @@ import {
   restoreQuestWithSchedule,
   softDeleteQuest,
 } from "@/features/quests/mutations/quest-mutation-service"
-import { readTrashSnapshot } from "@/features/quests/repositories/quest-repository"
+import {
+  readTrashSnapshot,
+  summarizeTaskDays,
+} from "@/features/quests/repositories/quest-repository"
 import { getDailyXpSummary } from "@/features/progression/queries/progression-query-service"
 import {
   getQuestList,
@@ -145,6 +148,22 @@ integrationDescribe("Quest repository and application services", () => {
     if (database) {
       await database.$client.end({ timeout: 2 })
     }
+  })
+
+  it("counts tasks on either side of local midnight for a legacy India zone", async () => {
+    const now = new Date("2026-08-08T12:00:00Z")
+    for (const dueAt of ["2026-08-08T18:29", "2026-08-08T18:30"]) {
+      await createQuest(database, fixture.first, questCommand({ dueAt }))
+    }
+    const days = await summarizeTaskDays(database, fixture.first, {
+      from: new Date("2026-08-07T18:30:00Z"),
+      to: new Date("2026-08-09T18:30:00Z"),
+      timezone: "Asia/Calcutta",
+      today: "2026-08-08",
+      now,
+    })
+    expect(days.get("2026-08-08")?.total).toBe(1)
+    expect(days.get("2026-08-09")?.total).toBe(1)
   })
 
   it("runs create, read, edit, complete, reopen, delete, and restore", async () => {

@@ -20,6 +20,7 @@ import {
   type SQL,
 } from "drizzle-orm"
 
+import { modernTimezone } from "@/features/reminders/domain/timezone"
 import type { DatabaseExecutor } from "@/db/client"
 import {
   suggestClassification,
@@ -1751,7 +1752,7 @@ export async function summarizeTaskDays(
   const now = sql`${input.now.toISOString()}::timestamptz`
   const localDay = sql<
     string | null
-  >`to_char((coalesce(${tasks.dueAt}, ${tasks.startAt}) at time zone ${input.timezone})::date, 'YYYY-MM-DD')`
+  >`to_char((coalesce(${tasks.dueAt}, ${tasks.startAt}) at time zone ${modernTimezone(input.timezone)})::date, 'YYYY-MM-DD')`
   const rows = await database
     .select({
       day: localDay,

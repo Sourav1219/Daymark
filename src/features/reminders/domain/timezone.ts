@@ -32,10 +32,10 @@ export function timezoneAbbreviation(timezone: string): string {
 }
 
 /**
- * ICU still lists some zones under their legacy names (Asia/Calcutta). Show
- * the current IANA names people recognise; both resolve to the same rules.
+ * ICU can return legacy names that PostgreSQL installations without
+ * backward links reject. Share the same mapping for display and queries.
  */
-const modernTimezoneNames: Readonly<Record<string, string>> = {
+export const modernTimezoneNames: Readonly<Record<string, string>> = {
   "America/Buenos_Aires": "America/Argentina/Buenos_Aires",
   "America/Godthab": "America/Nuuk",
   "Asia/Calcutta": "Asia/Kolkata",

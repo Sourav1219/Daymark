@@ -1,7 +1,11 @@
 .pf-sheet:has(.pn-sheet) {
   background:
-    radial-gradient(ellipse 78% 130px at 98% 0, #e2ecff, transparent),
-    linear-gradient(#f6f9ff, #fff 50%);
+    radial-gradient(
+      ellipse 78% 130px at 98% 0,
+      var(--night-blue-tint, #e2ecff),
+      transparent
+    ),
+    linear-gradient(var(--night-raised, #f6f9ff), var(--night-panel, #fff) 50%);
 }
 .pf-sheet:has(.pn-sheet) .pf-sheet__head {
   align-items: center;
@@ -24,15 +28,15 @@
 }
 .pn-toggle:before {
   inset: 8px 0;
-  background: #d8dfec;
+  background: var(--night-line, #d8dfec);
 }
 .pn-toggle:after {
   left: 3px;
   top: 11px;
   width: 22px;
   height: 22px;
-  background: white;
-  box-shadow: 0 2px 4px #172d5c29;
+  background: var(--night-panel, white);
+  box-shadow: 0 2px 4px var(--night-shadow, #172d5c29);
 }
 .pn-toggle[aria-checked="true"]:before {
   background: #2f6bf6;
@@ -49,17 +53,17 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-top: 1px solid #e1e8f5;
+  border-top: 1px solid var(--night-line, #e1e8f5);
   font-weight: 820;
   font-size: 15px;
 }
 .pn-manage svg {
-  color: #4273de;
+  color: var(--night-link, #4273de);
   flex: none;
 }
 .pn-manage svg:last-child {
   margin-left: auto;
-  color: #8291ad;
+  color: var(--night-muted, #8291ad);
 }
 .pn-preview img {
   flex: none;
@@ -84,15 +88,19 @@
 .pn-control small {
   display: block;
   font-size: 13px;
-  color: #586989;
+  color: var(--night-muted, #586989);
   font-weight: 675;
 }
 .pn-toggle {
   flex: none;
 }
 .pn-sample {
-  background: linear-gradient(115deg, #eaf1ff, #f1f5ff);
-  border: 1px solid #dae6ff;
+  background: linear-gradient(
+    115deg,
+    var(--night-raised, #eaf1ff),
+    var(--night-raised, #f1f5ff)
+  );
+  border: 1px solid var(--night-line, #dae6ff);
   border-radius: 19px;
   padding: 10px 12px 13px;
 }
@@ -102,18 +110,18 @@
   gap: 6px;
   font-size: 12px;
   font-weight: 825;
-  color: #526b9b;
+  color: var(--night-link, #526b9b);
   margin: 0 3px 8px;
 }
 .pn-preview {
-  background: white;
+  background: var(--night-panel, white);
   display: flex;
   align-items: center;
   gap: 11px;
   padding: 12px;
-  border: 1px solid #dee7f8;
+  border: 1px solid var(--night-line, #dee7f8);
   border-radius: 14px;
-  box-shadow: 0 3px 9px #2846830a;
+  box-shadow: 0 3px 9px var(--night-shadow, #2846830a);
 }
 .pn-preview img {
   width: 36px;
@@ -128,14 +136,14 @@
 }
 .pn-preview p {
   font-size: 13px;
-  color: #53617e;
+  color: var(--night-muted, #53617e);
   font-weight: 650;
   line-height: 1.35;
   margin-top: 2px;
 }
 .pn-preview small {
   font-size: 11px;
-  color: #677493;
+  color: var(--night-muted, #677493);
   font-weight: 700;
 }
 .pn-manage {
@@ -143,15 +151,15 @@
   padding-top: 15px;
 }
 .pn-manage svg:first-child {
-  background: #ecf2ff;
+  background: var(--night-raised, #ecf2ff);
   padding: 7px;
   box-sizing: content-box;
   border-radius: 10px;
 }
 .pn-blocked {
   border-radius: 18px;
-  background: #fff7ef;
-  border: 1px solid #ffe5cd;
+  background: var(--night-raised, #fff7ef);
+  border: 1px solid var(--night-line, #ffe5cd);
   padding: 13px 15px;
 }
 .pn-blocked b {
@@ -159,21 +167,21 @@
   align-items: center;
   gap: 7px;
   font-size: 15px;
-  color: #934414;
+  color: var(--night-amber, #934414);
   font-weight: 850;
 }
 .pn-blocked p {
   font-size: 13px;
   line-height: 1.45;
   font-weight: 675;
-  color: #694f44;
+  color: var(--night-muted, #694f44);
   margin: 6px 0 10px;
 }
 .pn-blocked button {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #235cdc;
+  color: var(--night-link, #235cdc);
   font-weight: 850;
   font-size: 14px;
 }

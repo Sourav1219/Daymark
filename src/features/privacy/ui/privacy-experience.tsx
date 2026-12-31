@@ -171,9 +171,9 @@ const policySections: PolicySectionData[] = [
           </li>
           <li>
             <strong>Optional interface preferences:</strong> only after you
-            choose “Allow Cookies,” local storage remembers dismissed tips and
-            deadline alerts you have marked as read. Choosing “Decline” removes
-            these saved preferences.
+            choose “Allow Cookies,” local storage remembers your appearance
+            setting, dismissed tips and deadline alerts you have marked as read.
+            Choosing “Decline” removes these saved preferences.
           </li>
           <li>
             <strong>Requested in-session features:</strong> temporary session

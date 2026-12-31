@@ -1,7 +1,11 @@
 .pf-sheet:has(.install-panel) {
   background:
-    radial-gradient(ellipse 78% 140px at 98% 0, #e2ecff, transparent),
-    linear-gradient(#f6f9ff, #fff 55%);
+    radial-gradient(
+      ellipse 78% 140px at 98% 0,
+      var(--night-blue-tint, #e2ecff),
+      transparent
+    ),
+    linear-gradient(var(--night-raised, #f6f9ff), var(--night-panel, #fff) 55%);
 }
 .pf-sheet:has(.install-panel) .pf-sheet__head {
   align-items: center;
@@ -10,30 +14,34 @@
 .install-panel {
   padding: 2px 0 6px;
   font-weight: 680;
-  color: #506383;
+  color: var(--night-muted, #506383);
   font-size: 14px;
 }
 .install-brand {
   display: flex;
   align-items: center;
   gap: 14px;
-  background: linear-gradient(115deg, #eaf1ff, #f5f8ff);
+  background: linear-gradient(
+    115deg,
+    var(--night-raised, #eaf1ff),
+    var(--night-raised, #f5f8ff)
+  );
   padding: 16px;
-  border: 1px solid #dbe7ff;
+  border: 1px solid var(--night-line, #dbe7ff);
   border-radius: 19px;
 }
 .install-brand img {
   width: 54px;
   height: 54px;
   border-radius: 14px;
-  box-shadow: 0 5px 10px -4px #162d7055;
+  box-shadow: 0 5px 10px -4px var(--night-shadow, #162d7055);
   flex: none;
 }
 .install-brand strong {
   font-weight: 900;
   font-size: 21px;
   letter-spacing: -0.02em;
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
 }
 .install-brand p {
   font-size: 13px;
@@ -41,7 +49,7 @@
 .install-panel h3 {
   font-weight: 850;
   font-size: 16px;
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
   margin: 18px 1px 12px;
 }
 .install-panel ol {
@@ -56,8 +64,8 @@
   align-items: center;
 }
 .install-panel li span {
-  background: #edf3ff;
-  color: #265dda;
+  background: var(--night-raised, #edf3ff);
+  color: var(--night-link, #265dda);
   border-radius: 50%;
   width: 26px;
   height: 26px;
@@ -68,7 +76,7 @@
 }
 .install-panel li svg {
   display: inline;
-  color: #265dda;
+  color: var(--night-link, #265dda);
   margin-left: 5px;
   vertical-align: text-bottom;
 }

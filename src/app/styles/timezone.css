@@ -1,7 +1,11 @@
 .pf-sheet:has(.tz) {
   background:
-    radial-gradient(ellipse 78% 130px at 98% 0, #e2ecff, transparent),
-    linear-gradient(#f6f9ff, #fff 50%);
+    radial-gradient(
+      ellipse 78% 130px at 98% 0,
+      var(--night-blue-tint, #e2ecff),
+      transparent
+    ),
+    linear-gradient(var(--night-raised, #f6f9ff), var(--night-panel, #fff) 50%);
 }
 .pf-sheet:has(.tz) .pf-sheet__head {
   align-items: center;
@@ -24,14 +28,14 @@
 .tz .zone small {
   display: block;
   font-weight: 675;
-  color: #60708e;
+  color: var(--night-muted, #60708e);
   font-size: 13px;
 }
 .tz .switcher {
   width: 46px;
   height: 27px;
   border-radius: 20px;
-  background: #d8dfec;
+  background: var(--night-line, #d8dfec);
   padding: 3px;
   margin-left: auto;
 }
@@ -42,7 +46,7 @@
   height: 21px;
   border-radius: 100%;
   background: white;
-  box-shadow: 0 2px 4px #172d5c29;
+  box-shadow: 0 2px 4px var(--night-shadow, #172d5c29);
 }
 .tz .auto[aria-checked="true"] .switcher {
   background: #2f6bf6;
@@ -58,25 +62,29 @@
   align-items: center;
   gap: 11px;
   padding: 14px 12px;
-  background: linear-gradient(110deg, #ebf2ff, #f7faff);
+  background: linear-gradient(
+    110deg,
+    var(--night-raised, #ebf2ff),
+    var(--night-panel, #f7faff)
+  );
   border-radius: 18px;
-  border: 1px solid #dfe9ff;
+  border: 1px solid var(--night-line, #dfe9ff);
 }
 .tz .tz-globe {
   display: grid;
   place-items: center;
-  background: white;
-  color: #2f6bf6;
+  background: var(--night-panel, white);
+  color: var(--night-link, #2f6bf6);
   width: 38px;
   height: 38px;
   border-radius: 13px;
   flex: none;
   box-shadow:
-    0 2px 6px #2444800e,
-    0 0 0 1px #dfe9ff;
+    0 2px 6px var(--night-shadow, #2444800e),
+    0 0 0 1px var(--night-shine, #dfe9ff);
 }
 .tz .zone > svg {
-  color: #2f6bf6;
+  color: var(--night-link, #2f6bf6);
 }
 .tz .zone b {
   font-size: 17px;
@@ -95,7 +103,7 @@
   font-size: 12px;
 }
 .tz .note {
-  color: #5b6c8c;
+  color: var(--night-muted, #5b6c8c);
   font-weight: 675;
   font-size: 13px;
   margin: 12px 2px 18px;
@@ -114,8 +122,8 @@
   box-shadow: 0 6px 14px -6px #235de570;
 }
 .tz .save:disabled {
-  background: #e3ecff;
-  color: #526992;
+  background: var(--night-blue-tint, #e3ecff);
+  color: var(--night-muted, #526992);
   box-shadow: none;
 }
 
@@ -157,7 +165,7 @@
 .tz-overlay {
   position: absolute;
   inset: 0;
-  background: #0b15304d;
+  background: var(--night-scrim, #0b15304d);
   z-index: 124;
 }
 .tz-city {
@@ -167,17 +175,25 @@
   height: 89%;
   border-radius: 28px 28px 0 0;
   background:
-    radial-gradient(ellipse 70% 130px at 95% 0, #d7e5ff, transparent),
-    linear-gradient(#f2f6ff, #f8faff 50%, #fff);
+    radial-gradient(
+      ellipse 70% 130px at 95% 0,
+      var(--night-blue-tint, #d7e5ff),
+      transparent
+    ),
+    linear-gradient(
+      var(--night-raised, #f2f6ff),
+      var(--night-panel, #f8faff) 50%,
+      var(--night-panel, #fff)
+    );
   z-index: 125;
   padding: 9px 18px 18px;
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
 }
 .tz-city .grip {
   margin: 0 auto;
   width: 42px;
   height: 5px;
-  background: #bdcbe2;
+  background: var(--night-edge, #bdcbe2);
   border-radius: 10px;
 }
 .tz-city header {
@@ -192,8 +208,8 @@
 .tz-city header button {
   width: 36px;
   height: 36px;
-  background: white;
-  border: 1px solid #dfe7f6;
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #dfe7f6);
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -203,34 +219,34 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: white;
+  background: var(--night-panel, white);
   padding: 0 14px;
   border-radius: 15px;
-  border: 1px solid #d8e3f7;
-  color: #697d9f;
+  border: 1px solid var(--night-line, #d8e3f7);
+  color: var(--night-muted, #697d9f);
   font-size: 15px;
   font-weight: 675;
 }
 .tz-city .search:focus-within {
-  color: #0b1530;
-  border-color: #94b3ff;
+  color: var(--night-ink, #0b1530);
+  border-color: var(--night-line, #94b3ff);
   box-shadow: 0 0 0 3px #356ef817;
 }
 .tz-city .search:focus-within svg:first-child {
-  color: #2f6bf6;
+  color: var(--night-link, #2f6bf6);
 }
 .tz-city h3 {
   margin: 16px 3px 7px;
   font-weight: 850;
   font-size: 13px;
-  color: #495d80;
+  color: var(--night-muted, #495d80);
 }
 .tz-city section,
 .tz-city .loc.sel {
-  background: white;
+  background: var(--night-panel, white);
   border-radius: 18px;
-  border: 1px solid #dfe7f6;
-  box-shadow: 0 3px 10px #142f6c08;
+  border: 1px solid var(--night-line, #dfe7f6);
+  box-shadow: 0 3px 10px var(--night-shadow, #142f6c08);
   overflow: hidden;
 }
 .tz-city .loc {
@@ -240,7 +256,7 @@
   gap: 13px;
 }
 .tz-city .loc + .loc {
-  border-top: 1px solid #e8eef7;
+  border-top: 1px solid var(--night-line, #e8eef7);
 }
 .tz-city .loc strong,
 .tz-city .loc b,
@@ -258,24 +274,24 @@
 .tz-city .loc small {
   font-size: 12px;
   font-weight: 700;
-  color: #5b6f8f;
+  color: var(--night-muted, #5b6f8f);
 }
 .tz-city .loc span:nth-child(2) {
   margin-left: auto;
   text-align: right;
 }
 .tz-city .loc.sel {
-  border: 1px solid #b9cfff;
-  background: #edf3ff;
+  border: 1px solid var(--night-line, #b9cfff);
+  background: var(--night-raised, #edf3ff);
 }
 .tz-city .loc.sel svg,
 .tz-city .loc.sel strong {
-  color: #2f6bf6;
+  color: var(--night-link, #2f6bf6);
 }
 .tz-city .loc i {
   width: 18px;
   height: 18px;
-  border: 1.5px solid #cbd6e9;
+  border: 1.5px solid var(--night-line, #cbd6e9);
   border-radius: 50%;
 }
 
@@ -316,9 +332,9 @@
 .tz-city .more {
   width: 100%;
   padding: 12px;
-  color: #245be0;
+  color: var(--night-link, #245be0);
   font-weight: 800;
 }
 .tz-city .loc:hover {
-  background: #edf3ff;
+  background: var(--night-raised, #edf3ff);
 }

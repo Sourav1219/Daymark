@@ -1,0 +1,248 @@
+/* Soft Black. Component rules use their current light colors as fallbacks.
+   Separate link and action colors keep blue text readable on dark panels. */
+html.dark {
+  color-scheme: dark;
+  --night-base: #101010;
+  --night-panel: #1c1c1e;
+  --night-sheet: #222224;
+  --night-raised: #2c2c30;
+  --night-input: #171719;
+  --night-ink: #f5f5f7;
+  --night-muted: #aeaeb2;
+  --night-link: #8fb4ff;
+  --night-line: #37373b;
+  --night-edge: #54545a;
+  --night-control: #80808a;
+  --night-disabled-opacity: 0.85;
+  --night-shadow: #0003;
+  --night-shine: #ffffff0d;
+  --night-scrim: #0009;
+  --night-skeleton: #29292d;
+  --night-skeleton-high: #39393e;
+  --night-amber: #ffba69;
+  --night-green: #68dab0;
+  --night-red: #ff949a;
+  --night-purple: #c3acff;
+  --night-amber-tint: #382a1c;
+  --night-green-tint: #153329;
+  --night-red-tint: #391f26;
+  --night-purple-tint: #302640;
+  --night-blue-tint: #202f4b;
+
+  --surface-base: var(--night-base);
+  --surface-elevated: var(--night-panel);
+  --surface-overlay: var(--night-sheet);
+  --surface-inset: var(--night-raised);
+  --system-blue: #2964eb;
+  --text-primary: var(--night-ink);
+  --text-muted: var(--night-muted);
+  --border-soft: var(--night-line);
+  --border-strong: var(--night-edge);
+  --shadow-color: #000;
+  --focus-outline: var(--night-link);
+  --secondary: var(--night-raised);
+  --muted: var(--night-raised);
+  --accent: var(--night-blue-tint);
+  --accent-foreground: var(--night-link);
+  --destructive: var(--night-red);
+  --input: var(--night-edge);
+  --ring: var(--night-link);
+  --app-page-bg: #090909;
+  --app-bg: var(--night-base);
+  --app-surface: var(--night-panel);
+  --app-surface-2: var(--night-raised);
+  --app-border: var(--night-line);
+  --app-text: var(--night-ink);
+  --app-text-sub: #c8c8cf;
+  --app-text-muted: var(--night-muted);
+  --accent-blue: var(--system-blue);
+  --accent-blue-strong: #2357cc;
+  --accent-blue-dim: var(--night-blue-tint);
+  --accent-blue-border: #425d8e;
+  --app-card-shadow: 0 8px 24px #0002;
+  --phone-shadow: 0 18px 48px #0005, 0 0 0 1px var(--night-line);
+  --task-sheet-background: linear-gradient(
+    150deg,
+    #262629,
+    var(--night-sheet) 24%,
+    var(--night-panel) 90%
+  );
+}
+
+html:not(.dark) {
+  color-scheme: light;
+}
+html.dark body,
+html.dark .app-stage {
+  background: var(--app-page-bg);
+}
+html.dark .device-frame {
+  background: var(--night-base);
+}
+html.dark .device-frame::before,
+html.dark .today-topbar__wash {
+  display: none;
+}
+html.dark .device-frame .device-main-viewport {
+  background: linear-gradient(#161616, #101010 45%);
+}
+html.dark .app-tabbar {
+  background: #18181a;
+  border-color: var(--night-line);
+}
+html.dark .app-tabbar .tab-new__button {
+  border-color: #18181a;
+}
+html.dark .app-tabbar .tab-new[data-open="true"] .tab-new__button {
+  background: #414148;
+}
+html.dark
+  .today-page
+  .today-bucket
+  .today-timeline__row[data-next]
+  .today-card {
+  background: #172033;
+  border-color: #344d7b;
+  box-shadow: none;
+}
+html.dark .today-page .today-topbar__title {
+  font-weight: 820;
+}
+html.dark .today-page .today-bucket .today-section .today-card__title {
+  font-weight: 780;
+}
+html.dark .today-page .today-summary {
+  border-color: #ffffff30;
+}
+html.dark .today-sheet .quest-create-card__footer {
+  background: linear-gradient(transparent, var(--night-panel) 0.6rem);
+}
+html.dark .today-sheet .quest-select__value [data-priority="medium"] svg {
+  color: var(--night-amber);
+  fill: #ffbb6420;
+}
+html.dark .today-sheet .quest-fields__description textarea,
+html.dark .today-sheet .quest-fields__title input {
+  color: var(--night-ink);
+  background: var(--night-input);
+}
+html.dark :is(input, textarea, select) {
+  color-scheme: dark;
+}
+html.dark :is(input, textarea)::placeholder {
+  color: var(--night-muted);
+  opacity: 1;
+}
+html.dark :is(input, textarea):-webkit-autofill {
+  -webkit-text-fill-color: var(--night-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--night-input) inset;
+}
+html.dark .wl-flow {
+  --wl-ink: var(--night-ink);
+  --wl-muted: var(--night-muted);
+  --wl-blue-deep: var(--night-link);
+  --wl-surface: var(--night-panel);
+  background: var(--night-base);
+}
+html.dark .wl-sheet {
+  background: var(--night-sheet);
+}
+html.dark .wl-button--filled,
+html.dark .wl-button--filled * {
+  color: white;
+}
+html.dark .pf-sheet {
+  background: var(--night-sheet);
+}
+html.dark .auth__shell {
+  background: linear-gradient(155deg, #1a1c23, var(--night-base) 53%);
+}
+html.dark .auth--split {
+  --auth-danger: var(--night-red);
+  --auth-line-strong: var(--night-control);
+}
+html.dark .today-page .today-controls .today-status-tabs {
+  background: var(--night-panel);
+}
+html.dark .today-status-tab[aria-current="true"] {
+  background: var(--night-raised);
+}
+html.dark .today-sheet .quest-when__days {
+  background: var(--night-input);
+}
+html.dark .today-sheet .quest-when__days > button[aria-pressed="true"],
+html.dark
+  .today-sheet
+  .quest-when__days
+  [data-selected="true"]
+  .quest-date-trigger,
+html.dark .today-sheet .quest-create-card .quest-composer__submit:enabled,
+html.dark .auth--split .auth__submit:enabled {
+  background: linear-gradient(120deg, #2964eb, #2457d5);
+  color: white;
+}
+html.dark .today-sheet .restore-schedule-dialog__time-input {
+  font-size: 1.4rem;
+}
+html.dark :is(.today-sheet, .auth--split) :is(input, textarea):focus-visible {
+  border-color: var(--night-link);
+}
+
+html.dark .auth__title span,
+html.dark .auth__agreement a {
+  color: var(--night-link);
+}
+html.dark .auth__inner :is(input, textarea):not([type="checkbox"]) {
+  color: var(--night-ink);
+  background: var(--night-input);
+}
+html.dark .text-system-blue {
+  color: var(--night-link);
+}
+html.dark .text-danger {
+  color: var(--night-red);
+}
+html.dark .text-success {
+  color: var(--night-green);
+}
+
+.appearance-options {
+  display: grid;
+  gap: 8px;
+}
+.appearance-options button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  background: var(--night-panel, #fff);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.appearance-options button[aria-pressed="true"] {
+  background: var(--accent-blue-dim);
+  color: var(--night-link, #1e52cb);
+  border-color: var(--night-link, #2f6bf6);
+}
+.appearance-options button:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+.appearance-options svg:nth-of-type(2) {
+  margin-inline-start: auto;
+}
+.appearance-info {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  margin: 14px 2px 0;
+  color: var(--text-muted);
+}
+html[data-appearance-transition]::view-transition-group(root) {
+  animation-duration: 180ms;
+}

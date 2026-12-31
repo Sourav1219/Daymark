@@ -180,6 +180,11 @@ export function QuestWhenField({
             minDate={fixedDate}
             onChange={pickDay}
             placeholder="Date"
+            portalContainer={
+              inSheet && typeof document !== "undefined"
+                ? document.getElementById("app-device-viewport")
+                : null
+            }
             value={picked ? day : ""}
           />
         </span>

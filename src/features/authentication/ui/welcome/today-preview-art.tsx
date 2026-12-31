@@ -106,7 +106,7 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
       <span
         aria-hidden="true"
         className="absolute inset-4 rounded-full blur-2xl"
-        style={{ background: "rgba(255, 255, 255, 0.75)" }}
+        style={{ background: "var(--night-panel, rgba(255, 255, 255, 0.75))" }}
       />
       <FloatingChip
         active={active}
@@ -114,7 +114,10 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
         delay={0.5}
         duration={4.2}
       >
-        <Timer aria-hidden="true" className="size-4 text-[#6d5cff]" />
+        <Timer
+          aria-hidden="true"
+          className="size-4 text-[#6d5cff] dark:text-violet-300"
+        />
         Focus · 25:00
       </FloatingChip>
       <FloatingChip
@@ -128,7 +131,7 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
       </FloatingChip>
       <motion.article
         animate={active ? { opacity: 1, y: 0 } : { opacity: 0.6, y: 10 }}
-        className="relative w-[17.5rem] rounded-[26px] bg-white p-4"
+        className="relative w-[17.5rem] rounded-[26px] bg-white dark:bg-neutral-800 p-4"
         style={{
           boxShadow:
             "0 1px 0 rgba(255,255,255,0.9) inset, 0 30px 60px -30px rgba(15, 27, 61, 0.55), 0 8px 18px -12px rgba(47, 107, 246, 0.35)",
@@ -146,7 +149,7 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
         </div>
         <div
           className="mb-2 h-1.5 overflow-hidden rounded-full"
-          style={{ background: "#e8edf8" }}
+          style={{ background: "var(--night-edge, #e8edf8)" }}
         >
           <motion.span
             animate={{ width: `${(done / tasks.length) * 100}%` }}
@@ -202,7 +205,7 @@ export function TodayPreviewArt({ active }: Readonly<{ active: boolean }>) {
               exit={{ opacity: 0, scale: 0.9, y: -6 }}
               initial={{ opacity: 0, scale: 0.8, y: 8 }}
               key={done}
-              style={{ color: "#16a34a" }}
+              style={{ color: "var(--night-green,#16a34a)" }}
               transition={{ damping: 18, stiffness: 300, type: "spring" }}
             >
               <SparklesIcon ref={sparkles} size={16} /> +{done * 20} points

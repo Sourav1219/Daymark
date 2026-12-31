@@ -5,6 +5,7 @@
 @import "./styles/base.css";
 @import "./styles/cookie-consent.css";
 @import "./styles/phone-screen.css";
+@import "./styles/appearance.css";
 
 /* Native Touch Ergonomics (Android / Mobile PWA) */
 *,

@@ -14,15 +14,23 @@
   width: min(100%, 338px);
   text-align: center;
   padding: 34px clamp(14px, 5vw, 24px) 12px;
-  border: 1px solid white;
+  border: 1px solid var(--night-line, white);
   border-radius: 30px;
   background:
-    radial-gradient(ellipse at 50% -25%, #ffecc9, transparent 49%),
-    linear-gradient(#fffdfb, #fff 60%, #f8faff);
+    radial-gradient(
+      ellipse at 50% -25%,
+      var(--night-amber-tint, #ffecc9),
+      transparent 49%
+    ),
+    linear-gradient(
+      var(--night-panel, #fffdfb),
+      var(--night-panel, #fff) 60%,
+      var(--night-panel, #f8faff)
+    );
   box-shadow:
-    0 24px 55px -18px #15295050,
-    0 5px 14px #40598712;
-  color: #101e40;
+    0 24px 55px -18px var(--night-shadow, #15295050),
+    0 5px 14px var(--night-shadow, #40598712);
+  color: var(--night-ink, #101e40);
 }
 .card h2 {
   font-size: clamp(21px, 6.5vw, 25px);
@@ -35,13 +43,13 @@
   font-size: 15px;
   font-weight: 800;
   line-height: 1.4;
-  color: #465777;
+  color: var(--night-muted, #465777);
 }
 .card strong,
 .notice strong {
   margin-left: 5px;
   font-size: 13px;
-  color: #107458;
+  color: var(--night-green, #107458);
   white-space: nowrap;
 }
 .progress {
@@ -54,7 +62,7 @@
   flex: 1;
   height: 7px;
   border-radius: 8px;
-  background: #dbe5fa;
+  background: var(--night-blue-tint, #dbe5fa);
   overflow: hidden;
 }
 .progress i::before {
@@ -85,9 +93,9 @@
   border-radius: 99px;
   font-weight: 850;
   font-size: 14px;
-  color: #2052d8;
-  background: white;
-  border: 1px solid #dce5f9;
+  color: var(--night-link, #2052d8);
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #dce5f9);
 }
 .actions button:last-child {
   background: #3067fa;
@@ -114,7 +122,7 @@
 .timer {
   gap: 6px;
   font-size: 12px;
-  color: #5a6d90;
+  color: var(--night-muted, #5a6d90);
   font-weight: 800;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
@@ -199,9 +207,9 @@
   max-width: calc(100% - 24px);
   padding: 2px 3px 2px 12px;
   border-radius: 28px;
-  background: white;
-  color: #173267;
-  border: 1px solid #d4e2ff;
+  background: var(--night-panel, white);
+  color: var(--night-link, #173267);
+  border: 1px solid var(--night-line, #d4e2ff);
   box-shadow: 0 8px 27px #46669c2b;
   font-size: 14px;
   font-weight: 800;
@@ -224,16 +232,20 @@
   min-width: 44px;
   min-height: 44px;
   flex: none;
-  color: #2454d6;
+  color: var(--night-link, #2454d6);
   font-weight: 850;
 }
 .notice button:not(:last-child) {
   margin-left: 12px;
   padding-left: 10px;
-  background: linear-gradient(#dae6fa, #dae6fa) left center / 1px 16px no-repeat;
+  background: linear-gradient(
+      var(--night-blue-tint, #dae6fa),
+      var(--night-blue-tint, #dae6fa)
+    )
+    left center / 1px 16px no-repeat;
 }
 .notice button:last-child {
-  color: #53678a;
+  color: var(--night-muted, #53678a);
   margin-left: 0;
 }
 .notice [role="status"] .tick {
@@ -241,8 +253,8 @@
   height: 23px;
   padding: 4px;
   border-radius: 50%;
-  background: #e3f9ef;
-  color: #10915d;
+  background: var(--night-green-tint, #e3f9ef);
+  color: var(--night-green, #10915d);
 }
 @media (max-width: 359px) {
   .notice [role="status"] span {

@@ -71,7 +71,7 @@ export function FocusArt({ active }: ArtProps) {
         className="absolute aspect-square w-[min(16rem,88cqmin)] rounded-full"
         style={{
           background:
-            "radial-gradient(circle at 50% 40%, #ffffff 0%, #e9f0ff 55%, #d8e4ff 100%)",
+            "radial-gradient(circle at 50% 40%, var(--night-raised,#ffffff) 0%, var(--night-panel,#e9f0ff) 55%, var(--night-sheet,#d8e4ff) 100%)",
         }}
       />
       <div className="relative grid aspect-square w-[min(14rem,76cqmin)] place-items-center">
@@ -81,7 +81,7 @@ export function FocusArt({ active }: ArtProps) {
             cy="112"
             fill="none"
             r={radius}
-            stroke="#dfe7f8"
+            stroke="var(--night-edge,#dfe7f8)"
             strokeWidth="14"
           />
           <motion.circle
@@ -109,7 +109,7 @@ export function FocusArt({ active }: ArtProps) {
         <div className="relative text-center">
           <span
             className="flex items-center justify-center gap-1.5 text-[13px] font-bold"
-            style={{ color: "#5b4dff" }}
+            style={{ color: "var(--night-purple,#5b4dff)" }}
           >
             <TimerIcon ref={icon} size={16} /> Deep work
           </span>
@@ -134,7 +134,7 @@ export function FocusArt({ active }: ArtProps) {
             <span
               className="grid size-6 place-items-center rounded-full border-2 border-white text-[10px] font-extrabold"
               key={color}
-              style={{ background: color }}
+              style={{ background: color, color: "#142954" }}
             >
               {"ARK"[index]}
             </span>
@@ -161,7 +161,7 @@ export function GrowArt({ active }: ArtProps) {
         className="absolute aspect-square w-[min(16rem,88cqmin)] rounded-full"
         style={{
           background:
-            "radial-gradient(circle at 50% 40%, #fff7ef 0%, #ffe9d6 55%, #ffd9bd 100%)",
+            "radial-gradient(circle at 50% 40%, var(--night-amber-tint,#fff7ef) 0%, var(--night-sheet,#ffe9d6) 55%, var(--night-panel,#ffd9bd) 100%)",
         }}
       />
       <div className="relative flex flex-col items-center gap-5">
@@ -205,7 +205,7 @@ export function GrowArt({ active }: ArtProps) {
         animate={active ? "shown" : "hidden"}
         className="wl-chip absolute"
         initial="hidden"
-        style={{ color: "#16a34a", right: "9%", top: "14%" }}
+        style={{ color: "var(--night-green,#16a34a)", right: "9%", top: "14%" }}
         transition={{ delay: reduceMotion ? 0 : 1.05, type: "spring" }}
         variants={pop}
       >

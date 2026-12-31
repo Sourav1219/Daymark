@@ -134,7 +134,7 @@ function Title({
                     segment.accent
                       ? {
                           backgroundClip: "text",
-                          backgroundImage: `linear-gradient(100deg, ${page.theme.accent}, ${page.theme.accentDeep})`,
+                          backgroundImage: `linear-gradient(100deg, var(--night-link, ${page.theme.accent}), var(--night-purple, ${page.theme.accentDeep}))`,
                           color: "transparent",
                           WebkitBackgroundClip: "text",
                         }
@@ -338,7 +338,7 @@ export function OnboardingCarousel({
     steps,
     pages.map((page) => page.theme.accent),
   )
-  const background = useMotionTemplate`radial-gradient(120% 70% at 50% 18%, ${top} 0%, ${bottom} 72%)`
+  const background = useMotionTemplate`radial-gradient(120% 70% at 50% 18%, var(--night-panel, ${top}) 0%, var(--night-base, ${bottom}) 72%)`
   const buttonGlow = useMotionTemplate`0 16px 30px -14px ${accent}`
 
   useLayoutEffect(() => {
@@ -459,7 +459,7 @@ export function OnboardingCarousel({
                 onFinish("skip", originOf(event, root.current))
               }
               style={{
-                background: "rgba(255,255,255,0.62)",
+                background: "var(--night-raised,rgba(255,255,255,0.62))",
                 boxShadow:
                   "0 6px 16px -8px rgba(30,50,120,0.45), inset 0 0 0 1px rgba(255,255,255,0.85)",
                 color: "var(--wl-ink)",

@@ -1,3 +1,5 @@
+import { appearanceScript } from "@/components/system/appearance"
+import { AppearanceProvider } from "@/components/system/appearance-provider"
 import { LogoutBoundary } from "@/features/offline/components/logout-boundary"
 import { SerwistProvider } from "@serwist/turbopack/react"
 import type { Metadata, Viewport } from "next"
@@ -73,7 +75,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: "light",
+  colorScheme: "light dark",
   initialScale: 1,
   themeColor: "#eaf1fe",
   width: "device-width",
@@ -96,31 +98,40 @@ export default async function RootLayout({ children }: RootLayoutProps) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={cn("font-sans", baloo.variable, nunito.variable)}
     >
+      <head>
+        <script
+          nonce={requestNonce}
+          dangerouslySetInnerHTML={{ __html: appearanceScript }}
+        />
+      </head>
       <body>
-        <WebVitalsReporter />
-        <CookieConsentProvider initialConsent={initialConsent}>
-          {process.env.NODE_ENV !== "production" ? (
-            <Script
-              nonce={requestNonce}
-              src="/dev-cache-cleanup.js"
-              strategy="beforeInteractive"
-            />
-          ) : null}
-          {process.env.NODE_ENV !== "production" ? (
-            <DevServiceWorkerCleanup />
-          ) : null}
-          {/* Press D in development to measure elements. */}
-          <LayoutInspectorGate />
-          <SerwistProvider
-            disable={process.env.NODE_ENV !== "production"}
-            options={{ scope: "/", updateViaCache: "none" }}
-            swUrl="/serwist/sw.js"
-          >
-            <LogoutBoundary>{children}</LogoutBoundary>
-          </SerwistProvider>
-        </CookieConsentProvider>
+        <AppearanceProvider>
+          <WebVitalsReporter />
+          <CookieConsentProvider initialConsent={initialConsent}>
+            {process.env.NODE_ENV !== "production" ? (
+              <Script
+                nonce={requestNonce}
+                src="/dev-cache-cleanup.js"
+                strategy="beforeInteractive"
+              />
+            ) : null}
+            {process.env.NODE_ENV !== "production" ? (
+              <DevServiceWorkerCleanup />
+            ) : null}
+            {/* Press D in development to measure elements. */}
+            <LayoutInspectorGate />
+            <SerwistProvider
+              disable={process.env.NODE_ENV !== "production"}
+              options={{ scope: "/", updateViaCache: "none" }}
+              swUrl="/serwist/sw.js"
+            >
+              <LogoutBoundary>{children}</LogoutBoundary>
+            </SerwistProvider>
+          </CookieConsentProvider>
+        </AppearanceProvider>
       </body>
     </html>
   )

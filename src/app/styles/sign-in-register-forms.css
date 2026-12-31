@@ -64,14 +64,14 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__help-link {
-  color: #2b60de;
+  color: var(--night-link, #2b60de);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 0.2rem;
 }
 
 .auth__help-link:hover {
-  color: #1943a8;
+  color: var(--night-link, #1943a8);
 }
 
 /* Timed authentication success moments. These replace the old green inline
@@ -82,7 +82,7 @@ Sign-in / Register forms — same clean app-width column as the
   inset: 0;
   display: grid;
   padding: 1.25rem;
-  background: rgba(224, 233, 252, 0.68);
+  background: var(--night-blue-tint, rgba(224, 233, 252, 0.68));
   backdrop-filter: blur(14px) saturate(125%);
   -webkit-backdrop-filter: blur(14px) saturate(125%);
   place-items: center;
@@ -97,7 +97,7 @@ Sign-in / Register forms — same clean app-width column as the
   justify-items: center;
   overflow: hidden;
   padding: 2rem 1.4rem 1.35rem;
-  border: 1px solid rgba(72, 101, 186, 0.16);
+  border: 1px solid var(--night-line, rgba(72, 101, 186, 0.16));
   border-radius: 28px;
   background:
     radial-gradient(
@@ -110,12 +110,16 @@ Sign-in / Register forms — same clean app-width column as the
       rgba(54, 140, 240, 0.12),
       transparent 38%
     ),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.99), #eef3ff);
+    linear-gradient(
+      155deg,
+      var(--night-panel, rgba(255, 255, 255, 0.99)),
+      var(--night-raised, #eef3ff)
+    );
   color: var(--app-text);
   text-align: center;
   box-shadow:
-    0 34px 78px -28px rgba(31, 58, 134, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    0 34px 78px -28px var(--night-shadow, rgba(31, 58, 134, 0.5)),
+    inset 0 1px 0 var(--night-shine, rgba(255, 255, 255, 0.92));
   animation: auth-success-card-in 480ms var(--ease-emphasized) both;
 }
 
@@ -126,7 +130,7 @@ Sign-in / Register forms — same clean app-width column as the
       rgba(96, 84, 224, 0.16),
       transparent 34%
     ),
-    rgba(219, 228, 250, 0.76);
+    var(--night-blue-tint, rgba(219, 228, 250, 0.76));
 }
 
 .auth-success__stage[data-kind="password-reset"] .auth-success {
@@ -141,7 +145,12 @@ Sign-in / Register forms — same clean app-width column as the
       rgba(49, 153, 226, 0.13),
       transparent 36%
     ),
-    linear-gradient(155deg, #fff, #f0efff 58%, #edf5ff);
+    linear-gradient(
+      155deg,
+      var(--night-panel, #fff),
+      var(--night-raised, #f0efff) 58%,
+      var(--night-raised, #edf5ff)
+    );
 }
 
 .auth-success__particles {
@@ -210,7 +219,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth-success__halo {
   position: absolute;
   inset: 0;
-  border: 1px solid rgba(64, 105, 222, 0.2);
+  border: 1px solid var(--night-line, rgba(64, 105, 222, 0.2));
   border-radius: 999px;
   box-shadow: 0 0 0 0 rgba(62, 108, 228, 0.14);
   animation: auth-success-halo 2.2s ease-out infinite;
@@ -219,7 +228,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth-success__orbit {
   position: absolute;
   inset: 0.45rem;
-  border: 1px dashed rgba(91, 99, 205, 0.24);
+  border: 1px dashed var(--night-edge, rgba(91, 99, 205, 0.24));
   border-radius: 999px;
   animation: auth-success-orbit 7s linear infinite;
 }
@@ -232,9 +241,9 @@ Sign-in / Register forms — same clean app-width column as the
   height: 0.9rem;
   padding: 0.13rem;
   border-radius: 999px;
-  background: #fff4c8;
-  color: #d19112;
-  box-shadow: 0 5px 12px -6px rgba(150, 102, 8, 0.65);
+  background: var(--night-amber-tint, #fff4c8);
+  color: var(--night-amber, #d19112);
+  box-shadow: 0 5px 12px -6px var(--night-shadow, rgba(150, 102, 8, 0.65));
 }
 
 .auth-success__icon {
@@ -242,13 +251,13 @@ Sign-in / Register forms — same clean app-width column as the
   display: grid;
   width: 4rem;
   height: 4rem;
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--night-line, rgba(255, 255, 255, 0.75));
   border-radius: 20px;
   background: linear-gradient(145deg, #4e85f6, #555ed6);
   color: #fff;
   box-shadow:
     0 20px 34px -17px rgba(49, 73, 179, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    inset 0 1px 0 var(--night-shine, rgba(255, 255, 255, 0.38));
   place-items: center;
   animation: auth-success-icon-in 680ms 90ms var(--ease-emphasized) both;
 }
@@ -271,7 +280,7 @@ Sign-in / Register forms — same clean app-width column as the
   width: 1.3rem;
   height: 1.3rem;
   padding: 0.28rem;
-  border: 2px solid #fff;
+  border: 2px solid var(--night-line, #fff);
   border-radius: 999px;
   background: #45b982;
   color: #fff;
@@ -280,7 +289,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth-success__eyebrow {
-  color: #536bc9;
+  color: var(--night-link, #536bc9);
   font-size: var(--text-xs);
   font-weight: 900;
   letter-spacing: 0.14em;
@@ -458,7 +467,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__title span {
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
 }
 
 .auth__subtitle {
@@ -503,7 +512,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__agreement input:focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid var(--night-link, var(--accent-blue));
   outline-offset: 2px;
 }
 
@@ -512,7 +521,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__agreement a {
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
   font-weight: 750;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -525,7 +534,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__agreement-prompt {
   margin: 0;
-  color: var(--app-red);
+  color: var(--night-red, var(--app-red));
   font-size: var(--text-xs);
   font-weight: 750;
   line-height: 1.4;
@@ -546,13 +555,14 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0 1rem;
   border: 1px solid color-mix(in oklch, var(--app-border) 85%, #9aa8c4);
   border-radius: 16px;
-  background: #fff;
-  color: #243752;
+  background: var(--night-panel, #fff);
+  color: var(--night-ink, #243752);
   font:
     800 0.92rem var(--font-nunito),
     var(--font-sans);
   cursor: pointer;
-  box-shadow: 0 0.75rem 1.6rem -1.3rem rgba(36, 65, 125, 0.55);
+  box-shadow: 0 0.75rem 1.6rem -1.3rem
+    var(--night-shadow, rgba(36, 65, 125, 0.55));
   transition:
     border-color 0.16s var(--ease-system),
     box-shadow 0.16s var(--ease-system),
@@ -577,7 +587,11 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__google-button:disabled {
-  background: color-mix(in oklch, var(--app-surface-2) 72%, #fff);
+  background: color-mix(
+    in oklch,
+    var(--app-surface-2) 72%,
+    var(--night-panel, #fff)
+  );
   color: var(--app-text-muted);
   cursor: not-allowed;
   box-shadow: none;
@@ -713,11 +727,11 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__password-toggle:hover:not(:disabled) {
   background: var(--accent-blue-dim);
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
 }
 
 .auth__password-toggle:focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid var(--night-link, var(--accent-blue));
   outline-offset: 2px;
 }
 
@@ -737,7 +751,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__field-error {
-  color: var(--app-red);
+  color: var(--night-red, var(--app-red));
 }
 
 .auth__turnstile {
@@ -755,7 +769,7 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0.7rem 0.9rem;
   border-radius: 12px;
   background: color-mix(in oklch, var(--app-red) 12%, transparent);
-  color: var(--app-red);
+  color: var(--night-red, var(--app-red));
   font-size: var(--text-sm);
 }
 
@@ -764,7 +778,7 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0.7rem 0.9rem;
   border-radius: 12px;
   background: color-mix(in oklch, #2f9e67 12%, transparent);
-  color: #176640;
+  color: var(--night-green, #176640);
   font-size: var(--text-sm);
   line-height: 1.45;
 }
@@ -772,7 +786,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__text-link,
 .auth__message-link,
 .auth__back-link {
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
   font-weight: 750;
   text-decoration: none;
 }
@@ -856,14 +870,15 @@ Sign-in / Register forms — same clean app-width column as the
   display: grid;
   width: 4rem;
   height: 4rem;
-  border: 1px solid color-mix(in oklch, var(--accent-blue) 24%, #fff);
+  border: 1px solid
+    color-mix(in oklch, var(--accent-blue) 24%, var(--night-line, #fff));
   border-radius: 20px;
   background: linear-gradient(
     145deg,
-    color-mix(in oklch, var(--accent-blue) 14%, #fff),
-    #fff
+    color-mix(in oklch, var(--accent-blue) 14%, var(--night-raised, #fff)),
+    var(--night-raised, #fff)
   );
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
   box-shadow: 0 18px 36px -25px var(--accent-blue-border);
   place-items: center;
 }
@@ -887,7 +902,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .verification__eyebrow {
   margin: 0;
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
   font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.11em;
@@ -905,7 +920,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .verification__title span {
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
 }
 
 .verification__subtitle {
@@ -934,12 +949,18 @@ Sign-in / Register forms — same clean app-width column as the
   width: 100%;
   min-height: 4.4rem;
   padding: 0 0.35rem 0 0.9rem;
-  border: 1px solid color-mix(in oklch, var(--app-border) 78%, #9eb7ed);
+  border: 1px solid
+    color-mix(in oklch, var(--app-border) 78%, var(--night-line, #9eb7ed));
   border-radius: 17px;
   outline: none;
   background:
     linear-gradient(var(--app-surface-2), var(--app-surface-2)) padding-box,
-    linear-gradient(135deg, #cbd8f5, #edf2fd) border-box;
+    linear-gradient(
+        135deg,
+        var(--night-blue-tint, #cbd8f5),
+        var(--night-raised, #edf2fd)
+      )
+      border-box;
   color: var(--app-text);
   font-family: var(--font-nunito), var(--font-sans);
   font-size: clamp(1.65rem, 8vw, 2.05rem);
@@ -959,7 +980,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .verification__code:focus {
   border-color: var(--accent-blue);
-  background: #fff;
+  background: var(--night-raised, #fff);
   box-shadow: 0 0 0 4px var(--accent-blue-dim);
 }
 
@@ -986,12 +1007,12 @@ Sign-in / Register forms — same clean app-width column as the
 .verification__expiry svg {
   width: 0.9rem;
   height: 0.9rem;
-  color: #2f9e67;
+  color: var(--night-green, #2f9e67);
 }
 
 .verification__expiry[data-expired="true"],
 .verification__expiry[data-expired="true"] svg {
-  color: var(--app-red);
+  color: var(--night-red, var(--app-red));
 }
 
 .verification__submit {
@@ -1035,8 +1056,8 @@ Sign-in / Register forms — same clean app-width column as the
   border: 1px solid
     color-mix(in oklch, var(--accent-blue) 24%, var(--app-border));
   border-radius: 11px;
-  background: #fff;
-  color: var(--accent-blue);
+  background: var(--night-panel, #fff);
+  color: var(--night-link, var(--accent-blue));
   font:
     800 var(--text-xs) var(--font-nunito),
     var(--font-sans);
@@ -1081,7 +1102,7 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--accent-blue);
+  color: var(--night-link, var(--accent-blue));
   font-family: inherit;
   font-size: inherit;
   font-weight: 750;
@@ -1097,7 +1118,7 @@ Sign-in / Register forms — same clean app-width column as the
 .verification__links a:focus-visible,
 .verification__links button:focus-visible,
 .verification__resend-button:focus-visible {
-  outline: 2px solid var(--accent-blue);
+  outline: 2px solid var(--night-link, var(--accent-blue));
   outline-offset: 3px;
 }
 
@@ -1171,15 +1192,15 @@ Sign-in / Register forms — same clean app-width column as the
    pages sharing .auth and .auth__inner keep their own look.
    ============================================================ */
 .auth--split {
-  --auth-ink: #0b1530;
-  --auth-muted: #596f91;
+  --auth-ink: var(--night-ink, #0b1530);
+  --auth-muted: var(--night-muted, #596f91);
   --field-inset: 2.8125rem;
-  --auth-line: #d7e2f5;
+  --auth-line: var(--night-line, #d7e2f5);
   --auth-line-strong: #c3cce0;
   --auth-accent: #2f6bf6;
   --auth-danger: #d92d3a;
   display: block;
-  background: #fff;
+  background: var(--night-panel, #fff);
   color: var(--auth-ink);
 }
 
@@ -1194,9 +1215,17 @@ Sign-in / Register forms — same clean app-width column as the
   overflow-x: hidden;
   overflow-y: auto;
   background:
-    radial-gradient(ellipse 90% 49% at 100% 0%, #d1e1ff, transparent 76%),
-    radial-gradient(ellipse 78% 35% at 0 0, #e8e6ff, transparent),
-    linear-gradient(#e9f1ff, #f7faff);
+    radial-gradient(
+      ellipse 90% 49% at 100% 0%,
+      var(--night-blue-tint, #d1e1ff),
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 78% 35% at 0 0,
+      var(--night-purple-tint, #e8e6ff),
+      transparent
+    ),
+    linear-gradient(var(--night-raised, #e9f1ff), var(--night-panel, #f7faff));
   container-type: size;
 }
 
@@ -1215,7 +1244,7 @@ Sign-in / Register forms — same clean app-width column as the
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: none;
-    border: 1px solid #c7d7f3;
+    border: 1px solid var(--night-line, #c7d7f3);
     border-radius: var(--phone-radius);
     box-shadow: var(--phone-shadow);
   }
@@ -1317,7 +1346,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__title span {
-  color: var(--auth-accent);
+  color: var(--night-link, var(--auth-accent));
 }
 
 .auth--split .auth__subtitle {
@@ -1326,7 +1355,7 @@ Sign-in / Register forms — same clean app-width column as the
   max-width: none;
   font-weight: 650;
   font-size: 0.90625rem;
-  color: #536688;
+  color: var(--night-muted, #536688);
   line-height: 1.55;
 }
 
@@ -1346,10 +1375,10 @@ Sign-in / Register forms — same clean app-width column as the
   transform: translateY(-50%);
   pointer-events: none;
   z-index: 1;
-  color: #607eb7;
+  color: var(--night-link, #607eb7);
 }
 .auth__float:focus-within .auth__field-icon {
-  color: var(--auth-accent);
+  color: var(--night-link, var(--auth-accent));
 }
 
 .auth__float {
@@ -1362,7 +1391,7 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 1.35rem 1rem 0.4rem var(--field-inset);
   border: 1px solid var(--auth-line);
   border-radius: 16px;
-  background: #fff;
+  background: var(--night-input, #fff);
   color: var(--auth-ink);
   font:
     600 1rem var(--font-nunito),
@@ -1421,7 +1450,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__input:focus + .auth__label {
-  color: var(--auth-accent);
+  color: var(--night-link, var(--auth-accent));
 }
 
 .auth--split .auth__input[aria-invalid="true"] + .auth__label {
@@ -1438,7 +1467,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__password-toggle:hover:not(:disabled) {
-  background: #f1f4f9;
+  background: var(--night-raised, #f1f4f9);
   color: var(--auth-ink);
 }
 
@@ -1460,7 +1489,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth__forgot {
   justify-self: end;
   margin-top: 0.15rem;
-  color: #225bda;
+  color: var(--night-link, #225bda);
   font-size: 0.85rem;
   font-weight: 750;
   text-decoration: none;
@@ -1473,7 +1502,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__forgot:focus-visible {
   border-radius: 4px;
-  outline: 2px solid var(--auth-accent);
+  outline: 2px solid var(--night-link, var(--auth-accent));
   outline-offset: 2px;
 }
 
@@ -1483,17 +1512,17 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0.75rem;
   border: 1px solid var(--auth-line);
   border-radius: 14px;
-  background: #ffffffc9;
+  background: var(--night-panel, #ffffffc9);
 }
 
 .auth--split .auth__agreements--error {
   border-color: var(--auth-danger);
-  background: #fff6f6;
+  background: var(--night-raised, #fff6f6);
 }
 
 .auth--split .auth__agreement {
   gap: 0.7rem;
-  color: #3b4763;
+  color: var(--night-muted, #3b4763);
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.45;
@@ -1507,7 +1536,7 @@ Sign-in / Register forms — same clean app-width column as the
   border: 1.5px solid var(--auth-line-strong);
   border-radius: 6px;
   appearance: none;
-  background: #fff center / 0.8rem no-repeat;
+  background: var(--night-input, #fff) center / 0.8rem no-repeat;
   cursor: pointer;
   transition:
     background-color 0.15s,
@@ -1517,7 +1546,7 @@ Sign-in / Register forms — same clean app-width column as the
 .auth--split .auth__agreement input:checked {
   border-color: var(--auth-accent);
   background-color: var(--auth-accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='var(--night-input, white)' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
 }
 
 .auth--split .auth__agreement input[aria-invalid="true"]:not(:checked) {
@@ -1525,7 +1554,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__agreement a {
-  color: #225bda;
+  color: var(--night-link, #225bda);
   font-weight: 750;
   text-decoration-color: var(--auth-line-strong);
 }
@@ -1534,10 +1563,10 @@ Sign-in / Register forms — same clean app-width column as the
 .auth--split .auth__error {
   margin: 0 0 0.25rem;
   padding: 0.75rem 0.9rem;
-  border: 1px solid rgba(217, 45, 58, 0.22);
+  border: 1px solid var(--night-edge, rgba(217, 45, 58, 0.22));
   border-radius: 12px;
-  background: #fff5f5;
-  color: #b4232e;
+  background: var(--night-raised, #fff5f5);
+  color: var(--night-red, #b4232e);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.45;
@@ -1577,14 +1606,14 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__submit:disabled {
-  background: #dbe6ff;
-  color: #526992;
+  background: var(--night-blue-tint, #dbe6ff);
+  color: var(--night-muted, #526992);
   box-shadow: none;
   cursor: not-allowed;
 }
 
 .auth--split .auth__submit:focus-visible {
-  outline: 3px solid rgba(47, 107, 246, 0.35);
+  outline: 3px solid var(--night-link, rgba(47, 107, 246, 0.35));
   outline-offset: 3px;
 }
 
@@ -1603,7 +1632,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 :root .auth--split .auth__divider {
   margin: var(--fit-divider) 0;
-  color: #586e90;
+  color: var(--night-muted, #586e90);
   font-size: 0.8rem;
   font-weight: 680;
   letter-spacing: 0;
@@ -1627,18 +1656,18 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth--split .auth__google-button:hover:not(:disabled) {
   border-color: var(--auth-line-strong);
-  background: #f8fafd;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  background: var(--night-raised, #f8fafd);
+  box-shadow: 0 1px 2px var(--night-shadow, rgba(16, 24, 40, 0.05));
   transform: none;
 }
 
 .auth--split .auth__google-button:active:not(:disabled) {
-  background: #f1f4f9;
+  background: var(--night-raised, #f1f4f9);
   transform: scale(0.98);
 }
 
 .auth--split .auth__google-button:focus-visible {
-  outline: 3px solid rgba(47, 107, 246, 0.35);
+  outline: 3px solid var(--night-link, rgba(47, 107, 246, 0.35));
 }
 
 /* ---- Footer ---------------------------------------------------------- */
@@ -1665,7 +1694,7 @@ Sign-in / Register forms — same clean app-width column as the
   padding: 0;
   border: 0;
   background: none;
-  color: #225bda;
+  color: var(--night-link, #225bda);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -1682,7 +1711,7 @@ Sign-in / Register forms — same clean app-width column as the
 
 .auth__switch button:focus-visible {
   border-radius: 4px;
-  outline: 2px solid var(--auth-accent);
+  outline: 2px solid var(--night-link, var(--auth-accent));
   outline-offset: 2px;
 }
 
@@ -1694,7 +1723,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth--split .auth__help-link {
-  color: #334f7d;
+  color: var(--night-link, #334f7d);
   font-weight: 750;
   text-decoration: none;
 }
@@ -1739,7 +1768,7 @@ Sign-in / Register forms — same clean app-width column as the
   align-items: center;
   gap: 0.35rem;
   margin: 0.1rem 0 0 0.25rem;
-  color: #b45309;
+  color: var(--night-amber, #b45309);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -1758,9 +1787,9 @@ Sign-in / Register forms — same clean app-width column as the
   margin-top: 0.5rem;
   padding: 0.55rem 0.55rem 0.55rem 0.8rem;
   overflow: hidden;
-  border: 1px solid #e2e8f3;
+  border: 1px solid var(--night-line, #e2e8f3);
   border-radius: 11px;
-  background: #f6f8fc;
+  background: var(--night-raised, #f6f8fc);
   animation: auth-handoff-in 0.36s var(--ease-emphasized) both;
 }
 
@@ -1770,14 +1799,14 @@ Sign-in / Register forms — same clean app-width column as the
   flex: 1;
   min-width: 0;
   margin: 0;
-  color: #4a5877;
+  color: var(--night-muted, #4a5877);
   font-size: 0.76rem;
   font-weight: 500;
   line-height: 1.35;
 }
 
 .auth__handoff-text strong {
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
   font-weight: 800;
 }
 
@@ -1790,7 +1819,7 @@ Sign-in / Register forms — same clean app-width column as the
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #64708a;
+  color: var(--night-muted, #64708a);
   font:
     750 0.76rem var(--font-nunito),
     var(--font-sans);
@@ -1801,8 +1830,8 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__handoff-action:hover {
-  background: #e9eef7;
-  color: #0b1530;
+  background: var(--night-raised, #e9eef7);
+  color: var(--night-ink, #0b1530);
 }
 
 .auth__handoff[data-state="stayed"] .auth__handoff-action {
@@ -1815,7 +1844,7 @@ Sign-in / Register forms — same clean app-width column as the
 }
 
 .auth__handoff-action:focus-visible {
-  outline: 2px solid #2f6bf6;
+  outline: 2px solid var(--night-link, #2f6bf6);
   outline-offset: 2px;
 }
 
@@ -1854,7 +1883,7 @@ Sign-in / Register forms — same clean app-width column as the
   margin: 0 0 0.9rem;
   padding: 0.1rem 0 0.1rem 0.8rem;
   border-left: 3px solid #2f6bf6;
-  color: #4a5877;
+  color: var(--night-muted, #4a5877);
   font-size: 0.85rem;
   font-weight: 600;
   line-height: 1.5;
@@ -1871,7 +1900,7 @@ Sign-in / Register forms — same clean app-width column as the
   }
 
   35% {
-    border-color: #9db8f7;
+    border-color: var(--night-line, #9db8f7);
     box-shadow: 0 0 0 5px rgba(47, 107, 246, 0.14);
   }
 
@@ -2085,7 +2114,7 @@ html[data-auth-transition]::view-transition-new(auth-agreements) {
 }
 
 .auth__back:hover {
-  background: #f1f4f9;
+  background: var(--night-raised, #f1f4f9);
   color: var(--auth-ink);
 }
 
@@ -2094,7 +2123,7 @@ html[data-auth-transition]::view-transition-new(auth-agreements) {
 }
 
 .auth__back:focus-visible {
-  outline: 2px solid var(--auth-accent);
+  outline: 2px solid var(--night-link, var(--auth-accent));
   outline-offset: 2px;
 }
 

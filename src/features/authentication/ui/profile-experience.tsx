@@ -25,6 +25,10 @@ import {
   MessageCircleMore,
   MessageSquareWarning,
   MonitorSmartphone,
+  Moon,
+  Sun,
+  SunMoon,
+  Check,
   Pencil,
   ShieldCheck,
   Smartphone,
@@ -34,6 +38,8 @@ import {
 import "@/app/styles/profile-redesign.css"
 import "@/app/styles/timezone.css"
 import "@/app/styles/notification-sheet.css"
+import { appearances } from "@/components/system/appearance"
+import { useAppearance } from "@/components/system/appearance-provider"
 import { ProfileHeading } from "./profile-heading"
 import { PushNotificationControl } from "@/features/reminders/components/push-notification-control"
 import { modernTimezone } from "@/features/reminders/domain/timezone"
@@ -110,6 +116,7 @@ export function ProfileExperience({
   timezoneManual,
   settingsVersion,
 }: ProfileExperienceProps) {
+  const appearance = useAppearance()
   const showInstall = useShowInstall()
   const router = useRouter()
   const pathname = usePathname()
@@ -120,7 +127,13 @@ export function ProfileExperience({
         ? "notifications"
         : null
   const [sheet, setSheet] = useState<
-    "devices" | "edit" | "timezone" | "notifications" | "install" | null
+    | "appearance"
+    | "devices"
+    | "edit"
+    | "timezone"
+    | "notifications"
+    | "install"
+    | null
   >(deepLink)
   function closePreference() {
     setSheet(null)
@@ -187,6 +200,12 @@ export function ProfileExperience({
       </section>
 
       <Group title="Preferences">
+        <Row
+          icon={<SunMoon />}
+          title="Appearance"
+          value={appearanceOptions[appearance.preference].label}
+          onClick={() => setSheet("appearance")}
+        />
         <Row
           onClick={() => setSheet("timezone")}
           icon={<Globe />}
@@ -258,6 +277,45 @@ export function ProfileExperience({
       </button>
       <p className="pf-foot">Traketo · Private to you</p>
 
+      <ProfileSheet
+        title="Appearance"
+        description="System follows your device’s light or dark setting."
+        open={sheet === "appearance"}
+        onClose={closePreference}
+      >
+        <div
+          className="appearance-options"
+          role="group"
+          aria-label="Color scheme"
+        >
+          {appearances.map((value) => {
+            const { label, Icon } = appearanceOptions[value]
+            const selected = appearance.preference === value
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => appearance.select(value)}
+              >
+                <Icon aria-hidden="true" size={20} />
+                {label}
+                {selected && <Check aria-hidden="true" size={19} />}
+              </button>
+            )
+          })}
+        </div>
+        {consent !== "preferences" ? (
+          <p className="appearance-info">
+            To remember this choice after a reload, allow optional preferences
+            in Cookie preferences.
+          </p>
+        ) : appearance.temporary ? (
+          <p role="status" className="appearance-info">
+            This browser could only apply your choice for this visit.
+          </p>
+        ) : null}
+      </ProfileSheet>
       <ProfileSheet
         title="Install the app"
         hiddenDescription="Add Traketo to this device."
@@ -339,6 +397,12 @@ function Group({
       <ul className="pf-card pf-list">{children}</ul>
     </section>
   )
+}
+
+const appearanceOptions = {
+  system: { label: "System", Icon: MonitorSmartphone },
+  light: { label: "Light", Icon: Sun },
+  dark: { label: "Dark", Icon: Moon },
 }
 
 function RowInner({

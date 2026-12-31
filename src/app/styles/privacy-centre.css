@@ -4,7 +4,7 @@
 
 .privacy-centre-shell {
   min-height: 100dvh;
-  color: #142642;
+  color: var(--night-ink, #142642);
   font-family: var(--font-nunito), var(--font-sans);
 }
 
@@ -19,9 +19,17 @@
   overflow: clip;
   overscroll-behavior: none;
   background:
-    radial-gradient(ellipse 90% 45% at 95% 0%, #ccdcff, transparent 78%),
-    radial-gradient(ellipse 65% 32% at 0 0, #e5e4ff, transparent),
-    linear-gradient(#e6efff, #f6f9ff);
+    radial-gradient(
+      ellipse 90% 45% at 95% 0%,
+      var(--night-blue-tint, #ccdcff),
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 65% 32% at 0 0,
+      var(--night-blue-tint, #e5e4ff),
+      transparent
+    ),
+    linear-gradient(var(--night-raised, #e6efff), var(--night-raised, #f6f9ff));
 }
 
 @media (min-width: 640px) {
@@ -29,11 +37,12 @@
     height: min(920px, 100svh - 3.5rem);
     max-width: var(--spacing-device-frame, 440px);
     margin-inline: auto;
-    border: 1px solid var(--border-strong, rgba(46, 74, 126, 0.16));
+    border: 1px solid
+      var(--border-strong, var(--night-line, rgba(46, 74, 126, 0.16)));
     border-radius: 2.25rem;
     box-shadow:
-      0 2.5rem 5rem -1.5rem rgba(30, 64, 140, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      0 2.5rem 5rem -1.5rem var(--night-shadow, rgba(30, 64, 140, 0.22)),
+      inset 0 1px 0 var(--night-shine, rgba(255, 255, 255, 0.8));
   }
 }
 
@@ -50,7 +59,7 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -76,9 +85,9 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: white;
-  border: 1px solid #dfe7f7;
-  box-shadow: 0 2px 6px #2444800d;
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #dfe7f7);
+  box-shadow: 0 2px 6px var(--night-shadow, #2444800d);
 }
 .privacy-centre-back-btn svg {
   width: 20px;
@@ -99,13 +108,13 @@
   font-weight: 800;
   font-size: 14px;
   min-height: 44px;
-  color: #394c71;
-  background: white;
+  color: var(--night-muted, #394c71);
+  background: var(--night-panel, white);
   border-radius: 14px;
-  border: 1px solid #dce5f7;
+  border: 1px solid var(--night-line, #dce5f7);
 }
 .privacy-centre-tabs svg {
-  color: #386cef;
+  color: var(--night-link, #386cef);
   flex: none;
 }
 .privacy-centre-tabs a:hover {
@@ -123,7 +132,7 @@
 .privacy-centre-description {
   font-size: 14px;
   line-height: 1.55;
-  color: #465c7c;
+  color: var(--night-muted, #465c7c);
   margin: 0;
 }
 .privacy-section-container {
@@ -132,8 +141,8 @@
   gap: 14px;
 }
 .policy-promises {
-  background: #ffffffa6;
-  border: 1px solid #ffffffde;
+  background: var(--night-panel, #ffffffa6);
+  border: 1px solid var(--night-line, #ffffffde);
   border-radius: 18px;
   padding: 15px 12px;
   gap: 14px 8px;
@@ -144,10 +153,10 @@
   gap: 7px;
   font-weight: 770;
   font-size: 13px;
-  color: #25435d;
+  color: var(--night-ink, #25435d);
 }
 .policy-promises svg {
-  color: #0c856f;
+  color: var(--night-green, #0c856f);
   flex: none;
 }
 .policy-toolbar {
@@ -164,12 +173,12 @@
 }
 .policy-toolbar small {
   display: block;
-  color: #536884;
+  color: var(--night-muted, #536884);
   font-size: 12px;
   font-weight: 680;
 }
 .policy-toolbar button {
-  color: #2258cd;
+  color: var(--night-link, #2258cd);
   font-size: 13px;
   font-weight: 800;
   min-height: 44px;
@@ -181,8 +190,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .policy-list .privacy-accordion-card {
-  background: white;
-  border: 1px solid #dce5f6;
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #dce5f6);
   border-radius: 17px;
   box-shadow: 0 2px 6px #24448006;
   transition: border-color 180ms var(--ease-system);
@@ -194,7 +203,7 @@
   }
 }
 .policy-list .privacy-accordion-card[open] {
-  border-color: #bcd1ff;
+  border-color: var(--night-line, #bcd1ff);
 }
 .policy-summary {
   display: flex;
@@ -212,8 +221,8 @@
   place-items: center;
   font-weight: 850;
   font-size: 13px;
-  color: #3664bf;
-  background: #edf3ff;
+  color: var(--night-link, #3664bf);
+  background: var(--night-raised, #edf3ff);
   border-radius: 10px;
   width: 30px;
   height: 30px;
@@ -227,7 +236,7 @@
 .policy-summary svg {
   margin-left: auto;
   flex: none;
-  color: #647ba1;
+  color: var(--night-muted, #647ba1);
 }
 [open] > .policy-summary span {
   background: #3068ee;
@@ -235,10 +244,10 @@
 }
 [open] > .policy-summary svg {
   transform: rotate(180deg);
-  color: #3068ee;
+  color: var(--night-link, #3068ee);
 }
 .policy-body {
-  color: #405678;
+  color: var(--night-muted, #405678);
   font-weight: 600;
   line-height: 1.58;
   font-size: 14px;
@@ -257,12 +266,12 @@
   list-style: disc;
 }
 .policy-body a {
-  color: #2056ca;
+  color: var(--night-link, #2056ca);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .privacy-centre-page :is(a, button, summary):focus-visible {
-  outline: 2px solid #255ed8;
+  outline: 2px solid var(--night-link, #255ed8);
   outline-offset: 2px;
 }
 .policy-list .policy-summary:focus-visible {
@@ -307,7 +316,7 @@
     position: absolute;
     inset: 3px 0;
     visibility: visible;
-    background: #e5ecf9;
+    background: var(--night-raised, #e5ecf9);
     border-radius: 9px;
   }
 }
@@ -321,7 +330,7 @@
   inset: 0;
   background: repeating-linear-gradient(
     transparent 0 0.25lh,
-    #e5ecf9 0.25lh 0.77lh,
+    var(--night-raised, #e5ecf9) 0.25lh 0.77lh,
     transparent 0.77lh 1lh
   );
 }
@@ -329,8 +338,10 @@
   :is(.privacy-inventory-card summary span, .consent-options span)::after {
   inset: 0;
   background:
-    linear-gradient(#e5ecf9 0 0) left 15% / 85% 33% no-repeat,
-    linear-gradient(#e5ecf9 0 0) left 85% / 66% 27% no-repeat;
+    linear-gradient(var(--night-raised, #e5ecf9) 0 0) left 15% / 85% 33%
+      no-repeat,
+    linear-gradient(var(--night-raised, #e5ecf9) 0 0) left 85% / 66% 27%
+      no-repeat;
 }
 .privacy-loading .privacy-submit-btn::after {
   inset: 0;
@@ -340,7 +351,7 @@
   resize: none;
   color: transparent;
   appearance: none;
-  background: #e5ecf9;
+  background: var(--night-input, #e5ecf9);
   border-color: transparent;
 }
 .privacy-loading .privacy-form-group ::placeholder {
@@ -368,13 +379,13 @@
 .consent-records,
 .privacy-request-card-box,
 .privacy-centre-contact-card {
-  background: #fff;
-  border: 1px solid #dce5f6;
+  background: var(--night-panel, #fff);
+  border: 1px solid var(--night-line, #dce5f6);
   border-radius: 18px;
   box-shadow: 0 2px 6px #24448006;
 }
 .privacy-inventory-card[open] {
-  border-color: #bcd1ff;
+  border-color: var(--night-line, #bcd1ff);
 }
 .privacy-inventory-card summary,
 .consent-options :is(button, a) {
@@ -398,8 +409,8 @@
 }
 .privacy-inventory-card summary svg:first-child,
 .consent-options svg:first-child {
-  color: #3267ed;
-  background: #edf3ff;
+  color: var(--night-link, #3267ed);
+  background: var(--night-raised, #edf3ff);
   width: 34px;
   height: 34px;
   border-radius: 11px;
@@ -407,11 +418,11 @@
 }
 .privacy-inventory-card summary svg:last-child,
 .consent-options svg:last-child {
-  color: #647ba1;
+  color: var(--night-muted, #647ba1);
 }
 .privacy-inventory-card[open] summary svg:last-child {
   transform: rotate(180deg);
-  color: #3068ee;
+  color: var(--night-link, #3068ee);
 }
 .privacy-inventory-card small,
 .consent-options small,
@@ -419,7 +430,7 @@
 .privacy-form-group small {
   display: block;
   font-size: 12.5px;
-  color: #526787;
+  color: var(--night-muted, #526787);
   font-weight: 680;
   margin-top: 3px;
 }
@@ -439,7 +450,7 @@
 .consent-records p,
 .privacy-request-card-box > p,
 .privacy-centre-contact-card p {
-  color: #475e80;
+  color: var(--night-muted, #475e80);
   font-weight: 600;
   font-size: 14px;
   line-height: 1.5;
@@ -447,7 +458,7 @@
 }
 .privacy-inventory-detail-box,
 .consent-records li {
-  border-top: 1px solid #e7edf7;
+  border-top: 1px solid var(--night-line, #e7edf7);
   padding-top: 10px;
   font-size: 14px;
 }
@@ -460,12 +471,12 @@
   gap: 6px;
   align-items: center;
   font-size: 14px;
-  color: #255bd5;
+  color: var(--night-link, #255bd5);
   font-weight: 800;
   min-height: 40px;
 }
 .consent-options a {
-  border-top: 1px solid #e7edf7;
+  border-top: 1px solid var(--night-line, #e7edf7);
 }
 .consent-records h2,
 .privacy-request-card-box h2 {
@@ -476,7 +487,7 @@
   font-size: 16px;
 }
 .consent-records svg {
-  color: #316af1;
+  color: var(--night-link, #316af1);
 }
 .consent-records ul {
   list-style: none;
@@ -488,7 +499,7 @@
 }
 .privacy-inventory-card summary:hover,
 .consent-options :is(a, button):hover {
-  color: #255bd5;
+  color: var(--night-link, #255bd5);
 }
 .privacy-form-group {
   display: grid;
@@ -496,7 +507,7 @@
   gap: 5px;
 }
 .privacy-form-label {
-  color: #243456;
+  color: var(--night-ink, #243456);
   font-size: 14px;
   font-weight: 850;
 }
@@ -507,13 +518,13 @@
   min-width: 0;
   min-height: 46px;
   padding: 10px 12px;
-  background: #fff;
-  color: #0b1530;
+  background: var(--night-input, #fff);
+  color: var(--night-ink, #0b1530);
   font:
     650 16px/1.45 var(--font-nunito),
     sans-serif;
   border-radius: 14px;
-  border: 1px solid #d5e0f4;
+  border: 1px solid var(--night-line, #d5e0f4);
   box-shadow: 0 3px 10px #142f6c06;
 }
 .privacy-form-textarea {
@@ -522,7 +533,7 @@
 }
 .privacy-form-group ::placeholder {
   font-size: 14px;
-  color: #697996;
+  color: var(--night-muted, #697996);
 }
 .privacy-form-group :is(input, select, textarea):focus {
   outline: none;
@@ -537,7 +548,7 @@
 }
 .privacy-form-group .privacy-form-error,
 .privacy-form-alert {
-  color: #b4233b;
+  color: var(--night-red, #b4233b);
   font-size: 13px;
 }
 .privacy-submit-btn {
@@ -558,8 +569,8 @@
   height: 17px;
 }
 .privacy-submit-btn:disabled {
-  color: #526992;
-  background: #e4ecff;
+  color: var(--night-muted, #526992);
+  background: var(--night-blue-tint, #e4ecff);
   box-shadow: none;
 }
 .privacy-request-card-box .privacy-section-container {
@@ -586,9 +597,9 @@
   gap: 0.45rem;
   padding: 0.8rem 0.9rem;
   border-radius: 1rem;
-  background: #ffffff;
-  border: 1px solid rgba(46, 74, 126, 0.1);
-  box-shadow: 0 2px 6px -2px rgba(36, 65, 126, 0.04);
+  background: var(--night-edge, #ffffff);
+  border: 1px solid var(--night-line, rgba(46, 74, 126, 0.1));
+  box-shadow: 0 2px 6px -2px var(--night-shadow, rgba(36, 65, 126, 0.04));
 }
 
 .privacy-request-track-header {
@@ -604,7 +615,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: #0f766e;
+  color: var(--night-green, #0f766e);
   font-size: var(--text-xs);
   font-weight: 850;
   font-family: monospace;
@@ -620,26 +631,26 @@
 }
 
 .privacy-request-status-pill--submitted {
-  background: #eff6ff;
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  color: #1d4ed8;
+  background: var(--night-raised, #eff6ff);
+  border: 1px solid var(--night-line, rgba(37, 99, 235, 0.2));
+  color: var(--night-link, #1d4ed8);
 }
 
 .privacy-request-status-pill--review {
-  background: #fffbeb;
-  border: 1px solid rgba(217, 119, 6, 0.2);
-  color: #b45309;
+  background: var(--night-raised, #fffbeb);
+  border: 1px solid var(--night-line, rgba(217, 119, 6, 0.2));
+  color: var(--night-amber, #b45309);
 }
 
 .privacy-request-status-pill--completed {
-  background: #ecfdf5;
-  border: 1px solid rgba(5, 150, 105, 0.2);
-  color: #047857;
+  background: var(--night-raised, #ecfdf5);
+  border: 1px solid var(--night-line, rgba(5, 150, 105, 0.2));
+  color: var(--night-green, #047857);
 }
 
 .privacy-request-track-details {
   margin: 0;
-  color: #475569;
+  color: var(--night-muted, #475569);
   font-size: var(--text-xs);
   line-height: 1.45;
 }
@@ -649,9 +660,9 @@
   align-items: center;
   justify-content: space-between;
   font-size: var(--text-xs);
-  color: #5f6f86;
+  color: var(--night-muted, #5f6f86);
   padding-top: 0.35rem;
-  border-top: 1px solid rgba(241, 245, 249, 1);
+  border-top: 1px solid var(--night-line, rgba(241, 245, 249, 1));
 }
 
 .privacy-copy-ticket-btn {
@@ -660,7 +671,7 @@
   gap: 0.25rem;
   border: none;
   background: transparent;
-  color: #059669;
+  color: var(--night-green, #059669);
   font-family: inherit;
   font-size: var(--text-xs);
   font-weight: 750;
@@ -675,9 +686,9 @@
    Subpage 5: Digital Nominee (.privacy-nominee-*)
    -------------------------------------------------------------------------- */
 .privacy-nominee-box {
-  border: 1px solid rgba(20, 184, 166, 0.2);
+  border: 1px solid var(--night-line, rgba(20, 184, 166, 0.2));
   border-radius: 1.25rem;
-  background: #ffffff;
+  background: var(--night-panel, #ffffff);
   padding: 1.05rem;
   display: flex;
   flex-direction: column;
@@ -691,11 +702,16 @@
   gap: 0.75rem;
   padding: 1.35rem 1.25rem;
   border-radius: 1.5rem;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fdfc 60%, #f0fdfa 100%);
-  border: 1px solid rgba(20, 184, 166, 0.22);
+  background: linear-gradient(
+    180deg,
+    var(--night-raised, #ffffff) 0%,
+    var(--night-raised, #f8fdfc) 60%,
+    var(--night-raised, #f0fdfa) 100%
+  );
+  border: 1px solid var(--night-edge, rgba(20, 184, 166, 0.22));
   box-shadow:
-    0 14px 32px -12px rgba(13, 148, 136, 0.12),
-    0 2px 8px -2px rgba(46, 74, 126, 0.04);
+    0 14px 32px -12px var(--night-shadow, rgba(13, 148, 136, 0.12)),
+    0 2px 8px -2px var(--night-shadow, rgba(46, 74, 126, 0.04));
   position: relative;
   overflow: hidden;
 }
@@ -721,7 +737,7 @@
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  color: #0f766e;
+  color: var(--night-green, #0f766e);
   font-size: var(--text-sm);
   font-weight: 850;
   margin: 0;
@@ -730,15 +746,15 @@
 .privacy-nominee-active-title svg {
   width: 1.1rem;
   height: 1.1rem;
-  color: #0d9488;
+  color: var(--night-green, #0d9488);
 }
 
 .privacy-nominee-status-pill {
   padding: 0.2rem 0.55rem;
   border-radius: 9999px;
-  background: #ecfdf5;
-  border: 1px solid rgba(5, 150, 105, 0.2);
-  color: #047857;
+  background: var(--night-raised, #ecfdf5);
+  border: 1px solid var(--night-line, rgba(5, 150, 105, 0.2));
+  color: var(--night-green, #047857);
   font-size: var(--text-xs);
   font-weight: 800;
 }
@@ -752,15 +768,15 @@
 .privacy-nominee-detail {
   padding: 0.55rem 0.7rem;
   border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(20, 184, 166, 0.15);
+  background: var(--night-panel, rgba(255, 255, 255, 0.85));
+  border: 1px solid var(--night-line, rgba(20, 184, 166, 0.15));
 }
 
 .privacy-nominee-detail label {
   display: block;
   font-size: var(--text-xs);
   font-weight: 750;
-  color: #5f6f86;
+  color: var(--night-muted, #5f6f86);
   margin-bottom: 0.15rem;
 }
 
@@ -768,7 +784,7 @@
   margin: 0;
   font-size: var(--text-xs);
   font-weight: 750;
-  color: #1e293b;
+  color: var(--night-ink, #1e293b);
   word-break: break-all;
 }
 
@@ -778,9 +794,9 @@
   gap: 0.3rem;
   padding: 0.35rem 0.65rem;
   border-radius: 0.65rem;
-  background: #ffffff;
-  border: 1px solid rgba(20, 184, 166, 0.25);
-  color: #0f766e;
+  background: var(--night-panel, #ffffff);
+  border: 1px solid var(--night-edge, rgba(20, 184, 166, 0.25));
+  color: var(--night-green, #0f766e);
   font-size: var(--text-xs);
   font-weight: 750;
   width: fit-content;
@@ -792,7 +808,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   padding-top: 0.45rem;
-  border-top: 1px solid rgba(20, 184, 166, 0.15);
+  border-top: 1px solid var(--night-line, rgba(20, 184, 166, 0.15));
 }
 
 /* Enhanced Digital Nominee Empty State Card */
@@ -800,11 +816,16 @@
   padding: 2.25rem 1.5rem;
   text-align: center;
   border-radius: 1.5rem;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fdfc 55%, #f0fdfa 100%);
-  border: 1px solid rgba(20, 184, 166, 0.22);
+  background: linear-gradient(
+    180deg,
+    var(--night-panel, #ffffff) 0%,
+    var(--night-panel, #f8fdfc) 55%,
+    var(--night-raised, #f0fdfa) 100%
+  );
+  border: 1px solid var(--night-edge, rgba(20, 184, 166, 0.22));
   box-shadow:
-    0 16px 36px -12px rgba(13, 148, 136, 0.12),
-    0 2px 8px -2px rgba(46, 74, 126, 0.04);
+    0 16px 36px -12px var(--night-shadow, rgba(13, 148, 136, 0.12)),
+    0 2px 8px -2px var(--night-shadow, rgba(46, 74, 126, 0.04));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -851,10 +872,14 @@
   width: 4rem;
   height: 4rem;
   border-radius: 1.25rem;
-  background: linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%);
+  background: linear-gradient(
+    135deg,
+    var(--night-green-tint, #ccfbf1) 0%,
+    var(--night-green-tint, #99f6e4) 100%
+  );
   border: 1px solid rgba(45, 212, 191, 0.5);
-  color: #0f766e;
-  box-shadow: 0 8px 22px -4px rgba(13, 148, 136, 0.25);
+  color: var(--night-green, #0f766e);
+  box-shadow: 0 8px 22px -4px var(--night-shadow, rgba(13, 148, 136, 0.25));
   transition: transform 0.2s ease;
 }
 
@@ -865,7 +890,7 @@
 .privacy-nominee-empty-badge svg {
   width: 1.85rem;
   height: 1.85rem;
-  color: #0f766e;
+  color: var(--night-green, #0f766e);
 }
 
 .privacy-nominee-tag {
@@ -874,9 +899,9 @@
   gap: 0.35rem;
   padding: 0.24rem 0.7rem;
   border-radius: 9999px;
-  background: #ecfdf5;
-  border: 1px solid rgba(16, 185, 129, 0.25);
-  color: #047857;
+  background: var(--night-raised, #ecfdf5);
+  border: 1px solid var(--night-edge, rgba(16, 185, 129, 0.25));
+  color: var(--night-green, #047857);
   font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -885,21 +910,21 @@
 .privacy-nominee-tag svg {
   width: 0.75rem;
   height: 0.75rem;
-  color: #059669;
+  color: var(--night-green, #059669);
 }
 
 .privacy-nominee-empty-card h3 {
   margin: 0;
   font-size: var(--text-base);
   font-weight: 850;
-  color: #0f172a;
+  color: var(--night-ink, #0f172a);
   letter-spacing: -0.01em;
 }
 
 .privacy-nominee-empty-card p {
   margin: 0;
   font-size: var(--text-xs);
-  color: #475569;
+  color: var(--night-muted, #475569);
   max-width: 24rem;
   line-height: 1.55;
 }
@@ -919,18 +944,18 @@
   gap: 0.35rem;
   padding: 0.32rem 0.65rem;
   border-radius: 0.65rem;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(20, 184, 166, 0.22);
-  color: #0f766e;
+  background: var(--night-panel, rgba(255, 255, 255, 0.9));
+  border: 1px solid var(--night-edge, rgba(20, 184, 166, 0.22));
+  color: var(--night-green, #0f766e);
   font-size: var(--text-xs);
   font-weight: 750;
-  box-shadow: 0 1px 4px rgba(13, 148, 136, 0.05);
+  box-shadow: 0 1px 4px var(--night-shadow, rgba(13, 148, 136, 0.05));
 }
 
 .privacy-nominee-perk svg {
   width: 0.75rem;
   height: 0.75rem;
-  color: #0d9488;
+  color: var(--night-green, #0d9488);
 }
 
 .privacy-nominee-appoint-btn {
@@ -947,7 +972,7 @@
   font-size: var(--text-xs);
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 6px 20px -4px rgba(13, 148, 136, 0.42);
+  box-shadow: 0 6px 20px -4px var(--night-shadow, rgba(13, 148, 136, 0.42));
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   margin-top: 0.35rem;
 }
@@ -955,12 +980,12 @@
 .privacy-nominee-appoint-btn:hover {
   background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
   transform: translateY(-1.5px);
-  box-shadow: 0 8px 24px -4px rgba(13, 148, 136, 0.52);
+  box-shadow: 0 8px 24px -4px var(--night-shadow, rgba(13, 148, 136, 0.52));
 }
 
 .privacy-nominee-appoint-btn:active {
   transform: translateY(0);
-  box-shadow: 0 4px 12px -2px rgba(13, 148, 136, 0.35);
+  box-shadow: 0 4px 12px -2px var(--night-shadow, rgba(13, 148, 136, 0.35));
 }
 
 .privacy-nominee-appoint-btn svg {
@@ -973,7 +998,7 @@
   align-items: center;
   gap: 0.35rem;
   font-size: var(--text-xs);
-  color: #5f6f86;
+  color: var(--night-muted, #5f6f86);
   max-width: 22rem;
   line-height: 1.45;
   margin-top: 0.2rem;
@@ -982,7 +1007,7 @@
 .privacy-nominee-security-note svg {
   width: 0.75rem;
   height: 0.75rem;
-  color: #5e6e88;
+  color: var(--night-muted, #5e6e88);
   flex-shrink: 0;
 }
 
@@ -996,14 +1021,14 @@
 }
 
 .privacy-action-card {
-  border: 1px solid rgba(46, 74, 126, 0.1);
+  border: 1px solid var(--night-line, rgba(46, 74, 126, 0.1));
   border-radius: 1.25rem;
-  background: #ffffff;
+  background: var(--night-panel, #ffffff);
   padding: 1.05rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  box-shadow: 0 2px 8px -2px rgba(36, 65, 126, 0.04);
+  box-shadow: 0 2px 8px -2px var(--night-shadow, rgba(36, 65, 126, 0.04));
 }
 
 .privacy-action-card__header {
@@ -1028,18 +1053,18 @@
 }
 
 .privacy-action-card__icon--emerald {
-  background: #ecfdf5;
-  color: #059669;
+  background: var(--night-raised, #ecfdf5);
+  color: var(--night-green, #059669);
 }
 
 .privacy-action-card__icon--blue {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--night-raised, #eff6ff);
+  color: var(--night-link, #2563eb);
 }
 
 .privacy-action-card__icon--rose {
-  background: #fff1f2;
-  color: #e11d48;
+  background: var(--night-red-tint, #fff1f2);
+  color: var(--night-purple, #e11d48);
 }
 
 .privacy-action-card__title {
@@ -1050,13 +1075,13 @@
 }
 
 .privacy-action-card__title strong {
-  color: #1e293b;
+  color: var(--night-ink, #1e293b);
   font-size: var(--text-sm);
   font-weight: 850;
 }
 
 .privacy-action-card__title small {
-  color: #5f6f86;
+  color: var(--night-muted, #5f6f86);
   font-size: var(--text-xs);
   line-height: 1.35;
 }
@@ -1080,7 +1105,7 @@
   font-size: var(--text-xs);
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+  box-shadow: 0 2px 6px var(--night-shadow, rgba(5, 150, 105, 0.25));
   transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1095,9 +1120,9 @@
   gap: 0.4rem;
   padding: 0.55rem 0.95rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(46, 74, 126, 0.16);
-  background: #ffffff;
-  color: #334155;
+  border: 1px solid var(--night-line, rgba(46, 74, 126, 0.16));
+  background: var(--night-panel, #ffffff);
+  color: var(--night-ink, #334155);
   font-family: inherit;
   font-size: var(--text-xs);
   font-weight: 800;
@@ -1106,8 +1131,8 @@
 }
 
 .privacy-export-btn-secondary:hover {
-  background: #f8fafc;
-  border-color: rgba(46, 74, 126, 0.3);
+  background: var(--night-raised, #f8fafc);
+  border-color: var(--night-edge, rgba(46, 74, 126, 0.3));
   transform: translateY(-1px);
 }
 
@@ -1123,8 +1148,8 @@
   gap: 0.45rem;
   padding: 0.75rem 0.85rem;
   border-radius: 0.85rem;
-  background: #f8fafc;
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: var(--night-panel, #f8fafc);
+  border: 1px solid var(--night-line, rgba(226, 232, 240, 0.8));
 }
 
 .privacy-rectify-grid {
@@ -1137,7 +1162,7 @@
   display: block;
   font-size: var(--text-xs);
   font-weight: 750;
-  color: #5f6f86;
+  color: var(--night-muted, #5f6f86);
   margin-bottom: 0.15rem;
 }
 
@@ -1145,16 +1170,16 @@
   margin: 0;
   font-size: var(--text-xs);
   font-weight: 800;
-  color: #1e293b;
+  color: var(--night-ink, #1e293b);
 }
 
 .privacy-danger-card {
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  border: 1px solid var(--night-edge, rgba(239, 68, 68, 0.25));
   border-radius: 1.25rem;
   background: linear-gradient(
     145deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(254, 242, 242, 0.95) 100%
+    var(--night-panel, rgba(255, 255, 255, 0.98)) 0%,
+    var(--night-raised, rgba(254, 242, 242, 0.95)) 100%
   );
   padding: 1.05rem;
   display: flex;
@@ -1197,7 +1222,7 @@
   gap: 10px;
 }
 .privacy-centre-contact-card__icon {
-  color: #3469e6;
+  color: var(--night-link, #3469e6);
 }
 .privacy-centre-contact-card svg {
   width: 17px;
@@ -1216,7 +1241,7 @@
 .privacy-centre-contact-card p {
   font-size: 13px;
   font-weight: 650;
-  color: #475e80;
+  color: var(--night-muted, #475e80);
 }
 .privacy-centre-contact-card__actions {
   display: flex;
@@ -1234,8 +1259,8 @@
   border-radius: 13px;
   font-weight: 800;
   font-size: 13px;
-  color: #245ad4;
-  background: #edf3ff;
+  color: var(--night-link, #245ad4);
+  background: var(--night-raised, #edf3ff);
   flex: 1 0 auto;
   padding-inline: 10px;
 }
@@ -1265,7 +1290,7 @@
   display: grid;
   overflow: hidden;
   place-items: center;
-  color: var(--app-text, #0f172a);
+  color: var(--app-text, var(--night-ink, #0f172a));
   isolation: isolate;
   animation: task-celebration-reveal 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
   backdrop-filter: blur(28px) saturate(145%);
@@ -1291,8 +1316,8 @@
     ),
     linear-gradient(
       145deg,
-      rgba(240, 253, 250, 0.98),
-      rgba(204, 251, 241, 0.96)
+      var(--night-raised, rgba(240, 253, 250, 0.98)),
+      var(--night-green-tint, rgba(204, 251, 241, 0.96))
     );
 }
 
@@ -1300,7 +1325,7 @@
 .task-created-popup__stage--nominee-added::after {
   position: absolute;
   z-index: -1;
-  border: 1px solid rgba(20, 184, 166, 0.12);
+  border: 1px solid var(--night-line, rgba(20, 184, 166, 0.12));
   border-radius: 999px;
   content: "";
   animation: task-orbit-drift 7s ease-in-out infinite alternate;
@@ -1321,7 +1346,7 @@
   left: -8rem;
   width: min(30rem, 72vw);
   height: min(30rem, 72vw);
-  border-color: rgba(13, 148, 136, 0.12);
+  border-color: var(--night-line, rgba(13, 148, 136, 0.12));
   animation-delay: -2s;
 }
 
@@ -1340,8 +1365,8 @@
     ),
     linear-gradient(
       145deg,
-      rgba(255, 248, 239, 0.98),
-      rgba(255, 235, 231, 0.96)
+      var(--night-raised, rgba(255, 248, 239, 0.98)),
+      var(--night-red-tint, rgba(255, 235, 231, 0.96))
     );
 }
 
@@ -1349,7 +1374,7 @@
 .task-created-popup__stage--deleted::after {
   position: absolute;
   z-index: -1;
-  border: 1px solid rgba(205, 91, 75, 0.12);
+  border: 1px solid var(--night-line, rgba(205, 91, 75, 0.12));
   border-radius: 999px;
   content: "";
   animation: task-orbit-drift 7s ease-in-out infinite alternate;
@@ -1370,7 +1395,7 @@
   left: -8rem;
   width: min(30rem, 72vw);
   height: min(30rem, 72vw);
-  border-color: rgba(205, 91, 75, 0.12);
+  border-color: var(--night-line, rgba(205, 91, 75, 0.12));
   animation-delay: -2s;
 }
 
@@ -1542,7 +1567,7 @@
 
 .task-created-popup__ring {
   position: absolute;
-  border: 1px solid rgba(13, 148, 136, 0.25);
+  border: 1px solid var(--night-edge, rgba(13, 148, 136, 0.25));
   border-radius: 999px;
   animation: task-success-ring 2.4s ease-out infinite;
 }
@@ -1553,7 +1578,7 @@
 
 .task-created-popup__ring--inner {
   inset: 1.2rem;
-  border-color: rgba(13, 148, 136, 0.18);
+  border-color: var(--night-line, rgba(13, 148, 136, 0.18));
   animation-delay: 0.55s;
 }
 
@@ -1563,7 +1588,7 @@
   width: clamp(4.8rem, 14vw, 6.2rem);
   height: clamp(4.8rem, 14vw, 6.2rem);
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--night-line, rgba(255, 255, 255, 0.75));
   border-radius: 34%;
   color: #fff;
   animation: task-success-icon 0.82s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -1572,19 +1597,19 @@
 .task-created-popup[data-kind="nominee-added"] .task-created-popup__icon {
   background: linear-gradient(145deg, #10b981, #0d9488);
   box-shadow:
-    0 26px 45px -20px rgba(13, 148, 136, 0.72),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    0 26px 45px -20px var(--night-shadow, rgba(13, 148, 136, 0.72)),
+    inset 0 1px 0 var(--night-shine, rgba(255, 255, 255, 0.35));
 }
 
 .task-created-popup[data-kind="deleted"] .task-created-popup__icon {
   background: linear-gradient(145deg, #f38a62, #cb4f59);
   box-shadow:
     0 26px 45px -20px rgba(184, 59, 73, 0.68),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+    inset 0 1px 0 var(--night-shine, rgba(255, 255, 255, 0.38));
 }
 
 .task-created-popup[data-kind="deleted"] .task-created-popup__ring {
-  border-color: rgba(203, 79, 89, 0.2);
+  border-color: var(--night-line, rgba(203, 79, 89, 0.2));
 }
 
 .task-created-popup__icon > svg:first-child {
@@ -1600,11 +1625,11 @@
   width: 1.8rem;
   height: 1.8rem;
   padding: 0.36rem;
-  border: 2px solid rgba(255, 255, 255, 0.82);
+  border: 2px solid var(--night-line, rgba(255, 255, 255, 0.82));
   border-radius: 999px;
   background: #ffd45e;
-  color: #765000;
-  box-shadow: 0 10px 22px -10px rgba(118, 80, 0, 0.62);
+  color: var(--night-muted, #765000);
+  box-shadow: 0 10px 22px -10px var(--night-shadow, rgba(118, 80, 0, 0.62));
   animation: task-sparkle-pop 0.6s 0.72s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1616,10 +1641,10 @@
 
 .task-created-popup__copy > span {
   padding: 0.34rem 0.75rem;
-  border: 1px solid rgba(13, 148, 136, 0.18);
+  border: 1px solid var(--night-line, rgba(13, 148, 136, 0.18));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.6);
-  color: #0f766e;
+  background: var(--night-panel, rgba(255, 255, 255, 0.6));
+  color: var(--night-green, #0f766e);
   font-size: var(--text-xs);
   font-weight: 850;
   letter-spacing: 0.12em;
@@ -1628,8 +1653,8 @@
 }
 
 .task-created-popup[data-kind="deleted"] .task-created-popup__copy > span {
-  border-color: rgba(203, 79, 89, 0.18);
-  color: #ad4350;
+  border-color: var(--night-line, rgba(203, 79, 89, 0.18));
+  color: var(--night-red, #ad4350);
 }
 
 .task-created-popup__copy h2 {
@@ -1639,14 +1664,14 @@
   font-weight: 850;
   letter-spacing: -0.03em;
   line-height: 1.05;
-  color: #0f172a;
+  color: var(--night-ink, #0f172a);
   animation: task-copy-rise 0.34s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .task-created-popup__copy p {
   max-width: 26rem;
   margin: 0.75rem 0 0;
-  color: #475569;
+  color: var(--night-muted, #475569);
   font-size: clamp(0.82rem, 2.4vw, 0.95rem);
   font-weight: 650;
   line-height: 1.5;
@@ -1661,15 +1686,15 @@
   margin-top: 0.9rem;
   overflow: hidden;
   padding: 0.55rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--night-line, rgba(255, 255, 255, 0.8));
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.75);
-  color: #0f172a;
+  background: var(--night-panel, rgba(255, 255, 255, 0.75));
+  color: var(--night-ink, #0f172a);
   font-size: var(--text-sm);
   font-weight: 850;
   text-overflow: ellipsis;
   white-space: nowrap;
-  box-shadow: 0 10px 22px -16px rgba(13, 148, 136, 0.5);
+  box-shadow: 0 10px 22px -16px var(--night-shadow, rgba(13, 148, 136, 0.5));
   animation: task-copy-rise 0.34s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1707,14 +1732,14 @@
 
 .task-created-popup[data-kind="nominee-added"] .task-created-popup__continue {
   background: linear-gradient(135deg, #0d9488, #0f766e);
-  box-shadow: 0 14px 26px -12px rgba(13, 148, 136, 0.65);
+  box-shadow: 0 14px 26px -12px var(--night-shadow, rgba(13, 148, 136, 0.65));
 }
 
 .task-created-popup[data-kind="nominee-added"]
   .task-created-popup__continue:hover {
   background: linear-gradient(135deg, #0f766e, #115e59);
   transform: translateY(-2px);
-  box-shadow: 0 18px 30px -12px rgba(13, 148, 136, 0.75);
+  box-shadow: 0 18px 30px -12px var(--night-shadow, rgba(13, 148, 136, 0.75));
 }
 
 .task-created-popup[data-kind="deleted"] .task-created-popup__continue {
@@ -1734,7 +1759,7 @@
 
 .task-created-popup__hint {
   margin: 0.9rem 0 0;
-  color: rgba(82, 102, 139, 0.7);
+  color: var(--night-muted, rgba(82, 102, 139, 0.7));
   font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.02em;

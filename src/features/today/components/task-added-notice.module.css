@@ -11,7 +11,12 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at 50% 46%, #fff, #f0f5ff 52%, #e6eeff);
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    var(--night-panel, #fff),
+    var(--night-raised, #f0f5ff) 52%,
+    var(--night-raised, #e6eeff)
+  );
 }
 .stage {
   --fox-scale: 1.1;
@@ -44,11 +49,11 @@
   justify-content: space-between;
   gap: 12px;
   padding: 0 5.2% 0 6%;
-  background: #fff;
-  border: 1px solid #dee7f7;
+  background: var(--night-panel, #fff);
+  border: 1px solid var(--night-line, #dee7f7);
   box-shadow:
     0 15px 28px -6px #20479e44,
-    0 2px 5px #2c458110;
+    0 2px 5px var(--night-shadow, #2c458110);
 }
 .copy {
   min-width: 0;
@@ -65,7 +70,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.2;
-  color: #0b1530;
+  color: var(--night-ink, #0b1530);
   font-size: 1.15rem;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -73,7 +78,7 @@
 .copy span {
   display: block;
   white-space: nowrap;
-  color: #566788;
+  color: var(--night-muted, #566788);
   font-size: 0.89rem;
   font-weight: 750;
   margin-top: 6px;
@@ -101,7 +106,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 2px solid #bbc9e2;
+  border: 2px solid var(--night-line, #bbc9e2);
 }
 .button {
   justify-content: center;
@@ -138,10 +143,10 @@
   width: 29px;
   height: 21px;
   border-radius: 58% 58% 44% 44%;
-  background: linear-gradient(#ffb474, #f07b40);
+  background: linear-gradient(var(--night-amber-tint, #ffb474), #f07b40);
   box-shadow:
-    inset 0 2px 2px #ffc483,
-    0 5px 7px #88371824;
+    inset 0 2px 2px var(--night-shine, #ffc483),
+    0 5px 7px var(--night-shadow, #88371824);
 }
 .paws::after {
   left: auto;
@@ -161,12 +166,12 @@
   height: 100%;
   color: white;
   background: linear-gradient(145deg, #ffb341, #f36b27 86%);
-  border: 2px solid white;
+  border: 2px solid var(--night-line, white);
   border-radius: 50%;
   rotate: -16deg;
   box-shadow:
     0 4px 9px #b34a142b,
-    inset 0 1px 2px #ffdf90;
+    inset 0 1px 2px var(--night-shine, #ffdf90);
 }
 .stars i {
   position: absolute;
@@ -208,7 +213,7 @@
   top: calc(100% + 20px);
   width: 100%;
   text-align: center;
-  color: #225bec;
+  color: var(--night-link, #225bec);
   font-size: 1.75rem;
   font-weight: 950;
   letter-spacing: -0.025em;
@@ -304,10 +309,26 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 5px 3.6px at 50% 64%, #ffe1bc 90%, transparent),
-      radial-gradient(circle 2.1px at 24% 40%, #ffe1bc 90%, transparent),
-      radial-gradient(circle 2.1px at 50% 26%, #ffe1bc 90%, transparent),
-      radial-gradient(circle 2.1px at 76% 40%, #ffe1bc 90%, transparent);
+      radial-gradient(
+        ellipse 5px 3.6px at 50% 64%,
+        var(--night-amber-tint, #ffe1bc) 90%,
+        transparent
+      ),
+      radial-gradient(
+        circle 2.1px at 24% 40%,
+        var(--night-amber-tint, #ffe1bc) 90%,
+        transparent
+      ),
+      radial-gradient(
+        circle 2.1px at 50% 26%,
+        var(--night-amber-tint, #ffe1bc) 90%,
+        transparent
+      ),
+      radial-gradient(
+        circle 2.1px at 76% 40%,
+        var(--night-amber-tint, #ffe1bc) 90%,
+        transparent
+      );
     animation: show-pads 330ms calc(var(--impact) - 330ms) ease both;
   }
   .flight {
@@ -321,7 +342,7 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    border: 1.5px solid #ffa337;
+    border: 1.5px solid var(--night-line, #ffa337);
     animation: ripple 430ms var(--impact) ease-out forwards;
     opacity: 0;
   }

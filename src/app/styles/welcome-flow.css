@@ -9,11 +9,11 @@
 }
 
 .wl-flow {
-  --wl-ink: #0f1b3d;
-  --wl-muted: #5b6b8c;
+  --wl-ink: var(--night-ink, #0f1b3d);
+  --wl-muted: var(--night-muted, #5b6b8c);
   --wl-blue: #2f6bf6;
   --wl-blue-deep: #1d4fd8;
-  --wl-surface: #f4f7ff;
+  --wl-surface: var(--night-raised, #f4f7ff);
   --wl-inset-top: max(14px, env(safe-area-inset-top));
   --wl-inset-bottom: max(16px, env(safe-area-inset-bottom));
   position: relative;
@@ -21,7 +21,7 @@
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: #fff;
+  background: var(--night-panel, #fff);
   color: var(--wl-ink);
   font-family: var(--font-nunito), system-ui, sans-serif;
 }
@@ -68,7 +68,8 @@
 }
 
 .wl-button:focus-visible {
-  outline: 3px solid color-mix(in oklch, var(--wl-blue) 55%, transparent);
+  outline: 3px solid
+    color-mix(in oklch, var(--night-link, var(--wl-blue)) 55%, transparent);
   outline-offset: 2px;
 }
 
@@ -79,20 +80,20 @@
 }
 
 .wl-button--tonal {
-  background: #e7eeff;
-  color: var(--wl-blue-deep);
+  background: var(--night-raised, #e7eeff);
+  color: var(--night-link, var(--wl-blue-deep));
 }
 
 .wl-button--outlined {
-  border: 1.5px solid #d6deef;
-  background: #fff;
+  border: 1.5px solid var(--night-line, #d6deef);
+  background: var(--night-panel, #fff);
   color: var(--wl-ink);
 }
 
 .wl-button--text {
   min-height: 48px;
   background: transparent;
-  color: var(--wl-blue-deep);
+  color: var(--night-link, var(--wl-blue-deep));
 }
 
 .wl-ripple {
@@ -141,10 +142,10 @@
   gap: 8px;
   padding: 9px 12px;
   border-radius: 16px;
-  background: #fff;
+  background: var(--night-panel, #fff);
   box-shadow:
-    0 1px 2px rgba(15, 27, 61, 0.06),
-    0 12px 24px -16px rgba(15, 27, 61, 0.45);
+    0 1px 2px var(--night-shadow, rgba(15, 27, 61, 0.06)),
+    0 12px 24px -16px var(--night-shadow, rgba(15, 27, 61, 0.45));
   font-size: 13.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -163,9 +164,9 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1.5px solid #d6deef;
+  border: 1.5px solid var(--night-line, #d6deef);
   border-radius: 999px;
-  background: #fff;
+  background: var(--night-panel, #fff);
   color: var(--wl-ink);
   font-size: 16px;
   font-weight: 800;
@@ -190,7 +191,7 @@
 .wl-sheet .auth__error,
 .wl-sheet .auth__google-note {
   margin: 0;
-  color: #c2410c;
+  color: var(--night-amber, #c2410c);
   font-size: 12.5px;
   font-weight: 700;
   line-height: 1.4;
@@ -220,7 +221,7 @@
   max-height: none;
   border-radius: 0;
   box-shadow: none;
-  background: white;
+  background: var(--night-sheet, white);
   display: flex;
   flex-direction: column;
   padding-block: 12px var(--wl-inset-bottom);
@@ -233,7 +234,7 @@
   flex: none;
   width: 36px;
   height: 4px;
-  background: #d5dceb;
+  background: var(--night-edge, #d5dceb);
 }
 
 #welcome-cookie-view header {
@@ -274,8 +275,8 @@
 }
 
 #welcome-cookie-view .cookie-sheet__close {
-  color: var(--wl-blue-deep);
-  background: #f0f5ff;
+  color: var(--night-link, var(--wl-blue-deep));
+  background: var(--night-raised, #f0f5ff);
   border: 0;
   box-shadow: none;
 }

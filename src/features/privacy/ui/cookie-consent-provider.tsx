@@ -298,8 +298,8 @@ export function CookieConsentProvider({
                       <span>
                         <strong>Optional preferences</strong>
                         <span id="optional-storage-description">
-                          Remember which alerts you’ve read and notices you’ve
-                          dismissed.
+                          Remember your appearance, read alerts and dismissed
+                          notices.
                         </span>
                       </span>
                       <input

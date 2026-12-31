@@ -45,7 +45,10 @@ function Calendar({
           "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center select-none",
           defaults.day,
         ),
-        disabled: cn("text-muted-foreground opacity-35", defaults.disabled),
+        disabled: cn(
+          "text-muted-foreground opacity-35 dark:opacity-75",
+          defaults.disabled,
+        ),
         hidden: cn("invisible", defaults.hidden),
         month: cn("flex w-full flex-col gap-3", defaults.month),
         month_caption: cn(

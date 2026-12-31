@@ -18,7 +18,7 @@
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #53617d;
+  color: var(--night-muted, #53617d);
 }
 .countdown span {
   gap: 6px;
@@ -27,7 +27,7 @@
   height: 44px;
   padding-inline: 10px;
   margin-right: -10px;
-  color: #255acc;
+  color: var(--night-link, #255acc);
   font-weight: 850;
 }
 .countdown span::after {
@@ -35,7 +35,7 @@
   width: 3px;
   height: 3px;
   margin-left: 4px;
-  background: #97a6c1;
+  background: var(--night-edge, #97a6c1);
   border-radius: 50%;
 }
 .countdown button:hover {
@@ -70,13 +70,22 @@
   overscroll-behavior: contain;
   padding: max(2.8cqh, env(safe-area-inset-top)) 5.6cqw
     max(3.6cqh, env(safe-area-inset-bottom));
-  color: #101d40;
+  color: var(--night-ink, #101d40);
   font:
     700 16px/1.4 var(--font-nunito),
     sans-serif;
   background:
-    radial-gradient(ellipse 69% 40% at 50% 23%, #fff1d9, transparent 83%),
-    linear-gradient(167deg, #fffaf5, #fff 53%, #eff4ff);
+    radial-gradient(
+      ellipse 69% 40% at 50% 23%,
+      var(--night-amber-tint, #fff1d9),
+      transparent 83%
+    ),
+    linear-gradient(
+      167deg,
+      var(--night-raised, #fffaf5),
+      var(--night-panel, #fff) 53%,
+      var(--night-raised, #eff4ff)
+    );
 }
 .panel > * {
   flex: none;
@@ -110,8 +119,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: white;
-  color: #536685;
+  background: var(--night-panel, white);
+  color: var(--night-muted, #536685);
 }
 .hero {
   display: flex;
@@ -138,16 +147,16 @@
 .panel p {
   max-width: 340px;
   margin: 1cqh auto 0;
-  color: #536684;
+  color: var(--night-muted, #536684);
   font-weight: 600;
   font-size: clamp(14px, 4cqw, 16px);
   text-wrap: balance;
 }
 .card {
   margin: 0 auto 5.8cqh;
-  background: white;
-  border: 1px solid #e6edfb;
-  box-shadow: 0 8px 22px #234c9210;
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #e6edfb);
+  box-shadow: 0 8px 22px var(--night-shadow, #234c9210);
   border-radius: 22px;
   padding: min(3cqh, 24px) 4.5cqw;
   font-weight: 850;
@@ -157,7 +166,7 @@
 }
 .row small,
 .week {
-  color: #60718c;
+  color: var(--night-muted, #60718c);
   font-weight: 800;
   font-size: 13px;
 }
@@ -171,8 +180,8 @@
   width: min(8.5cqw, 35px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #edf2fa;
-  color: #556985;
+  background: var(--night-raised, #edf2fa);
+  color: var(--night-muted, #556985);
   margin-top: 8px;
   font-size: 14px;
 }
@@ -181,17 +190,17 @@
   color: white;
 }
 .week [aria-current] {
-  color: #b74908;
+  color: var(--night-amber, #b74908);
 }
 .week [aria-current] span {
   outline: 2px solid #ffd4ae;
   outline-offset: 2px;
 }
 .best {
-  border-top: 1px solid #e6ecf6;
+  border-top: 1px solid var(--night-line, #e6ecf6);
   padding-top: 2.4cqh;
   font-size: 14px;
-  color: #435477;
+  color: var(--night-muted, #435477);
 }
 .best span {
   display: flex;
@@ -199,18 +208,18 @@
   gap: 8px;
 }
 .best svg {
-  color: #df8500;
+  color: var(--night-amber, #df8500);
 }
 .best b {
-  color: #0f2142;
+  color: var(--night-ink, #0f2142);
 }
 .buttons {
   gap: 10px;
 }
 .buttons button {
   flex: 1;
-  border: 1px solid #dbe3f2;
-  color: #364e77;
+  border: 1px solid var(--night-line, #dbe3f2);
+  color: var(--night-muted, #364e77);
   height: clamp(46px, 7cqh, 54px);
   border-radius: 30px;
   font-weight: 850;
@@ -239,7 +248,10 @@
   position: absolute;
   inset: 140px 0 0;
   border-radius: 32px 32px 0 0;
-  background: linear-gradient(#fff7eb, white 43%);
+  background: linear-gradient(
+    var(--night-raised, #fff7eb),
+    var(--night-panel, white) 43%
+  );
   z-index: -1;
 }
 .panel[data-sheet="true"] .header {
@@ -302,7 +314,7 @@
 .tag {
   justify-content: center;
   gap: 5px;
-  color: #ac450b;
+  color: var(--night-amber, #ac450b);
   font-size: 12px;
   letter-spacing: 1.3px;
   font-weight: 900;
@@ -324,9 +336,9 @@
   gap: 10px;
   padding: 15px;
   margin: 3cqh 0 0;
-  background: #f3f7ff;
+  background: var(--night-raised, #f3f7ff);
   border-radius: 17px;
-  color: #16294d;
+  color: var(--night-ink, #16294d);
   font-size: 15px;
 }
 .summary svg {
@@ -344,7 +356,7 @@
 }
 .summary b {
   margin-left: auto;
-  color: #255ccc;
+  color: var(--night-link, #255ccc);
   font-size: 14px;
   white-space: nowrap;
 }

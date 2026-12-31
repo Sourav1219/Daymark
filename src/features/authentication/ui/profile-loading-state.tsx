@@ -12,6 +12,7 @@ import {
   MonitorSmartphone,
   Pencil,
   ShieldCheck,
+  SunMoon,
 } from "lucide-react"
 import type { ReactNode } from "react"
 
@@ -105,6 +106,7 @@ export function ProfileLoadingState() {
         </section>
 
         <Group title="Preferences">
+          <Row icon={<SunMoon />} title="Appearance" value />
           <Row icon={<Globe />} title="Time zone" value />
           <Row
             icon={<Bell />}

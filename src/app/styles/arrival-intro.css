@@ -1,6 +1,6 @@
 .arrival {
   --sky: #e3f1ff;
-  --wash: #c6ddff;
+  --wash: var(--night-blue-tint, #c6ddff);
   position: absolute;
   inset: 0;
   z-index: 200;
@@ -10,8 +10,13 @@
   padding-top: max(env(safe-area-inset-top), min(5.4dvh, 46px));
   background:
     radial-gradient(ellipse 97% 55% at 0 0, var(--wash), transparent 84%),
-    linear-gradient(160deg, var(--sky), #f8faff 54%, #edf4ff);
-  color: #0f1b3d;
+    linear-gradient(
+      160deg,
+      var(--sky),
+      var(--night-panel, #f8faff) 54%,
+      var(--night-raised, #edf4ff)
+    );
+  color: var(--night-ink, #0f1b3d);
   font-family: var(--font-nunito), sans-serif;
   text-align: center;
   cursor: pointer;
@@ -19,15 +24,15 @@
 }
 .arrival[data-part="morning"] {
   --sky: #ddf5f5;
-  --wash: #bdebe4;
+  --wash: var(--night-green-tint, #bdebe4);
 }
 .arrival[data-part="evening"] {
   --sky: #eeeaff;
-  --wash: #d5d9ff;
+  --wash: var(--night-blue-tint, #d5d9ff);
 }
 .arrival[data-part="night"] {
   --sky: #d8e1fb;
-  --wash: #b5c6f8;
+  --wash: var(--night-blue-tint, #b5c6f8);
 }
 .arrival__content {
   position: absolute;
@@ -37,13 +42,13 @@
 .arrival__art {
   width: min(205px, 28dvh);
   margin: auto;
-  color: #719fff;
+  color: var(--night-link, #719fff);
   filter: drop-shadow(0 9px 12px #253e9710);
   animation: arrival-rise 460ms ease-out both;
 }
 .arrival[data-part="evening"] .arrival__art,
 .arrival[data-part="night"] .arrival__art {
-  color: #8278ee;
+  color: var(--night-purple, #8278ee);
 }
 .arrival__tick {
   stroke-dasharray: 30;
@@ -63,7 +68,7 @@
     800 clamp(36px, 12vw, 48px)/1.1 var(--font-baloo),
     sans-serif;
   letter-spacing: -0.04em;
-  color: #2f6bf6;
+  color: var(--night-link, #2f6bf6);
   margin-top: 4px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -74,7 +79,7 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
-  color: #576584;
+  color: var(--night-muted, #576584);
   margin-top: 12px;
   animation: arrival-rise 300ms 260ms ease-out both;
 }

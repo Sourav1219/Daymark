@@ -196,9 +196,9 @@ describe("ProfileExperience", () => {
     ).toBeInTheDocument()
     expect(onRecoverableError).not.toHaveBeenCalled()
     expect(container.firstElementChild).toBe(frame)
-    expect(container.querySelector(".pf-row__value")).toHaveTextContent(
-      "Kolkata",
-    )
+    expect(
+      screen.getByText("Kolkata", { selector: ".pf-row__value" }),
+    ).toBeInTheDocument()
     expect(screen.getByText("Kolkata", { selector: "b" })).toBeInTheDocument()
   })
   it("hides installation in standalone mode", () => {

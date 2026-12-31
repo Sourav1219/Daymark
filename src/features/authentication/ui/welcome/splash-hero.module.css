@@ -13,7 +13,7 @@
   height: 100%;
   grid-template-rows: minmax(0, 1fr) auto;
   padding-bottom: clamp(12px, 3.1vh, 25px);
-  color: #142954;
+  color: var(--night-ink, #142954);
 }
 
 .stage {
@@ -757,4 +757,9 @@
   70% {
     transform: rotate(7deg);
   }
+}
+
+:global(.dark) .backdrop {
+  background:
+    radial-gradient(ellipse at 50% 25%, #2b2930, transparent 56%), #101010;
 }

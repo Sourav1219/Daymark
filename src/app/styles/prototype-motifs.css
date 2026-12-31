@@ -43,7 +43,7 @@ Prototype motifs — pill numbered eyebrow, step chips,
   height: 1.3rem;
   border: 1px solid color-mix(in oklch, var(--system-blue) 55%, transparent);
   border-radius: 999px;
-  color: var(--system-blue);
+  color: var(--night-link, var(--system-blue));
   font-size: var(--text-xs);
   font-weight: 700;
   line-height: 1;
@@ -89,7 +89,7 @@ Prototype motifs — pill numbered eyebrow, step chips,
 .diagonal-weave {
   background-image: repeating-linear-gradient(
     135deg,
-    color-mix(in oklch, white 3%, transparent) 0 1px,
+    color-mix(in oklch, var(--night-panel, white) 3%, transparent) 0 1px,
     transparent 1px 11px
   );
 }

@@ -1,5 +1,6 @@
 "use client"
 
+import { appearanceKey } from "@/components/system/appearance"
 import {
   cookieConsentName,
   parseCookieConsent,
@@ -12,6 +13,7 @@ export const todayPromoStorageKey = "questly-today-promo-dismissed"
 export const onboardingSeenStorageKey = "traketo-onboarding-seen"
 
 const optionalStorageKeys = [
+  appearanceKey,
   readDeadlineStorageKey,
   todayPromoStorageKey,
   onboardingSeenStorageKey,

@@ -40,7 +40,9 @@ function AgreementBox({
       className="flex cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors"
       htmlFor={id}
       style={{
-        background: invalid ? "#fff1f1" : "#f5f8ff",
+        background: invalid
+          ? "var(--night-red-tint, #fff1f1)"
+          : "var(--night-raised, #f5f8ff)",
         outline: invalid ? "1.5px solid #f3b4b4" : "none",
       }}
     >
@@ -60,8 +62,10 @@ function AgreementBox({
           aria-hidden="true"
           className="grid size-5 place-items-center rounded-md border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400"
           style={{
-            background: checked ? "var(--wl-blue)" : "#fff",
-            borderColor: checked ? "var(--wl-blue)" : "#b9c4dc",
+            background: checked ? "var(--wl-blue)" : "var(--night-input, #fff)",
+            borderColor: checked
+              ? "var(--wl-blue)"
+              : "var(--night-edge, #b9c4dc)",
           }}
         >
           {checked ? (
@@ -216,7 +220,7 @@ export function WelcomeSheet({
         <p
           className="m-0 -mt-1 text-[12.5px] font-bold"
           role="alert"
-          style={{ color: "#c2410c" }}
+          style={{ color: "var(--night-red, #c2410c)" }}
         >
           Tick both boxes to sign up with Google.
         </p>
@@ -241,14 +245,20 @@ export function WelcomeSheet({
 
   const divider = (label: string) => (
     <div className="flex items-center gap-3 py-0.5">
-      <span className="h-px flex-1" style={{ background: "#e3e8f2" }} />
+      <span
+        className="h-px flex-1"
+        style={{ background: "var(--night-edge, #e3e8f2)" }}
+      />
       <span
         className="text-[12px] font-bold"
         style={{ color: "var(--wl-muted)" }}
       >
         {label}
       </span>
-      <span className="h-px flex-1" style={{ background: "#e3e8f2" }} />
+      <span
+        className="h-px flex-1"
+        style={{ background: "var(--night-edge, #e3e8f2)" }}
+      />
     </div>
   )
 
@@ -311,7 +321,7 @@ export function WelcomeSheet({
               <span
                 aria-hidden="true"
                 className="mx-auto h-1 w-9 shrink-0 rounded-full"
-                style={{ background: "#d5dceb" }}
+                style={{ background: "var(--night-edge, #d5dceb)" }}
               />
               <h1
                 className="wl-display mt-1 !text-[24px]"

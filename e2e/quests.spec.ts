@@ -4,6 +4,8 @@ import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
 
+test.use({ locale: "en-IN", timezoneId: "Asia/Kolkata" })
+
 test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
   page,
 }) => {

@@ -58,10 +58,16 @@ for (const disconnected of [true, false])
       await expect(page.getByText(/1 change queued/u)).toBeVisible()
       await page.getByRole("link", { name: "Profile", exact: true }).click()
       await expect(page).toHaveURL(/\/profile$/u)
+      // The route can update while Profile is still downloading.
+      const signOut = page.getByRole("button", {
+        name: "Sign out",
+        exact: true,
+      })
+      await expect(signOut).toBeVisible()
       if (disconnected) await context.setOffline(true)
       // Restore the browser's real connection state before signing out.
       await page.evaluate(() => Reflect.deleteProperty(navigator, "onLine"))
-      await page.getByRole("button", { name: "Sign out", exact: true }).click()
+      await signOut.click()
       if (disconnected) {
         await expect(
           page.getByRole("heading", { name: "Signed out on this device" }),

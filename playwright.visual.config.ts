@@ -43,6 +43,7 @@ export default defineConfig({
   ],
   webServer: {
     ...webServer,
+    env: { ...webServer?.env, BETTER_AUTH_URL: baseURL },
     command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/api/health`,
   },

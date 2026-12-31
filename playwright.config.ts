@@ -42,6 +42,7 @@ export default defineConfig({
     command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
     env: {
       ...process.env,
+      BETTER_AUTH_URL: baseURL,
       E2E_TEST_MODE: "true",
       NEXT_DIST_DIR: ".next-e2e",
       NEXT_PUBLIC_E2E_TEST_MODE: "true",

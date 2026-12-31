@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto"
 
 import { expect, test, type Page } from "@playwright/test"
+import { DateTime } from "luxon"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
+
+const timezoneId = "Asia/Kolkata"
+test.use({ locale: "en-IN", timezoneId })
 
 async function register(page: Page) {
   await page.goto("/sign-up")
@@ -18,11 +22,11 @@ async function register(page: Page) {
 }
 
 function futureLocalInput(days: number, hour: number) {
-  const value = new Date(Date.now() + days * 24 * 60 * 60_000)
-  value.setHours(hour, 0, 0, 0)
-  const pad = (part: number) => String(part).padStart(2, "0")
-
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:00`
+  return DateTime.now()
+    .setZone(timezoneId)
+    .plus({ days })
+    .set({ hour, minute: 0 })
+    .toFormat("yyyy-MM-dd'T'HH:mm")
 }
 
 test("previews recurrence, creates the next Quest, and manages a reminder", async ({

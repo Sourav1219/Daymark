@@ -9,7 +9,7 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   test.setTimeout(120000)
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto("/sign-up")
+  await page.goto("/sign-up", { waitUntil: "networkidle" })
   const root = page.locator("html")
   await expect(root).toHaveClass(/\bdark\b/)
   await page.getByLabel("Name").fill("Appearance test")
@@ -58,18 +58,24 @@ test("appearance follows the device, honors an explicit choice and clears it on 
   })
   await open.click()
   await page.evaluate(() => {
-    document.addEventListener("animationstart", (event) => {
+    document.addEventListener("animationend", (event) => {
       if (event.animationName === "appearance-wipe") {
-        document.body.dataset.wipe = event.pseudoElement
+        document.body.dataset.wipe = [
+          document.documentElement.dataset.appearance,
+          event.pseudoElement,
+          event.elapsedTime,
+        ].join(" ")
       }
     })
   })
-  await dialog.getByRole("button", { name: "Dark" }).click()
-  await expect(page.locator("body")).toHaveAttribute(
-    "data-wipe",
-    "::view-transition-new(root)",
-  )
-  await expect(root).not.toHaveAttribute("data-appearance-transition", "")
+  for (const name of ["Dark", "Light", "Dark"]) {
+    await dialog.getByRole("button", { name, exact: true }).click()
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-wipe",
+      `${name.toLowerCase()} ::view-transition-new(root) 0.6`,
+    )
+    await expect(root).not.toHaveAttribute("data-appearance-transition", "")
+  }
   await expect(root).toHaveClass(/\bdark\b/)
   await expect.poll(stored).toBe("dark")
   await dialog.getByRole("button", { name: "Close" }).click()

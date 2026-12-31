@@ -109,20 +109,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Use the tile centre for taps and keyboard activation. Cover the
-    // farthest corner even when the sheet sits low on a wide display.
+    // Anchor both pointer and keyboard changes to the selected tile.
     const rect = trigger.getBoundingClientRect()
     const x = rect.left + rect.width / 2
     const y = rect.top + rect.height / 2
-    const radius = Math.ceil(
-      Math.hypot(
-        Math.max(x, window.innerWidth - x),
-        Math.max(y, window.innerHeight - y),
-      ),
-    )
     wipe.current?.skipTransition()
     root.style.setProperty("--wipe-origin", `${x}px ${y}px`)
-    root.style.setProperty("--wipe-radius", `${radius}px`)
     root.dataset.appearanceTransition = ""
     const transition = document.startViewTransition(() => flushSync(update))
     wipe.current = transition
@@ -131,7 +123,6 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       wipe.current = null
       delete root.dataset.appearanceTransition
       root.style.removeProperty("--wipe-origin")
-      root.style.removeProperty("--wipe-radius")
     })
   }
 

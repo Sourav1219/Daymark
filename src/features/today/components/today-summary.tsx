@@ -1,7 +1,7 @@
 import { Timer } from "lucide-react"
 
-import { tabIcons } from "@/components/shell/tab-icons"
-
+import { ChecklistOutline } from "@/components/shell/tab-icons"
+import { RollingNumber } from "@/components/system/rolling-number"
 import type { TodayCard } from "@/features/today/types"
 
 function formatFocus(milliseconds: number) {
@@ -19,36 +19,33 @@ function ProgressRing({
   const circumference = 2 * Math.PI * radius
   const share = total ? done / total : 0
   return (
-    <svg aria-hidden="true" className="today-summary__ring" viewBox="0 0 72 72">
-      <circle
-        className="today-summary__ring-track"
-        cx="36"
-        cy="36"
-        r={radius}
-      />
-      <circle
-        className="today-summary__ring-arc"
-        cx="36"
-        cy="36"
-        r={radius}
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - share)}
-      />
-      <text
-        className="today-summary__ring-label"
-        key={`${done}/${total}`}
-        x="36"
-        y="42"
-      >
-        {done}/{total}
-      </text>
-    </svg>
+    <span className="today-summary__progress" aria-hidden="true">
+      <svg className="today-summary__ring" viewBox="0 0 72 72">
+        <circle
+          className="today-summary__ring-track"
+          cx="36"
+          cy="36"
+          r={radius}
+        />
+        <circle
+          className="today-summary__ring-arc"
+          cx="36"
+          cy="36"
+          r={radius}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - share)}
+        />
+      </svg>
+      <span className="today-summary__ring-label" data-wide={total >= 100}>
+        <RollingNumber value={done} />/<RollingNumber value={total} />
+      </span>
+    </span>
   )
 }
 
 /** The bar's checklist icon (Solar), so the empty ring reads as an empty day,
  * not as something still loading. */
-const EmptyDayIcon = tabIcons["/quests"]!.outline
+const EmptyDayIcon = ChecklistOutline
 
 /**
  * The day at a glance, above the week strip: how much is done, what is

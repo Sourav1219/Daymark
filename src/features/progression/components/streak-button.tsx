@@ -1,5 +1,6 @@
 "use client"
 
+import { RollingNumber } from "@/components/system/rolling-number"
 import type { StreakDetails } from "@/features/progression/queries/progression-query-service"
 import { useStreakCelebration } from "@/features/quests/components/task-completion-celebration-provider"
 
@@ -20,7 +21,7 @@ export function StreakButton({
       type="button"
     >
       <StreakFlame streak={streak} />
-      {streak}
+      <RollingNumber value={streak} />
     </button>
   )
 }

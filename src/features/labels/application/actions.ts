@@ -20,7 +20,7 @@ import {
 } from "@/lib/actions/action-helpers"
 import type { ActionResult } from "@/lib/actions/action-result"
 
-const labelPaths = ["/quests", "/today", "/cleared"] as const
+const labelPaths = ["/today"] as const
 
 function runLabelMutation<T>(userId: string, mutate: () => Promise<T>) {
   return runActionMutation({

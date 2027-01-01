@@ -21,6 +21,24 @@ function placeAt(element: Element, top: number) {
 afterEach(() => vi.restoreAllMocks())
 
 describe("TodayStatusTabs", () => {
+  it("makes room for larger counts and keeps the exact numbers accessible", () => {
+    const { rerender } = render(
+      <TodayStatusTabs counts={{ active: 9, missed: 1, completed: 0 }} />,
+    )
+    const tabs = screen.getByRole("navigation", { name: "Task sections" })
+    expect(tabs).not.toHaveAttribute("data-dense")
+    rerender(
+      <TodayStatusTabs counts={{ active: 9, missed: 10, completed: 105 }} />,
+    )
+    expect(tabs).toHaveAttribute("data-dense")
+    expect(screen.getByRole("button", { name: "Missed 10" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Done 105" })).toBeEnabled()
+    rerender(
+      <TodayStatusTabs counts={{ active: 9, missed: 9, completed: 9 }} />,
+    )
+    expect(tabs).not.toHaveAttribute("data-dense")
+  })
+
   it("keeps Upcoming selected until a later list reaches the tabs row", () => {
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0)

@@ -1,3 +1,4 @@
+import { startTask } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 
 import { expect, test } from "@playwright/test"
@@ -62,11 +63,8 @@ test("creates a named custom task and limits Home filter facets", async ({
     await nextDayClaim
     await expect(page.getByText("Start your streak")).toBeVisible()
 
-    await page.goto("/quests")
-    const form = page.locator("form", {
-      has: page.getByRole("button", { name: "Create Task", exact: true }),
-    })
-    await form.getByLabel("Task title", { exact: true }).fill("Morning run")
+    const form = await startTask(page, "Morning run")
+    await form.getByRole("button", { name: "Anytime", exact: true }).click()
     await form.getByRole("combobox", { name: "Type" }).selectOption("custom")
     await form.getByPlaceholder("Enter custom task type…").fill("Fitness")
     await form.getByRole("button", { name: "Create Task", exact: true }).click()
@@ -95,9 +93,7 @@ test("creates a named custom task and limits Home filter facets", async ({
       'low',
       1
     )`
-    await page.getByRole("link", { name: "Continue", exact: true }).click()
-    await page.goto("/quests")
-    await expect(page.getByLabel("Parent task")).toHaveCount(0)
+    await expect(form).toHaveCount(0)
     await page.goto("/today")
 
     await expect(

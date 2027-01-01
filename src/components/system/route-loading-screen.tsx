@@ -1,6 +1,6 @@
 "use client"
 
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 
 import { BrandLockup } from "@/components/brand/traketo-brand"
 import { BottomTabBar } from "@/components/shell/bottom-tab-bar"
@@ -8,16 +8,13 @@ import "@/app/styles/route-loading.css"
 import {
   AboutLoadingState,
   ContactLoadingState,
-  GatesLoadingState,
-  SettingsLoadingState,
   TermsLoadingState,
-  WorkspaceLoadingState,
 } from "@/components/system/management-loading-states"
 import { PageSkeleton } from "@/components/system/page-skeleton"
 import { PrivacyCentreLoadingState } from "@/features/privacy/ui/privacy-loading-state"
 import { ProfileLoadingState } from "@/features/authentication/ui/profile-loading-state"
 import { ProgressLoadingState } from "@/features/progression/components/progress-loading-state"
-import { QuestLoadingState } from "@/features/quests/components/quest-loading-state"
+import { TrashLoadingState } from "@/features/quests/components/quest-loading-state"
 import { TimerLoadingState } from "@/features/timer/components/timer-loading-state"
 import { TodayLoadingState } from "@/features/today/components/today-loading-state"
 
@@ -33,17 +30,21 @@ const publicRoutes = new Set([
 
 export function SystemRouteLoadingState() {
   const pathname = usePathname()
+  const params = useSearchParams()
 
-  if (pathname.startsWith("/today")) return <TodayLoadingState />
-  if (pathname.startsWith("/quests")) return <QuestLoadingState />
-  if (pathname.startsWith("/cleared"))
-    return <QuestLoadingState mode="cleared" />
+  if (
+    pathname === "/trash" ||
+    (pathname === "/quests" && params.get("view") === "trash")
+  )
+    return <TrashLoadingState />
+  if (["/today", "/quests", "/gates", "/cleared"].includes(pathname))
+    return <TodayLoadingState />
   if (pathname.startsWith("/timer")) return <TimerLoadingState />
   if (pathname.startsWith("/progress")) return <ProgressLoadingState />
   if (pathname.startsWith("/profile")) return <ProfileLoadingState />
-  if (pathname.startsWith("/settings")) return <SettingsLoadingState />
-  if (pathname.startsWith("/gates")) return <GatesLoadingState />
-  if (pathname.startsWith("/app/workspaces")) return <WorkspaceLoadingState />
+  if (pathname === "/settings") return <ProfileLoadingState />
+  if (pathname === "/app" || pathname.startsWith("/app/workspaces/"))
+    return <TodayLoadingState />
 
   return <PageSkeleton />
 }

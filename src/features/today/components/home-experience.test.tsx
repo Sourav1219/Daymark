@@ -10,6 +10,11 @@ function taskList() {
   return within(document.querySelector(".home-task-lists") as HTMLElement)
 }
 
+const offline = vi.hoisted(() => vi.fn().mockReturnValue(null))
+vi.mock("@/features/offline/components/offline-provider", () => ({
+  useOptionalOffline: offline,
+}))
+
 // Mock router and dependencies
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
@@ -334,6 +339,22 @@ describe("HomeExperience daily streak card", () => {
       />,
     )
   }
+
+  it("counts a queued offline completion in the ring without shrinking the plan", () => {
+    offline.mockReturnValue({
+      isOffline: true,
+      offlineCompletedIds: new Set(["1"]),
+    })
+    try {
+      const { container } = renderToday(mockInitialPages)
+      expect(
+        container.querySelector(".today-summary__ring-label"),
+      ).toHaveTextContent("1/4")
+      expect(screen.getByText("3 tasks to go")).toBeVisible()
+    } finally {
+      offline.mockReturnValue(null)
+    }
+  })
 
   it("asks for the day's streak card while nothing is finished yet", () => {
     vi.mocked(claimTodayPromoAction).mockClear()

@@ -211,35 +211,34 @@ test.describe("Phase 3 - Complete Route, Page & Navigation Audit", () => {
 
     // Test navigation between protected views
     const protectedViews = [
-      { name: "Quests", path: "/quests" },
-      { name: "Cleared", path: "/cleared" },
-      { name: "Gates", path: "/gates" },
+      { name: "Trash", path: "/trash" },
       { name: "Timer", path: "/timer" },
       { name: "Progress", path: "/progress" },
       { name: "Profile", path: "/profile" },
-      { name: "Settings", path: "/settings" },
     ]
 
     for (const view of protectedViews) {
       await page.goto(view.path, { waitUntil: "domcontentloaded" })
       expect(page.url()).toContain(view.path)
 
-      // Content check
-      const bodyText = await page.innerText("body")
-      expect(bodyText).not.toContain(
-        "Application error: a client-side exception has occurred",
+      // The URL may resolve before the streamed page replaces its skeleton.
+      const title = page.getByRole("heading", {
+        level: 1,
+        name: view.name,
+        exact: true,
+      })
+      await expect(title).toBeVisible()
+      await expect(page.getByRole("status", { name: /^Loading / })).toHaveCount(
+        0,
       )
-      expect(bodyText.trim().length).toBeGreaterThan(100)
 
-      // Reload check
       await page.reload({ waitUntil: "domcontentloaded" })
       expect(page.url()).toContain(view.path)
+      await expect(title).toBeVisible()
     }
 
-    // Verify Settings page contains Reminder preferences
-    await page.goto("/settings", { waitUntil: "domcontentloaded" })
-    const settingsBody = await page.innerText("body")
-    expect(settingsBody).toContain("Reminder")
+    await page.goto("/settings")
+    await expect(page).toHaveURL(/\/profile$/u)
 
     await page.goto("/profile")
     await expect(page.getByRole("region", { name: "Tasks" })).toHaveCount(0)

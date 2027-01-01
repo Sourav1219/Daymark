@@ -6,37 +6,24 @@ import {
   formatTaskTypeLabel,
 } from "@/features/quests/domain/classification"
 import {
-  CheckSquare,
   CloudOff,
-  FolderTree,
   Globe,
   LockKeyhole,
   RotateCw,
-  Tag,
   Trash2,
-  User,
+  WifiOff,
 } from "lucide-react"
 
-import { PageHeading } from "@/components/system/page-heading"
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
+import { ConfirmationDialog } from "@/components/system/confirmation-dialog"
+import styles from "./offline-quest-shell.module.css"
 import { BrandLockup } from "@/components/brand/traketo-brand"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ScrollableMain } from "@/components/shell/scrollable-main"
 import { Input } from "@/components/ui/input"
 import {
-  gateAccentBadgeStyles,
-  gateAccentDotStyles,
-  gateAccentLabels,
-} from "@/features/gates/components/gate-accent-styles"
-import {
-  labelColorBadgeStyles,
-  labelColorDotStyles,
-  labelColorLabels,
-} from "@/features/labels/components/label-color-styles"
-import {
   clearPrivateOfflineData,
   OfflineStorageLockedError,
+  getOfflineStorageStatus,
   readOfflineFullState,
   unlockPrivateOfflineData,
 } from "@/features/offline/storage/offline-database"
@@ -48,23 +35,29 @@ export function OfflineQuestShell() {
   const [loaded, setLoaded] = useState(false)
   const [locked, setLocked] = useState(false)
   const [passcode, setPasscode] = useState("")
+  const [enabled, setEnabled] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [readFailed, setReadFailed] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const reconnectRequest = useRef<AbortController | null>(null)
-  const [activeTab, setActiveTab] = useState<"tasks" | "gates" | "labels">(
-    "tasks",
-  )
-
   useEffect(() => {
-    void readOfflineFullState()
-      .then(setState)
+    void getOfflineStorageStatus()
+      .then(async (status) => {
+        setEnabled(status.enabled)
+        setState(await readOfflineFullState())
+      })
       .catch((error) => {
         if (error instanceof OfflineStorageLockedError) setLocked(true)
+        else setReadFailed(true)
       })
       .finally(() => setLoaded(true))
   }, [])
 
   const reconnect = useCallback(async () => {
     reconnectRequest.current?.abort()
+    setChecking(true)
+    setMessage(null)
     const controller = new AbortController()
     reconnectRequest.current = controller
     const timeout = window.setTimeout(() => controller.abort(), 5_000)
@@ -86,6 +79,7 @@ export function OfflineQuestShell() {
         )
     } finally {
       window.clearTimeout(timeout)
+      if (reconnectRequest.current === controller) setChecking(false)
     }
   }, [])
 
@@ -99,369 +93,197 @@ export function OfflineQuestShell() {
   }, [reconnect])
 
   async function unlock() {
-    if (!(await unlockPrivateOfflineData(passcode))) {
-      setMessage("The offline passcode is incorrect.")
-      return
+    setBusy(true)
+    try {
+      if (!(await unlockPrivateOfflineData(passcode))) {
+        setMessage("The offline passcode is incorrect.")
+        return
+      }
+      setState(await readOfflineFullState())
+      setLocked(false)
+      setPasscode("")
+      setMessage(null)
+    } catch {
+      setMessage("Couldn’t open your saved tasks. Please try again.")
+    } finally {
+      setBusy(false)
     }
-    setLocked(false)
-    setPasscode("")
-    setState(await readOfflineFullState())
-    setMessage(null)
   }
 
   async function clear() {
-    await clearPrivateOfflineData()
-    setState(null)
-    setLocked(false)
-    setMessage("Offline data was cleared from this device.")
+    setBusy(true)
+    try {
+      await clearPrivateOfflineData()
+      setState(null)
+      setEnabled(false)
+      setReadFailed(false)
+      setLocked(false)
+      setPasscode("")
+      setMessage("Offline data was cleared from this device.")
+    } catch {
+      setMessage("Couldn’t clear offline data. Please try again.")
+    } finally {
+      setBusy(false)
+    }
   }
-
-  const activeGates = state?.gates.filter((g) => !g.archivedAt) ?? []
-  const archivedGates = state?.gates.filter((g) => Boolean(g.archivedAt)) ?? []
 
   return (
     <div className="app-stage">
-      <div className="device-frame">
-        <header className="device-header">
-          <BrandLockup size={28} />
-          <Badge
-            className="text-warning border-warning/30 bg-warning/10"
-            variant="outline"
-          >
-            <CloudOff aria-hidden="true" className="size-3 mr-1" /> Offline
-          </Badge>
+      <div className={`device-frame ${styles.frame}`}>
+        <header className={styles.header}>
+          <BrandLockup size={32} />
+          {(state || locked || readFailed) && (
+            <span>
+              <CloudOff size={16} aria-hidden="true" /> Offline
+            </span>
+          )}
         </header>
-        <ScrollableMain id="main-content">
-          <div className="grid gap-section">
-            <PageHeading
-              eyebrow="Offline Workspace"
-              title="Offline Workspace"
-              description="View data saved on this device. Queued changes sync when you reconnect."
-            />
-
-            {!loaded ? (
-              <p role="status">Opening private device storage…</p>
-            ) : locked ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Offline data is locked</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-3">
-                  <p className="text-sm text-ink-muted">
-                    Enter the local passcode created when offline access was
-                    enabled.
+        <ScrollableMain id="main-content" className={styles.main}>
+          <h1 className="sr-only">Offline Workspace</h1>
+          {!loaded ? (
+            <p role="status">Opening saved tasks…</p>
+          ) : !state ? (
+            <div className={styles.center}>
+              <div className={styles.scene} aria-hidden="true">
+                <div className={styles.fox}>
+                  <CompanionFigure />
+                </div>
+                <span>{locked ? <LockKeyhole /> : <WifiOff />}</span>
+              </div>
+              {locked ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void unlock()
+                  }}
+                >
+                  <h2>Unlock your tasks</h2>
+                  <p>
+                    Enter your offline passcode to see tasks saved on this
+                    device.
                   </p>
                   <Input
                     aria-label="Offline passcode"
+                    placeholder="Offline passcode"
                     autoComplete="off"
                     onChange={(event) => setPasscode(event.target.value)}
                     type="password"
                     value={passcode}
+                    required
                   />
-                  <Button
-                    disabled={passcode.length === 0}
-                    onClick={unlock}
-                    type="button"
+                  <button
+                    className={styles.primary}
+                    disabled={!passcode || busy}
+                    type="submit"
                   >
-                    <LockKeyhole aria-hidden="true" /> Unlock offline data
-                  </Button>
-                  {message ? (
-                    <p className="text-sm text-warning" role="alert">
-                      {message}
-                    </p>
-                  ) : null}
-                </CardContent>
-              </Card>
-            ) : !state ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>No offline snapshot saved yet</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-ink-muted">
-                  Open Traketo once while online to save an encrypted snapshot
-                  of your workspace onto this phone.
-                </CardContent>
-              </Card>
-            ) : (
-              <>
-                {/* User Profile Bar */}
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-panel border border-border-soft bg-surface-inset/60 p-3.5 text-xs text-ink-muted">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-system-blue/20 font-semibold text-spectral-cyan">
-                      {state.profile?.userName ? (
-                        state.profile.userName.charAt(0).toUpperCase()
-                      ) : (
-                        <User className="size-3.5" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-medium text-ink">
-                        {state.profile?.userName ?? state.scope.userName}
-                      </p>
-                      <p className="text-xs text-ink-muted">
-                        {state.profile?.workspaceName ??
-                          state.scope.workspaceName}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {state.profile?.timezone ? (
-                      <Badge variant="outline" className="text-xs gap-1 py-0.5">
-                        <Globe className="size-2.5" />
-                        {state.profile.timezone}
-                      </Badge>
-                    ) : null}
-                    <span className="text-xs">
-                      {state.updatedAt
-                        ? `Saved ${new Date(state.updatedAt).toLocaleDateString()}`
-                        : "Queued changes"}
-                    </span>
-                  </div>
-                </div>
-
-                {state.pendingCount > 0 || state.conflicts.length > 0 ? (
-                  <p className="rounded-control border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-                    {state.pendingCount} queued · {state.conflicts.length}{" "}
-                    conflicted. Changes will synchronize once you reconnect.
+                    <LockKeyhole size={18} aria-hidden="true" /> Unlock offline
+                    data
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <h2>
+                    {readFailed ? "Can’t load saved tasks" : "You’re offline"}
+                  </h2>
+                  <p>
+                    {readFailed
+                      ? "Reconnect to open your workspace."
+                      : "No tasks are saved on this device yet. Reconnect to see your tasks."}
                   </p>
-                ) : null}
-
-                {/* Tab Navigation Controls for Android */}
-                <div
-                  aria-label="Offline sections"
-                  className="flex rounded-control border border-border-soft bg-surface-inset p-1 gap-1"
-                  role="tablist"
-                >
-                  <button
-                    aria-selected={activeTab === "tasks"}
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium transition-all ${
-                      activeTab === "tasks"
-                        ? "bg-surface-elevated text-ink shadow-sm"
-                        : "text-ink-muted hover:text-ink"
-                    }`}
-                    onClick={() => setActiveTab("tasks")}
-                    role="tab"
-                    type="button"
-                  >
-                    <CheckSquare className="size-3.5" />
-                    Tasks ({state.quests.length})
-                  </button>
-                  <button
-                    aria-selected={activeTab === "gates"}
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium transition-all ${
-                      activeTab === "gates"
-                        ? "bg-surface-elevated text-ink shadow-sm"
-                        : "text-ink-muted hover:text-ink"
-                    }`}
-                    onClick={() => setActiveTab("gates")}
-                    role="tab"
-                    type="button"
-                  >
-                    <FolderTree className="size-3.5" />
-                    Lists ({state.gates.length})
-                  </button>
-                  <button
-                    aria-selected={activeTab === "labels"}
-                    className={`flex-1 flex items-center justify-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium transition-all ${
-                      activeTab === "labels"
-                        ? "bg-surface-elevated text-ink shadow-sm"
-                        : "text-ink-muted hover:text-ink"
-                    }`}
-                    onClick={() => setActiveTab("labels")}
-                    role="tab"
-                    type="button"
-                  >
-                    <Tag className="size-3.5" />
-                    Labels ({state.labels.length})
-                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <section
+              aria-labelledby="offline-tasks-heading"
+              className={styles.saved}
+            >
+              <h2 id="offline-tasks-heading">Offline Tasks</h2>
+              <div className={styles.profile}>
+                <strong>
+                  {state.profile?.userName ?? state.scope.userName}
+                </strong>
+                <div>
+                  {state.profile?.workspaceName ?? state.scope.workspaceName}
                 </div>
-
-                {/* TAB 1: Tasks */}
-                {activeTab === "tasks" && (
-                  <section
-                    aria-labelledby="offline-tasks-heading"
-                    className="grid gap-3"
-                  >
-                    <h2 className="sr-only" id="offline-tasks-heading">
-                      Offline Tasks
-                    </h2>
-                    {state.quests.length === 0 ? (
-                      <p className="text-sm text-ink-muted text-center py-6">
-                        No active tasks were present in the last saved snapshot.
-                      </p>
-                    ) : (
-                      state.quests.map((quest) => (
-                        <Card key={quest.id}>
-                          <CardHeader className="pb-2">
-                            <CardTitle className="text-base">
-                              {quest.title}
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent className="flex flex-wrap items-center gap-2 pt-0">
-                            <span className="w-full text-sm text-ink-muted">
-                              {formatTaskTypeLabel(
-                                resolveClassification(quest),
-                              )}
-                            </span>
-                            <Badge variant="outline">{quest.priority}</Badge>
-                            <Badge variant="outline">v{quest.version}</Badge>
-                            {quest.gateName ? (
-                              <Badge
-                                variant="outline"
-                                className="border-system-blue/40 text-spectral-cyan"
-                              >
-                                {quest.gateName}
-                              </Badge>
-                            ) : null}
-                            {state.queuedCreationIds.has(quest.id) ||
-                            quest.id.startsWith("offline-") ? (
-                              <Badge className="text-warning" variant="outline">
-                                Queued creation
-                              </Badge>
-                            ) : null}
-                          </CardContent>
-                        </Card>
-                      ))
-                    )}
-                  </section>
+                {state.profile?.timezone && (
+                  <div>
+                    <Globe size={14} aria-hidden="true" />{" "}
+                    {state.profile.timezone}
+                  </div>
                 )}
-
-                {/* TAB 2: Lists / Gates */}
-                {activeTab === "gates" && (
-                  <section
-                    aria-labelledby="offline-gates-heading"
-                    className="grid gap-3"
-                  >
-                    <h2 className="sr-only" id="offline-gates-heading">
-                      Offline Lists
-                    </h2>
-                    {state.gates.length === 0 ? (
-                      <p className="text-sm text-ink-muted text-center py-6">
-                        No Lists cached yet. Visit Lists while online to sync.
-                      </p>
-                    ) : (
-                      <>
-                        <div className="grid gap-3">
-                          {activeGates.map((gate) => (
-                            <Card key={gate.id}>
-                              <CardHeader className="pb-2">
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      aria-hidden="true"
-                                      className={`size-2.5 shrink-0 rounded-full ${gateAccentDotStyles[gate.accentToken] ?? "bg-system-blue"}`}
-                                    />
-                                    <CardTitle className="text-base">
-                                      {gate.name}
-                                    </CardTitle>
-                                  </div>
-                                  <Badge
-                                    className={
-                                      gateAccentBadgeStyles[gate.accentToken] ??
-                                      ""
-                                    }
-                                    variant="outline"
-                                  >
-                                    {gateAccentLabels[gate.accentToken] ??
-                                      "List"}
-                                  </Badge>
-                                </div>
-                              </CardHeader>
-                              <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-0 text-xs text-ink-muted">
-                                <span>
-                                  {gate.description || "No description"}
-                                </span>
-                                <span className="font-mono">
-                                  {gate.questCount} task
-                                  {gate.questCount === 1 ? "" : "s"}
-                                </span>
-                              </CardContent>
-                            </Card>
-                          ))}
-                        </div>
-
-                        {archivedGates.length > 0 ? (
-                          <div className="mt-4 border-t border-border-soft pt-4">
-                            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                              Archived Lists ({archivedGates.length})
-                            </h3>
-                            <div className="grid gap-2">
-                              {archivedGates.map((gate) => (
-                                <div
-                                  key={gate.id}
-                                  className="flex items-center justify-between rounded-control border border-border-soft p-2.5 text-xs text-ink-muted"
-                                >
-                                  <span>{gate.name}</span>
-                                  <span className="font-mono">
-                                    {gate.questCount} tasks
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : null}
-                      </>
-                    )}
-                  </section>
+                {state.updatedAt && (
+                  <div>
+                    Saved {new Date(state.updatedAt).toLocaleDateString()}
+                  </div>
                 )}
-
-                {/* TAB 3: Labels */}
-                {activeTab === "labels" && (
-                  <section
-                    aria-labelledby="offline-labels-heading"
-                    className="grid gap-3"
+              </div>
+              {state.pendingCount > 0 && (
+                <p>
+                  {state.pendingCount}{" "}
+                  {state.pendingCount === 1 ? "change" : "changes"} waiting to
+                  sync when you reconnect.
+                </p>
+              )}
+              {state.conflicts.length > 0 && (
+                <p role="alert">
+                  {state.conflicts.length}{" "}
+                  {state.conflicts.length === 1
+                    ? "change needs"
+                    : "changes need"}{" "}
+                  review when you reconnect.
+                </p>
+              )}
+              {!state.quests.length && (
+                <p>No active tasks in your saved copy.</p>
+              )}
+              {state.quests.map((quest) => (
+                <article key={quest.id}>
+                  <h3>{quest.title}</h3>
+                  <p>
+                    {formatTaskTypeLabel(resolveClassification(quest))} ·{" "}
+                    {quest.priority} priority
+                    {quest.gateName && ` · ${quest.gateName}`}
+                  </p>
+                  {(state.queuedCreationIds.has(quest.id) ||
+                    quest.id.startsWith("offline-")) && (
+                    <small>Waiting to sync</small>
+                  )}
+                </article>
+              ))}
+            </section>
+          )}
+          <div className={styles.actions}>
+            {message && <p role={locked ? "alert" : "status"}>{message}</p>}
+            <button
+              className={locked ? styles.secondary : styles.primary}
+              onClick={reconnect}
+              disabled={checking || busy}
+              aria-busy={checking}
+              type="button"
+            >
+              <RotateCw size={19} aria-hidden="true" />{" "}
+              {checking ? "Reconnecting…" : "Try reconnecting"}
+            </button>
+            {loaded && enabled && (
+              <ConfirmationDialog
+                triggerLabel="Clear offline data"
+                trigger={
+                  <button
+                    type="button"
+                    disabled={busy || checking}
+                    className={styles.clear}
                   >
-                    <h2 className="sr-only" id="offline-labels-heading">
-                      Offline Labels
-                    </h2>
-                    {state.labels.length === 0 ? (
-                      <p className="text-sm text-ink-muted text-center py-6">
-                        No Labels cached yet. Visit Labels while online to sync.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        {state.labels.map((label) => (
-                          <div
-                            key={label.id}
-                            className="flex items-center justify-between gap-2 rounded-panel border border-border-soft bg-card/78 p-3 shadow-panel"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className={`size-2.5 shrink-0 rounded-full ${labelColorDotStyles[label.colorToken] ?? "bg-system-blue"}`}
-                              />
-                              <span className="text-sm font-medium">
-                                {label.name}
-                              </span>
-                            </div>
-                            <Badge
-                              className={
-                                labelColorBadgeStyles[label.colorToken] ?? ""
-                              }
-                              variant="outline"
-                            >
-                              {labelColorLabels[label.colorToken] ?? "Label"}
-                            </Badge>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-              </>
+                    <Trash2 size={16} aria-hidden="true" /> Clear offline data
+                  </button>
+                }
+                title="Clear offline data?"
+                description="This removes the saved copy on this device. Any changes that haven’t synced will be lost."
+                confirmLabel="Clear offline data"
+                variant="destructive"
+                onConfirm={clear}
+              />
             )}
-
-            <Button onClick={reconnect} type="button">
-              <RotateCw aria-hidden="true" /> Try reconnecting
-            </Button>
-            <Button onClick={clear} type="button" variant="outline">
-              <Trash2 aria-hidden="true" /> Clear offline data
-            </Button>
-            {message && !locked ? (
-              <p className="text-sm text-ink-muted" role="status">
-                {message}
-              </p>
-            ) : null}
           </div>
         </ScrollableMain>
       </div>

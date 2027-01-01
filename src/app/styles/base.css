@@ -814,6 +814,24 @@ nav,
   }
 }
 
+/* Lucide's check path starts at the upper right. Draw from the short end. */
+@media (prefers-reduced-motion: no-preference) {
+  .task-check-draw path {
+    stroke-dasharray: 23;
+    animation: task-check-draw 210ms 35ms cubic-bezier(0.35, 0, 0.2, 1)
+      backwards;
+  }
+}
+
+@keyframes task-check-draw {
+  from {
+    stroke-dashoffset: -23;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1743,8 +1761,6 @@ nav,
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .pg:not(.exact-route-loading) > :is(.pg-head, .pg-level, .pg-pair, .pg-wins),
-  .pf:not(.exact-route-loading) > :is(.pf-me, .pf-group, .pf-signout, .pf-foot),
   .about-page > :is(.about-intro, .about-features-section, .about-footer-nav),
   .contact-page:not(.exact-route-loading) > .contact-form,
   .privacy-centre-frame:not([inert])
@@ -1753,21 +1769,12 @@ nav,
     animation: var(--content-arrival);
   }
 
-  .pg:not(.exact-route-loading) > .pg-level,
-  .pf:not(.exact-route-loading) > .pf-me + .pf-group,
   .about-page > .about-features-section {
     animation-delay: 40ms;
   }
 
-  .pg:not(.exact-route-loading) > .pg-pair,
-  .pf:not(.exact-route-loading) > .pf-group,
   .about-page > .about-footer-nav {
     animation-delay: 75ms;
-  }
-
-  .pg:not(.exact-route-loading) > .pg-wins,
-  .pf:not(.exact-route-loading) > :is(.pf-signout, .pf-foot) {
-    animation-delay: 110ms;
   }
 }
 

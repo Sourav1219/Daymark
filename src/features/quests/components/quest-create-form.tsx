@@ -228,9 +228,7 @@ export function QuestCreateForm({
               className="quest-composer__submit"
               disabled={submitDisabled}
               idleLabel="Create Task"
-              pendingLabel={
-                step === undefined ? "Creating Task" : "Create Task"
-              }
+              pendingLabel="Creating Task"
             />
           </div>
         </form>

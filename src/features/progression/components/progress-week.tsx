@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 
+import { RollingNumber } from "@/components/system/rolling-number"
+
 const weekdayNames = [
   "Monday",
   "Tuesday",
@@ -35,27 +37,22 @@ export function ProgressWeek({
   const [picked, setPicked] = useState<number | null>(null)
   const busiest = Math.max(1, ...days.map((day) => day.xp))
   const pickedDay = picked === null ? null : days[picked]
+  const shownPoints = pickedDay?.xp ?? total
 
   return (
     <section aria-labelledby="pg-week-heading" className="pg-card pg-week">
       <div className="pg-card__head">
         <h2 id="pg-week-heading">This week</h2>
         <span aria-live="polite">
-          {pickedDay ? (
-            <>
-              {weekdayNames[picked!]} · <strong>{pickedDay.xp}</strong>{" "}
-              {pickedDay.xp === 1 ? "point" : "points"}
-            </>
-          ) : (
-            <>
-              <strong>{total}</strong>
-              {goal > 0
-                ? ` / ${goal} points`
-                : total === 1
-                  ? " point"
-                  : " points"}
-            </>
-          )}
+          {pickedDay && `${weekdayNames[picked!]} · `}
+          <strong>
+            <RollingNumber value={shownPoints} />
+          </strong>
+          {!pickedDay && goal > 0
+            ? ` / ${goal} points`
+            : shownPoints === 1
+              ? " point"
+              : " points"}
         </span>
       </div>
       <ol className="pg-week__bars">

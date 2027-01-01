@@ -72,38 +72,24 @@ const questXpByPriority: Readonly<Record<QuestPriority, number>> = {
   medium: 20,
 }
 
-/**
- * Most XP one account can earn from completing tasks in a single local day.
- * Without a ceiling, creating and completing tasks in a loop is unbounded XP.
- */
-export const dailyXpCap = 200
+/** Each day starts at full value. Round the running total so two 35-point
+ * tasks in the half-rate tier earn 35 together, even across a tier boundary. */
+export function dailyReward(basePoints: number): number {
+  const base = Math.max(0, basePoints)
+  const full = Math.min(base, 200)
+  const half = Math.min(Math.max(0, base - 200), 200)
+  const fifth = Math.max(0, base - 400)
+  return Math.round(full + half / 2 + fifth / 5)
+}
 
-/**
- * A task must exist this long before completing it can award XP, so a task
- * created purely to be ticked off earns nothing. Tasks created offline are
- * exempt because they are only written to the server when the device syncs.
- */
-export const minimumXpTaskAgeMs = 5 * 60_000
-
-/**
- * XP actually granted for one completion.
- *
- * @param baseXp Value of the task's priority.
- * @param earnedToday Net task XP already earned on the same local day.
- * @param taskAgeMs Age of the task at completion, or null to skip the age rule.
- */
-export function limitAwardableXp(
-  input: Readonly<{
-    baseXp: number
-    earnedToday: number
-    taskAgeMs: number | null
-  }>,
-): number {
-  if (input.taskAgeMs !== null && input.taskAgeMs < minimumXpTaskAgeMs) {
-    return 0
-  }
-  const remaining = dailyXpCap - Math.max(0, input.earnedToday)
-  return Math.max(0, Math.min(input.baseXp, remaining))
+export function completionReward(
+  previousBase: number,
+  priority: QuestPriority,
+) {
+  return (
+    dailyReward(previousBase + calculateQuestXp(priority)) -
+    dailyReward(previousBase)
+  )
 }
 
 /** XP is based only on server-loaded Quest state; no client value is accepted. */

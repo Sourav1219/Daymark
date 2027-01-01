@@ -493,12 +493,6 @@
     will-change: opacity, transform;
     animation: task-tap 300ms ease-out both;
   }
-  .today-sheet [data-saving] .quest-composer__submit svg {
-    position: absolute;
-    left: 20px;
-    visibility: hidden;
-    animation: task-saving 1s 320ms linear infinite;
-  }
   .today-sheet[data-delivering] .quest-composer__submit {
     visibility: hidden;
   }
@@ -532,17 +526,6 @@
     transform: scale(1.85);
   }
 }
-@keyframes task-saving {
-  from {
-    visibility: visible;
-    transform: rotate(0deg);
-  }
-  to {
-    visibility: visible;
-    transform: rotate(360deg);
-  }
-}
-
 /* The editor's footer covers the navigation bar. */
 .today-sheet.task-editor {
   --sheet-floor: var(--sheet-covered, 0px);

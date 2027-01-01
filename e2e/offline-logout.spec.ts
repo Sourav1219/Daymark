@@ -1,3 +1,4 @@
+import { openOfflineStorage } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 
 import { expect, test } from "@playwright/test"
@@ -23,9 +24,8 @@ for (const disconnected of [true, false])
       await page.getByRole("button", { name: "Create" }).click()
       await completeEmailVerification(page)
       await expect(page).toHaveURL(/\/today$/u)
-      await page.goto("/quests")
 
-      await page.goto("/settings")
+      await openOfflineStorage(page)
       await page
         .getByLabel("Create offline passcode")
         .fill("offline-test-passcode")
@@ -35,8 +35,8 @@ for (const disconnected of [true, false])
           .getByRole("button", { name: "Enable encrypted offline data" })
           .click(),
       ])
-      await page.goto("/quests?view=all")
-      await expect(page).toHaveURL(/\/quests\?view=all$/u)
+      await page.goto("/today")
+      await expect(page).toHaveURL(/\/today$/u)
       await page
         .getByLabel("Offline data passcode")
         .fill("offline-test-passcode")
@@ -87,7 +87,7 @@ for (const disconnected of [true, false])
         .fill("correct-horse-battery-staple")
       await page.getByRole("button", { name: "Sign in", exact: true }).click()
       await expect(page).toHaveURL(/\/today$/u)
-      await page.goto("/quests?view=all")
+      await page.goto("/today")
       if (disconnected) {
         await expect(page.getByText("Recover this task")).toHaveCount(0)
         await page

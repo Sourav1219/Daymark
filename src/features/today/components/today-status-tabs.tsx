@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react"
 
+import { RollingNumber } from "@/components/system/rolling-number"
+
 export type StatusTabBucket = "active" | "missed" | "completed"
 
 const TABS: readonly { bucket: StatusTabBucket; label: string }[] = [
@@ -143,7 +145,11 @@ export function TodayStatusTabs({
   }
 
   return (
-    <nav aria-label="Task sections" className="today-status-tabs">
+    <nav
+      aria-label="Task sections"
+      className="today-status-tabs glide-track"
+      data-dense={TABS.some(({ bucket }) => counts[bucket] >= 10) || undefined}
+    >
       {TABS.map(({ bucket, label }) => (
         <button
           aria-current={current === bucket ? "true" : undefined}
@@ -158,7 +164,9 @@ export function TodayStatusTabs({
           {counts[bucket] > 0 ? (
             <>
               {" "}
-              <span className="today-status-tab__count">{counts[bucket]}</span>
+              <span className="today-status-tab__count">
+                <RollingNumber value={counts[bucket]} />
+              </span>
             </>
           ) : null}
         </button>

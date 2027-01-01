@@ -93,6 +93,25 @@ describe("TimerLifecycleBoundary", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("uses keepalive once if the browser refuses the exit beacon", () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null))
+    vi.stubGlobal("fetch", fetchMock)
+    vi.stubGlobal("navigator", {
+      sendBeacon: () => {
+        throw new Error("Beacon unavailable")
+      },
+    })
+    window.sessionStorage.setItem(activeTimerStorageKey, sessionId)
+    render(<TimerLifecycleBoundary />)
+    window.dispatchEvent(new Event("beforeunload"))
+    window.dispatchEvent(new Event("pagehide"))
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/timer/suspend",
+      expect.objectContaining({ keepalive: true }),
+    )
+  })
+
   it("resumes the timer when the same tab reloads", async () => {
     const completionAt = Date.now() + 60_000
     mocks.resumeSuspendedTimerAction.mockResolvedValue({

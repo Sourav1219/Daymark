@@ -268,7 +268,7 @@ export function ConsentControlsCard({
       .then((status) => {
         if (!cancelled) {
           setConsentOffline(status.enabled)
-          setShowPasscode(status.enabled && status.locked)
+          if (status.enabled && status.locked) setShowPasscode(true)
         }
       })
       .catch(() => {

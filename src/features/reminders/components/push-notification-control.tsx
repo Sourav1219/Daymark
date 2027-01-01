@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Image from "next/image"
-import Link from "next/link"
-import { BellOff, CalendarClock, ChevronRight, RefreshCw } from "lucide-react"
+import { BellOff, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import {
@@ -189,11 +188,6 @@ export function PushNotificationControl({
           )}
         </div>
       )}
-      <Link className="pn-manage" href="/settings#task-reminders">
-        <CalendarClock size={19} />
-        Manage task reminders
-        <ChevronRight size={17} />
-      </Link>
     </div>
   )
 }

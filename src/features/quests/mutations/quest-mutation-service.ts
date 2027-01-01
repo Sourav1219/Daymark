@@ -862,13 +862,11 @@ export async function completeQuest(
         syncedAt,
       )
     // The stored reward is what was really granted. Restoring a deleted task
-    // re-awards this stored value, so it must already reflect the daily cap
-    // and minimum-age rules.
+    // re-awards this value without applying the daily tiers a second time.
     const awardableXp = eligible
       ? await findAwardableQuestXp(transaction, access, {
           completedAt,
           priority: current.priority,
-          questId: current.id,
           timezone,
         })
       : 0

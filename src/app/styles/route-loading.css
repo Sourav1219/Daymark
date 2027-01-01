@@ -576,10 +576,34 @@
    scale or translation and make the page appear to jump. */
 @keyframes route-content-reveal {
   from {
-    opacity: 0.35;
+    opacity: 0.58;
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Reveal the incoming content in place. The frame, tab bar and scroll position
+   stay fixed, and an already mounted screen never fades on data refresh. */
+@media (prefers-reduced-motion: no-preference) {
+  .device-main
+    > :is(
+      .pg,
+      .pf,
+      .tp,
+      .today-page,
+      .quest-studio-page,
+      .trash-page,
+      .grid:has(> .management-heading)
+    ):not(.exact-route-loading, .today-loading) {
+    animation: route-content-reveal 220ms var(--motion-ease-emphasized)
+      backwards;
+  }
+
+  .device-main .today-page .today-summary:not(.td-skel-card),
+  .device-main .today-page .daily-streak {
+    animation: route-content-reveal 200ms var(--motion-ease-emphasized)
+      backwards;
   }
 }
 
@@ -587,7 +611,6 @@
   :is(
     .enter-up,
     .quest-overview,
-    .quest-studio__panel,
     .profile-header,
     .profile-hero,
     .profile-editor,
@@ -607,7 +630,6 @@
     :is(
       .enter-up,
       .quest-overview,
-      .quest-studio__panel,
       .profile-header,
       .profile-hero,
       .profile-editor,

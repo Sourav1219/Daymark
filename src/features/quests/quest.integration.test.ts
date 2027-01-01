@@ -755,8 +755,7 @@ integrationDescribe("Quest repository and application services", () => {
       }),
     )
     const activityTime = new Date("2026-08-08T18:00:00.000Z")
-    // Tasks are stamped with the real clock; place them well before the
-    // simulated completion so the minimum-age XP rule does not zero the award.
+    // Keep the creation timestamps before the simulated completion.
     await database
       .update(tasks)
       .set({ createdAt: new Date("2026-08-08T08:00:00.000Z") })

@@ -135,6 +135,15 @@ describe("PrivacyExperience (Unified Privacy & Data Centre)", () => {
     )
   })
 
+  it("shows the points guide inside the progression data section", async () => {
+    const user = userEvent.setup()
+    render(<PrivacyExperience initialTab="inventory" user={mockUser} />)
+    expect(screen.getByText("How points work")).not.toBeVisible()
+    await user.click(screen.getByText(/Habits, Quests & Progression Data/i))
+    expect(screen.getByText("How points work")).toBeVisible()
+    expect(screen.getByText(/50% of the next 200/)).toBeVisible()
+  })
+
   it("links to the canonical Consent page and lists the consents recorded for the account", () => {
     render(
       <PrivacyExperience

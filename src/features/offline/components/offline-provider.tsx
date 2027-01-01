@@ -65,6 +65,7 @@ type OfflineContextValue = Readonly<{
   conflicts: readonly OfflineMutation[]
   isOffline: boolean
   pendingCount: number
+  offlineDeletedIds: ReadonlySet<string>
   offlineCompletedIds: ReadonlySet<string>
   queueCompletion: (quest: QuestView) => Promise<void>
   queueClassification: (
@@ -420,6 +421,13 @@ export function OfflineProvider({
 
   const value = useMemo<OfflineContextValue>(
     () => ({
+      offlineDeletedIds: new Set(
+        mutations.flatMap((mutation) =>
+          mutation.type === "delete" && mutation.status === "pending"
+            ? [mutation.payload.questId]
+            : [],
+        ),
+      ),
       offlineCompletedIds: new Set(
         mutations.flatMap((mutation) =>
           mutation.type === "complete" && mutation.status === "pending"
@@ -593,7 +601,7 @@ export function OfflineStatusBar() {
     }
   }
 
-  if (locked && pathname === "/settings") return null
+  if (locked && pathname === "/profile/data") return null
   if (locked) {
     return (
       <div

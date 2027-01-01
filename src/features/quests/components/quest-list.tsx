@@ -1,5 +1,7 @@
 "use client"
 
+import { calculateQuestXp } from "@/features/progression/domain/progression"
+
 import type { KeyboardEvent, ReactNode } from "react"
 import {
   useEffect,
@@ -16,6 +18,7 @@ import {
   CircleCheckBig,
   Clock3,
   Info,
+  ListPlus,
   CornerDownRight,
   ListChecks,
   PanelsTopLeft,
@@ -25,6 +28,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { CompanionFigure } from "@/features/authentication/ui/welcome/companion-figure"
 import { ConfirmationDialog } from "@/components/system/confirmation-dialog"
 import { EmptyState } from "@/components/system/empty-state"
 import { Badge } from "@/components/ui/badge"
@@ -62,10 +66,7 @@ import {
 import { formatTaskTypeLabel } from "@/features/quests/domain/classification"
 import { maxSubquestDepth } from "@/features/quests/domain/subquest-depth"
 import { canRestoreTrashedTask } from "@/features/quests/domain/trash-recovery"
-import {
-  type QuestPriority,
-  type QuestView,
-} from "@/features/quests/domain/types"
+import { questPageSize, type QuestView } from "@/features/quests/domain/types"
 import type { ActionResult } from "@/lib/actions/action-result"
 import type { QuestMutationSummary } from "@/features/quests/mutations/quest-mutation-service"
 import {
@@ -107,13 +108,6 @@ type QuestOptimisticAction =
   | Readonly<{ questId: string; type: "complete" }>
   | Readonly<{ quests: readonly QuestListEntry[]; type: "reorder" }>
 
-const priorityStyles: Record<QuestPriority, string> = {
-  critical: "border-danger/40 bg-danger/10 text-danger",
-  high: "border-warning/40 bg-warning/10 text-warning",
-  low: "border-success/40 bg-success/10 text-success",
-  medium: "border-system-blue/40 bg-system-blue/10 text-spectral-cyan",
-}
-
 const labelBadgeStyles: Record<string, string> = {
   "mana-violet": "border-mana-violet/40 bg-mana-violet/10 text-mana-violet",
   "spectral-cyan":
@@ -127,19 +121,22 @@ const labelBadgeStyles: Record<string, string> = {
 const fallbackLabelBadgeStyle =
   "border-border-strong bg-surface-inset text-ink-muted"
 
-function questStatusLabel(status: QuestView["status"]) {
-  if (status === "completed") return "Cleared"
-  if (status === "failed") return "Missed"
-  return "Open"
-}
-
 function emptyIcon(mode: QuestListMode) {
   if (mode === "cleared") {
     return <CircleCheckBig aria-hidden="true" className="size-6" />
   }
 
   if (mode === "deleted") {
-    return <ArchiveRestore aria-hidden="true" className="size-6" />
+    return (
+      <span className="trash-scene" aria-hidden="true">
+        <span className="trash-scene__bin">
+          <span className="trash-scene__lid" />
+        </span>
+        <span className="trash-scene__fox">
+          <CompanionFigure />
+        </span>
+      </span>
+    )
   }
 
   if (mode === "today") {
@@ -298,6 +295,17 @@ function DeleteQuestControl({
       description={`“${title}” will leave active views but can be restored from Trash.`}
       onConfirm={deleteQuest}
       title="Move this task to Trash?"
+      trigger={
+        <Button
+          type="button"
+          aria-label="Delete Task"
+          title="Delete task"
+          variant="ghost"
+          className="task-delete"
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+      }
       triggerLabel="Delete Task"
       variant="destructive"
     />
@@ -336,7 +344,7 @@ function QuestDates({
       ) : null}
       {quest.completedAt ? (
         <div className="flex gap-1.5">
-          <dt>Cleared</dt>
+          <dt>Completed</dt>
           <dd>
             <time dateTime={quest.completedAt}>
               {formatZonedDateTime(new Date(quest.completedAt), timezone)}
@@ -500,27 +508,23 @@ function QuestCard({
   return (
     <Card
       aria-labelledby={titleId}
-      className={`quest-card border-border-soft bg-card/78 shadow-panel ${
-        dragged ? "opacity-55 ring-2 ring-system-blue" : ""
-      }`}
+      className="quest-card border-border-soft bg-card/78 shadow-panel"
+      data-lifted={dragged || undefined}
       data-priority={quest.priority}
       data-quest-id={quest.id}
       role="article"
     >
-      <CardHeader className="border-b border-border-soft pb-4">
-        <div className="flex flex-col gap-3">
+      <CardHeader>
+        <div className="task-heading">
           <div className="min-w-0">
             <CardTitle className="text-lg" id={titleId}>
               {quest.title}
             </CardTitle>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Badge
-                className={priorityStyles[quest.priority]}
-                variant="outline"
-              >
-                {quest.priority} priority
-              </Badge>
-              <Badge variant="outline">{questStatusLabel(quest.status)}</Badge>
+            <div className="task-meta">
+              <span className="task-priority">{quest.priority} priority</span>
+              {quest.status === "failed" && (
+                <Badge variant="outline">Missed</Badge>
+              )}
               {quest.parentTaskId ? (
                 <Badge variant="outline">
                   <CornerDownRight aria-hidden="true" className="size-3" />
@@ -568,9 +572,6 @@ function QuestCard({
                 Saving
               </Badge>
             ) : null}
-            <span className="font-mono text-xs text-ink-muted">
-              v{quest.version}
-            </span>
             {reorderable && !quest.optimistic ? (
               <QuestOrderControls
                 canMoveDown={canMoveDown}
@@ -605,37 +606,40 @@ function QuestCard({
           />
         ) : null}
 
-        {!quest.optimistic ? (
-          <QuestEditForm gates={gates} quest={quest} timezone={timezone} />
-        ) : null}
+        {!quest.optimistic && (
+          <div className="task-tools">
+            <QuestEditForm gates={gates} quest={quest} timezone={timezone} />
 
-        {labels && !quest.optimistic ? (
-          <QuestLabelControl labels={labels} quest={quest} />
-        ) : null}
+            {labels ? (
+              <QuestLabelControl labels={labels} quest={quest} />
+            ) : null}
 
-        {canAddSubquest && !quest.optimistic ? (
-          <details>
-            <summary className="motion-interactive w-fit cursor-pointer rounded-control px-2 py-1 text-sm font-medium text-system-blue hover:text-spectral-cyan focus-visible:outline-none">
-              Add Subtask
-            </summary>
-            <QuestSubquestForm
-              gates={gates}
-              parentQuest={quest}
-              timezone={timezone}
-            />
-          </details>
-        ) : null}
-
-        <div className="flex flex-wrap gap-2 border-t border-border-soft pt-4">
+            {canAddSubquest ? (
+              <details>
+                <summary className="motion-interactive w-fit cursor-pointer rounded-control px-2 py-1 text-sm font-medium text-system-blue hover:text-spectral-cyan focus-visible:outline-none">
+                  <ListPlus aria-hidden="true" />
+                  Add Subtask
+                </summary>
+                <QuestSubquestForm
+                  gates={gates}
+                  parentQuest={quest}
+                  timezone={timezone}
+                />
+              </details>
+            ) : null}
+          </div>
+        )}
+        <div className="task-actions">
           {(mode === "active" || mode === "today") &&
           quest.status === "open" ? (
             <Button
+              variant="outline"
               aria-label={`Complete ${quest.title}`}
               disabled={completionPending || quest.optimistic}
               onClick={() => onComplete(quest)}
             >
               <Check aria-hidden="true" />
-              Complete Task
+              Complete task
             </Button>
           ) : null}
           {mode === "cleared" ? (
@@ -699,6 +703,7 @@ export function QuestList({
   const router = useRouter()
   const [completionPending, startCompletion] = useTransition()
   const [reorderPending, startReorder] = useTransition()
+  const [rootLimit, setRootLimit] = useState(questPageSize)
   const [announcement, setAnnouncement] = useState("")
   const [restoredTask, setRestoredTask] = useState<RestoredTaskNotice | null>(
     null,
@@ -719,6 +724,11 @@ export function QuestList({
       void snapshotQuests(quests).catch(() => {})
     }
   }, [cacheOffline, isOffline, pendingCount, quests, snapshotQuests])
+  const canReorder =
+    reorderable &&
+    !isOffline &&
+    pendingCount === 0 &&
+    offlineCompletedIds.size === 0
   const showCompletion = useTaskCompletionCelebration()
   const visibleBaseQuests = quests.filter(
     ({ id }) => !offlineCompletedIds.has(id),
@@ -736,9 +746,11 @@ export function QuestList({
       setDraggedQuestId(null)
     }
 
+    window.addEventListener("blur", finishPointerOrder)
     window.addEventListener("pointerup", finishPointerOrder)
     window.addEventListener("pointercancel", finishPointerOrder)
     return () => {
+      window.removeEventListener("blur", finishPointerOrder)
       window.removeEventListener("pointerup", finishPointerOrder)
       window.removeEventListener("pointercancel", finishPointerOrder)
     }
@@ -778,6 +790,7 @@ export function QuestList({
             title: quest.title,
             timezone: progression?.timezone,
             version: result.data.version,
+            baseXp: calculateQuestXp(quest.priority),
             xpEarned: progression?.xpDelta ?? 0,
           })
           // A recurring completion creates its next occurrence in the same
@@ -808,7 +821,7 @@ export function QuestList({
   }
 
   function moveQuest(sourceId: string, targetId: string) {
-    if (!reorderable || reorderPending || sourceId === targetId) return
+    if (!canReorder || reorderPending || sourceId === targetId) return
 
     const source = optimisticQuests.find(({ id }) => id === sourceId)
     const target = optimisticQuests.find(({ id }) => id === targetId)
@@ -962,9 +975,12 @@ export function QuestList({
     }
   }
 
+  // Keep whole subtask trees together. The full order stays available for saving.
+  const shownRoots = reorderable ? roots.slice(0, rootLimit) : roots
+
   function renderQuest(quest: QuestListEntry) {
     const children = childrenByParent.get(quest.id) ?? []
-    const siblings = siblingQuests(quest)
+    const siblings = quest.parentTaskId ? siblingQuests(quest) : shownRoots
     const siblingIndex = siblings.findIndex(({ id }) => id === quest.id)
 
     return (
@@ -1003,7 +1019,7 @@ export function QuestList({
             onRestored={setRestoredTask}
             quest={quest}
             referenceNow={referenceNow}
-            reorderable={reorderable}
+            reorderable={canReorder && siblings.length > 1}
             storageAvailable={storageAvailable}
             timezone={timezone}
           />
@@ -1045,8 +1061,17 @@ export function QuestList({
           className="grid gap-4"
           role="list"
         >
-          {roots.map(renderQuest)}
+          {shownRoots.map(renderQuest)}
         </div>
+      )}
+      {shownRoots.length < roots.length && (
+        <Button
+          variant="outline"
+          type="button"
+          onClick={() => setRootLimit((limit) => limit + questPageSize)}
+        >
+          Show more tasks
+        </Button>
       )}
     </>
   )

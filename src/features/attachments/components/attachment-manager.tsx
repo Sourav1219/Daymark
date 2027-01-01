@@ -56,8 +56,8 @@ function uploadFile(
       request.setRequestHeader(name, value)
     }
     request.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) {
-        onProgress(Math.round((event.loaded / event.total) * 100))
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.floor((event.loaded / event.total) * 100)))
       }
     })
     request.addEventListener("load", () => {
@@ -283,35 +283,47 @@ export function AttachmentManager({
             <p className="text-xs text-ink-muted">
               PDF, JPEG, PNG, WebP · 10 MiB max
             </p>
-            <Button disabled={!file || busy} onClick={beginUpload} size="sm">
-              {busy ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
+            <Button
+              className="upload-action"
+              disabled={!file || busy}
+              aria-busy={progress !== null}
+              onClick={beginUpload}
+              size="sm"
+              type="button"
+            >
+              {progress === null ? (
+                <>
+                  <Upload aria-hidden="true" />
+                  Upload
+                </>
               ) : (
-                <Upload aria-hidden="true" />
+                <>
+                  <span
+                    className="upload-action__fill"
+                    aria-hidden="true"
+                    style={{ scale: `${progress / 100} 1` }}
+                  />
+                  <span className="relative">
+                    {progress === 100
+                      ? "Verifying…"
+                      : progress === 0
+                        ? "Starting…"
+                        : `${progress}%`}
+                  </span>
+                </>
               )}
-              {busy ? "Working" : "Upload"}
             </Button>
           </div>
         </div>
       ) : null}
 
       {progress !== null ? (
-        <div className="grid gap-1.5">
-          <div
-            aria-label={`Upload progress: ${progress}%`}
-            aria-valuemax={100}
-            aria-valuemin={0}
-            aria-valuenow={progress}
-            className="h-2 overflow-hidden rounded-full bg-card"
-            role="progressbar"
-          >
-            <div
-              className="h-full bg-system-blue transition-[width] motion-reduce:transition-none"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <span className="font-mono text-xs text-ink-muted">{progress}%</span>
-        </div>
+        <div
+          aria-label={`Upload progress: ${progress}%`}
+          aria-valuenow={progress}
+          className="sr-only"
+          role="progressbar"
+        />
       ) : null}
 
       <p

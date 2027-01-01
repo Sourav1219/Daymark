@@ -48,7 +48,14 @@ export function QuestOrderControls({
         className="cursor-grab touch-none active:cursor-grabbing"
         disabled={disabled}
         onKeyDown={handleGripKeyDown}
-        onPointerDown={onPointerDown}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return
+          // Touch browsers implicitly capture the handle. Let pointerup reach the drop row.
+          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId)
+          }
+          onPointerDown()
+        }}
         size="icon-sm"
         title="Drag to reorder, or press Alt+Arrow Up/Down"
         type="button"

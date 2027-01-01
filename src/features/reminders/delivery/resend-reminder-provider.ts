@@ -30,9 +30,9 @@ export class ResendReminderDeliveryProvider implements ReminderDeliveryProvider 
       this.client.emails.send(
         {
           from: this.from,
-          html: `<p>A task reminder is due.</p><p><a href="${this.appUrl}/quests">Open your task list</a></p>`,
+          html: `<p>A task reminder is due.</p><p><a href="${this.appUrl}/today">Open Home</a></p>`,
           subject: "A task reminder is due",
-          text: `A task reminder is due.\n\nOpen your task list: ${this.appUrl}/quests\n`,
+          text: `A task reminder is due.\n\nOpen Home: ${this.appUrl}/today\n`,
           to: input.recipientEmail,
         },
         { idempotencyKey: input.idempotencyKey },

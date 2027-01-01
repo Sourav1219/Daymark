@@ -408,21 +408,50 @@ export function HomeExperience(
   )
 
   const pendingEdits = offline?.pendingEdits
+  const offlineCompleted = offline?.offlineCompletedIds
+  const offlineDeleted = offline?.offlineDeletedIds
   const editedPages = useMemo(() => {
-    if (!pendingEdits?.length) return pages
+    if (
+      !pendingEdits?.length &&
+      !offlineCompleted?.size &&
+      !offlineDeleted?.size
+    )
+      return pages
     const ids = new Set(
-      pendingEdits.flatMap((edit) =>
+      (pendingEdits ?? []).flatMap((edit) =>
         edit.type === "edit" ? [edit.payload.questId] : [],
       ),
     )
+    // A queued completion moves to Done immediately. Its XP is confirmed on sync.
+    const queuedDone =
+      props.selectedDate === props.todayDate && offlineCompleted?.size
+        ? (pages
+            .find((page) => page.bucket === "active")
+            ?.cards.filter(
+              (card) =>
+                offlineCompleted.has(card.id) && !offlineDeleted?.has(card.id),
+            )
+            .map((card) => ({ ...card, status: "completed" as const })) ?? [])
+        : []
     return pages.map((page) => {
+      if (page.bucket === "completed" && queuedDone.length) {
+        const existing = new Set(page.cards.map((card) => card.id))
+        const added = queuedDone.filter((card) => !existing.has(card.id))
+        return {
+          ...page,
+          cards: [...added, ...page.cards],
+          total: (page.total ?? page.cards.length) + added.length,
+        }
+      }
       if (page.bucket !== "active") return page
       const updates = applyOfflineClassifications(
         page.cards.filter((card) => ids.has(card.id)).map(homeQuestSnapshot),
-        pendingEdits,
+        pendingEdits ?? [],
       )
       const byId = new Map(updates.map((task) => [task.id, task]))
       const cards = page.cards.flatMap((card) => {
+        if (offlineCompleted?.has(card.id) || offlineDeleted?.has(card.id))
+          return []
         const task = byId.get(card.id)
         if (!task) return [card]
         if (!normalizedQuery) {
@@ -458,6 +487,8 @@ export function HomeExperience(
   }, [
     pages,
     pendingEdits,
+    offlineCompleted,
+    offlineDeleted,
     props.timezone,
     props.selectedDate,
     props.todayDate,
@@ -575,9 +606,12 @@ export function HomeExperience(
     return (useTotal ? page?.total : undefined) ?? page?.cards.length ?? 0
   }
 
-  const dayActive = (
-    pendingEdits?.length ? editedPages : props.initialPages
-  ).find((page) => page.bucket === "active")
+  const summaryPages =
+    !filtered &&
+    (pendingEdits?.length || offlineCompleted?.size || offlineDeleted?.size)
+      ? editedPages
+      : props.initialPages
+  const dayActive = summaryPages.find((page) => page.bucket === "active")
 
   return (
     <>
@@ -597,15 +631,15 @@ export function HomeExperience(
               activeCards={
                 dayActive?.cards.filter((card) => !card.pinned) ?? []
               }
-              activeCount={countFor("active", props.initialPages, true)}
-              completedCount={countFor("completed", props.initialPages, true)}
+              activeCount={countFor("active", summaryPages, true)}
+              completedCount={countFor("completed", summaryPages, true)}
               focusMs={
                 props.history.find(
                   (day) => day.localDate === props.selectedDate,
                 )?.totalMs ?? 0
               }
               historical={historical}
-              missedCount={countFor("missed", props.initialPages, true)}
+              missedCount={countFor("missed", summaryPages, true)}
               upcoming={props.selectedDate > props.todayDate}
             />
           )

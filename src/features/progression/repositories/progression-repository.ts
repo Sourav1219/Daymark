@@ -23,8 +23,7 @@ import {
   modernTimezoneNames,
 } from "@/features/reminders/domain/timezone"
 import type { DatabaseExecutor } from "@/db/client"
-import { isLoopbackE2ETestEnvironment } from "@/lib/env/schema"
-import { readServerEnv } from "@/lib/env/server"
+import { logger } from "@/lib/observability/logger"
 import {
   activityEvents,
   tasks,
@@ -41,7 +40,8 @@ import {
   calculateQuestXp,
   calculateCompletionStreak,
   getHunterRankProgress,
-  limitAwardableXp,
+  completionReward,
+  dailyReward,
   localDateForInstant,
   maximumExperiencePoints,
   type HunterRank,
@@ -86,7 +86,7 @@ type RecordProgressionInput = Readonly<{
 
 const reversedLedger = alias(xpLedger, "reversed_ledger")
 
-// Refunds reduce the original loss. They are never new awards or cap usage.
+// Refunds reduce the original loss. They never change the daily reward tier.
 const netDelta = sql<number>`(${xpLedger.xpDelta} + coalesce(${xpLedger.penaltyRefund}, 0))`
 
 const effectiveAward = or(
@@ -206,49 +206,29 @@ async function findQuestDeleteReversal(
   return entry ?? null
 }
 
-/**
- * The scripted browser suite creates and completes a task within seconds. The
- * flag only exists for a loopback host with E2E_TEST_MODE, never in production.
- */
-function skipMinimumAge(): boolean {
-  return isLoopbackE2ETestEnvironment(readServerEnv())
-}
-
-/**
- * XP a completion may award once the anti-farming rules are applied. Reads the
- * task's age and the XP already earned on the completion's local day, so the
- * result depends only on server state.
- */
+/** Use the original, undiscounted priority recorded at completion. Reopening
+ * releases its tier usage. Trash reserves it because restore repays the
+ * original award. Penalties and refunds never change the rate. */
 export async function findAwardableQuestXp(
   database: DatabaseExecutor,
   access: AccessContext,
   input: Readonly<{
     completedAt: Date
     priority: QuestPriority
-    questId: string
     timezone: string
   }>,
 ): Promise<number> {
-  const [task] = await database
+  const priority = sql<QuestPriority>`${activityEvents.payload}->>'priority'`
+  const groups = await database
     .select({
-      createdAt: tasks.createdAt,
-      offlineMutationId: tasks.offlineMutationId,
-      createdOffline: tasks.createdOffline,
-    })
-    .from(tasks)
-    .where(
-      and(
-        eq(tasks.id, input.questId),
-        eq(tasks.workspaceId, access.workspaceId),
-      ),
-    )
-    .limit(1)
-
-  const [earned] = await database
-    .select({
-      total: sql<number>`coalesce(sum(${xpLedger.xpDelta}), 0)::integer`,
+      priority,
+      count: sql<number>`sum(case when ${xpLedger.reason} = 'quest_completion' then 1 else -1 end)::integer`,
+      recent: sql<number>`count(*) filter (where ${xpLedger.reason} = 'quest_completion'
+        and ${activityEvents.occurredAt} between now() - interval '1 minute' and now()
+        and ${activityEvents.payload}->>'syncedAt' is null)::integer`,
     })
     .from(xpLedger)
+    .innerJoin(activityEvents, eq(activityEvents.id, xpLedger.activityEventId))
     .where(
       and(
         eq(xpLedger.workspaceId, access.workspaceId),
@@ -257,25 +237,19 @@ export async function findAwardableQuestXp(
           xpLedger.earnedForLocalDate,
           localDateForInstant(input.completedAt, input.timezone),
         ),
-        inArray(xpLedger.reason, [
-          "quest_completion",
-          "quest_restore",
-          "quest_reopen_reversal",
-          "quest_delete_reversal",
-        ]),
+        inArray(xpLedger.reason, ["quest_completion", "quest_reopen_reversal"]),
       ),
     )
+    .groupBy(priority)
 
-  return limitAwardableXp({
-    baseXp: calculateQuestXp(input.priority),
-    earnedToday: earned?.total ?? 0,
-    taskAgeMs:
-      !task ||
-      (task.createdOffline ?? task.offlineMutationId === input.questId) ||
-      skipMinimumAge()
-        ? null
-        : input.completedAt.getTime() - task.createdAt.getTime(),
-  })
+  const recent = groups.reduce((sum, group) => sum + group.recent, 0)
+  if (recent === 9)
+    logger.info("progression.completion_burst", { windowSeconds: 60 })
+  const previousBase = groups.reduce(
+    (sum, group) => sum + calculateQuestXp(group.priority) * group.count,
+    0,
+  )
+  return completionReward(Math.max(0, previousBase), input.priority)
 }
 
 /**
@@ -659,6 +633,34 @@ export async function findProgressionEventFeedback(
     : null
 }
 
+// Older quick completions and some offline completions have no ledger row.
+// Match the active completion and use its original zone even after travel.
+const savedZone = sql`${activityEvents.payload}->>'timezone'`
+const aliases = Object.entries(modernTimezoneNames).map(
+  ([legacy, current]) => sql`when ${legacy} then ${current}`,
+)
+const eventZone = sql`case ${savedZone} ${sql.join(aliases, sql` `)} else ${savedZone} end`
+const completionDate = sql<string>`(${activityEvents.occurredAt} at time zone (${eventZone}))::date`
+const completionMatch = and(
+  eq(activityEvents.workspaceId, tasks.workspaceId),
+  eq(activityEvents.subjectId, tasks.id),
+  eq(activityEvents.occurredAt, tasks.completedAt),
+)
+function unrewardedCompletion(
+  access: AccessContext,
+  pendingCompletionId?: string,
+) {
+  return and(
+    eq(tasks.workspaceId, access.workspaceId),
+    eq(activityEvents.actorUserId, access.userId),
+    eq(activityEvents.eventType, "quest_completed"),
+    eq(tasks.status, "completed"),
+    isNull(tasks.deletedAt),
+    eq(tasks.xpReward, 0),
+    pendingCompletionId ? ne(tasks.id, pendingCompletionId) : undefined,
+  )
+}
+
 /** XP limits affect points only. Keep one date per completion so undoing
  * one award cannot erase another completion on the same day. */
 export async function listCompletionDates(
@@ -688,40 +690,11 @@ export async function listCompletionDates(
       ),
     )
 
-  // A quick or capped completion has no ledger row. Match the current
-  // completion timestamp to its original actor and local time zone. Undo,
-  // Trash and rescheduling then drop the date without rewriting history.
-  // Older events keep the zone recorded at completion, even after the
-  // user moves. Resolve aliases in SQL before converting that instant.
-  const savedZone = sql`${activityEvents.payload}->>'timezone'`
-  const aliases = Object.entries(modernTimezoneNames).map(
-    ([legacy, current]) => sql`when ${legacy} then ${current}`,
-  )
-  const eventZone = sql`case ${savedZone} ${sql.join(aliases, sql` `)} else ${savedZone} end`
   const withoutXp = database
-    .select({
-      date: sql<string>`(${activityEvents.occurredAt} at time zone (${eventZone}))::date`,
-    })
+    .select({ date: completionDate })
     .from(tasks)
-    .innerJoin(
-      activityEvents,
-      and(
-        eq(activityEvents.workspaceId, tasks.workspaceId),
-        eq(activityEvents.subjectId, tasks.id),
-        eq(activityEvents.occurredAt, tasks.completedAt),
-      ),
-    )
-    .where(
-      and(
-        eq(tasks.workspaceId, access.workspaceId),
-        eq(activityEvents.actorUserId, access.userId),
-        eq(activityEvents.eventType, "quest_completed"),
-        eq(tasks.status, "completed"),
-        isNull(tasks.deletedAt),
-        eq(tasks.xpReward, 0),
-        pendingCompletionId ? ne(tasks.id, pendingCompletionId) : undefined,
-      ),
-    )
+    .innerJoin(activityEvents, completionMatch)
+    .where(unrewardedCompletion(access, pendingCompletionId))
 
   const rows = await awards.unionAll(withoutXp)
   return rows.map(({ date }) => date)
@@ -784,15 +757,14 @@ export async function getQuestPointGoalsRecord(
       ),
     )
 
-  return rows.reduce(
-    (totals, task) => {
-      const points = calculateQuestXp(task.priority)
-      totals.weekly += points
-      if (task.localDate === options.today) totals.daily += points
-      return totals
-    },
-    { daily: 0, weekly: 0 },
-  )
+  const dailyBase = new Map<string, number>()
+  for (const task of rows) {
+    const base = dailyBase.get(task.localDate) ?? 0
+    dailyBase.set(task.localDate, base + calculateQuestXp(task.priority))
+  }
+  let weekly = 0
+  for (const base of dailyBase.values()) weekly += dailyReward(base)
+  return { daily: dailyReward(dailyBase.get(options.today) ?? 0), weekly }
 }
 
 export async function findProgressionRecord(
@@ -819,15 +791,17 @@ export async function findProgressionRecord(
   return record ?? null
 }
 
-export function listProgressionHistoryRecords(
+export async function listProgressionHistoryRecords(
   database: DatabaseExecutor,
   access: AccessContext,
   limit: number,
   localDate?: string,
 ) {
-  return database
+  const history = database
     .select({
+      recordedAt: activityEvents.createdAt,
       earnedForLocalDate: xpLedger.earnedForLocalDate,
+      priority: sql<QuestPriority>`${activityEvents.payload}->>'priority'`,
       eventType: activityEvents.eventType,
       occurredAt: activityEvents.occurredAt,
       questId: sql<
@@ -861,8 +835,33 @@ export function listProgressionHistoryRecords(
         localDate ? eq(xpLedger.earnedForLocalDate, localDate) : undefined,
       ),
     )
-    .orderBy(desc(activityEvents.occurredAt), desc(xpLedger.createdAt))
-    .limit(limit)
+
+  const withoutXp = database
+    .select({
+      recordedAt: activityEvents.createdAt,
+      earnedForLocalDate: completionDate,
+      priority: tasks.priority,
+      eventType: activityEvents.eventType,
+      occurredAt: activityEvents.occurredAt,
+      questId: tasks.id,
+      questTitle: tasks.title,
+      reason: sql<"quest_completion">`'quest_completion'`,
+      xpDelta: sql<number>`0`,
+    })
+    .from(tasks)
+    .innerJoin(activityEvents, completionMatch)
+    .where(
+      and(
+        unrewardedCompletion(access),
+        localDate ? eq(completionDate, localDate) : undefined,
+      ),
+    )
+
+  const timeline = history
+    .unionAll(withoutXp)
+    .orderBy(sql`"occurred_at" desc, "created_at" desc`)
+  // The selected day's total includes every entry, even on days with over 50.
+  return localDate ? timeline : timeline.limit(limit)
 }
 
 export async function getDailyXpSummaryRecord(

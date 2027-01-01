@@ -1,6 +1,7 @@
 "use client"
 
 import { useActionState, useEffect, useRef } from "react"
+import { Pencil } from "lucide-react"
 import { toast } from "sonner"
 
 import { MutationSubmitButton } from "@/components/system/mutation-submit-button"
@@ -43,6 +44,7 @@ export function QuestEditForm({
   return (
     <details className="group/edit" ref={detailsRef}>
       <summary className="motion-interactive w-fit cursor-pointer rounded-control px-2 py-1 text-sm font-medium text-system-blue hover:text-spectral-cyan focus-visible:outline-none">
+        <Pencil aria-hidden="true" />
         Edit Task
       </summary>
       <form

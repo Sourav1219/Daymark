@@ -101,7 +101,7 @@ export function OfflineStorageControl({
         placeholder={
           status.enabled
             ? "Enter passcode to unlock"
-            : `Create passcode (${offlinePasscodeMinLength}+ characters)`
+            : `Passcode (${offlinePasscodeMinLength}+ characters)`
         }
         type="password"
         value={passcode}

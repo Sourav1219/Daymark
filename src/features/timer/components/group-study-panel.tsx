@@ -63,6 +63,7 @@ import {
   GroupStudyPrivacyPopup,
   type GroupStudyPrivacyNotice,
 } from "@/features/timer/components/group-study-privacy-popup"
+import { trackRunningTimer } from "./timer-lifecycle-boundary"
 import { useSheetDismiss } from "@/features/quests/components/use-sheet-dismiss"
 
 function initials(name: string) {
@@ -391,6 +392,7 @@ export function GroupStudyPanel({
         toast.error(result.error.message)
         return
       }
+      trackRunningTimer(result.data.timerSessionId)
       setRoomName(defaultRoomName)
       setSubject("")
       setSheet(null)
@@ -413,6 +415,7 @@ export function GroupStudyPanel({
         router.refresh()
         return
       }
+      trackRunningTimer(result.data.timerSessionId)
       router.refresh()
     })
   }
@@ -837,41 +840,12 @@ function GsSheet({
   open: boolean
   title: string
 }>) {
-  return (
-    <Dialog onOpenChange={(next) => (next ? null : onClose())} open={open}>
-      {open ? (
-        <GsSheetContent
-          description={description}
-          initialFocus={initialFocus}
-          onClose={onClose}
-          title={title}
-        >
-          {children}
-        </GsSheetContent>
-      ) : null}
-    </Dialog>
-  )
-}
-
-function GsSheetContent({
-  children,
-  description,
-  initialFocus,
-  onClose,
-  title,
-}: Readonly<{
-  children: ReactNode
-  description: string
-  initialFocus?: string | undefined
-  onClose: () => void
-  title: string
-}>) {
   const sheetRef = useRef<HTMLDivElement>(null)
-  const { sheetProps } = useSheetDismiss({
+  const { sheetProps, leaveThen } = useSheetDismiss({
     disabled: false,
     dragFrom: ".gs-sheet__grip, .gs-sheet__head",
     onClose,
-    open: true,
+    open,
   })
 
   // Keep clear of the on-screen keyboard.
@@ -893,40 +867,50 @@ function GsSheetContent({
       viewport.removeEventListener("resize", update)
       viewport.removeEventListener("scroll", update)
     }
-  }, [])
+  }, [open])
 
+  // Finish unwinding the sheet history before exposing the tab bar.
+  const closeSheet = () => leaveThen(onClose)
+  if (!open) return null
   return (
-    <DialogContent
-      className="gs-sheet"
-      onOpenAutoFocus={(event) => {
-        const target = initialFocus
-          ? sheetRef.current?.querySelector<HTMLElement>(initialFocus)
-          : null
-        if (target && !target.hasAttribute("disabled")) {
-          event.preventDefault()
-          target.focus()
-        }
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) closeSheet()
       }}
-      overlayClassName="gs-sheet__overlay"
-      portalContainer={document.getElementById("app-device-viewport")}
-      ref={sheetRef}
-      {...sheetProps}
     >
-      <div aria-hidden="true" className="gs-sheet__grip" />
-      <div className="gs-sheet__head">
-        <DialogTitle className="gs-sheet__title">{title}</DialogTitle>
-        <button
-          aria-label="Close"
-          className="gs-sheet__close"
-          onClick={onClose}
-          type="button"
-        >
-          <X aria-hidden="true" />
-        </button>
-      </div>
-      <DialogDescription className="sr-only">{description}</DialogDescription>
-      <div className="gs-sheet__body">{children}</div>
-    </DialogContent>
+      <DialogContent
+        className="gs-sheet"
+        onOpenAutoFocus={(event) => {
+          const target = initialFocus
+            ? sheetRef.current?.querySelector<HTMLElement>(initialFocus)
+            : null
+          if (target && !target.hasAttribute("disabled")) {
+            event.preventDefault()
+            target.focus()
+          }
+        }}
+        overlayClassName="gs-sheet__overlay"
+        portalContainer={document.getElementById("app-device-viewport")}
+        ref={sheetRef}
+        {...sheetProps}
+      >
+        <div aria-hidden="true" className="gs-sheet__grip" />
+        <div className="gs-sheet__head">
+          <DialogTitle className="gs-sheet__title">{title}</DialogTitle>
+          <button
+            aria-label="Close"
+            className="gs-sheet__close"
+            onClick={closeSheet}
+            type="button"
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+        <DialogDescription className="sr-only">{description}</DialogDescription>
+        <div className="gs-sheet__body">{children}</div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import { X } from "lucide-react"
 import { toast } from "sonner"
 
+import { useNewTask } from "@/components/shell/new-task-provider"
 import {
   Dialog,
   DialogContent,
@@ -12,13 +13,17 @@ import {
 } from "@/components/ui/dialog"
 import { useOptionalOffline } from "@/features/offline/components/offline-provider"
 import { editQuestAction } from "@/features/quests/application/actions"
+import {
+  classificationAfterEdit,
+  taskTypes,
+} from "@/features/quests/domain/classification"
 import { QuestFormFields } from "@/features/quests/components/quest-form-fields"
 import { useSheetDismiss } from "@/features/quests/components/use-sheet-dismiss"
 import { parseEditQuestForm } from "@/features/quests/validation/quest-validation"
 import { loadNewTaskOptions } from "../application/home-actions"
 import { homeQuestSnapshot } from "../domain/home-snapshot"
 import type { TodayCard } from "../types"
-import { useTaskSheetSteps } from "./use-task-sheet-steps"
+import { prefersReducedMotion, useTaskSheetSteps } from "./use-task-sheet-steps"
 import { fitTaskViewport } from "./fit-task-viewport"
 import "@/app/styles/new-task-sheet.css"
 
@@ -36,6 +41,7 @@ export function EditTaskSheet({
   // The editor keeps the original version even if Home refreshes mid-edit.
   const quest = homeQuestSnapshot(edit.card)
   const offline = useOptionalOffline()
+  const feedback = useNewTask()
   const {
     step,
     hasTitle,
@@ -89,6 +95,9 @@ export function EditTaskSheet({
     }
     const queued = !navigator.onLine || offline?.isOffline
     cancelAdvance()
+    const origin = event.currentTarget
+      .querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?.getBoundingClientRect()
     setSaving(true)
     setError("")
     try {
@@ -120,6 +129,27 @@ export function EditTaskSheet({
       }
       leaveThen(() => {
         onClose()
+        if (!queued && feedback && origin && !prefersReducedMotion()) {
+          const title = String(data.get("title") ?? quest.title).trim()
+          const classification = classificationAfterEdit(
+            quest,
+            title,
+            String(data.get("description") ?? ""),
+          )
+          feedback.confirmUpdate({
+            id: quest.id,
+            date: null,
+            title,
+            origin,
+            taskType:
+              taskTypes.find((type) => type === data.get("taskType")) ??
+              classification.taskType,
+            customType: String(
+              data.get("customType") ?? classification.customType ?? "",
+            ),
+          })
+          return
+        }
         toast.success(
           queued
             ? "Changes saved offline. Syncing when connected."
@@ -199,7 +229,6 @@ export function EditTaskSheet({
               <QuestFormFields
                 variant="edit-sheet"
                 defaults={quest}
-                gates={options?.gates}
                 customTypes={options?.customTypes}
                 idPrefix="home-edit"
                 timezone={timezone}
@@ -210,6 +239,7 @@ export function EditTaskSheet({
                 <button
                   type="submit"
                   className="quest-composer__submit"
+                  data-pending-action={saving || undefined}
                   disabled={saving || !hasTitle}
                 >
                   {saving ? "Saving…" : "Save changes"}

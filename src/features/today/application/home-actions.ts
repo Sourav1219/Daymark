@@ -4,7 +4,6 @@ import { z } from "zod"
 import { headers } from "next/headers"
 import { requirePersonalWorkspaceReadAccess } from "@/features/authentication/server/authorization"
 import { getDailyStudyHistory } from "@/features/timer/queries/timer-query-service"
-import { getGateList } from "@/features/gates/queries/gate-query-service"
 import { taskTypes } from "@/features/quests/domain/classification"
 import { questPriorities } from "@/features/quests/domain/types"
 import {
@@ -82,15 +81,11 @@ export async function loadHomeFacets() {
 export async function loadNewTaskOptions() {
   const access = await requirePersonalWorkspaceReadAccess()
   await checkHomeRateLimit(access.userId)
-  const [facets, gates] = await Promise.all([
-    getHomeFacets(access),
-    getGateList(access, "active"),
-  ])
+  const facets = await getHomeFacets(access)
   return {
     customTypes: facets.types.flatMap((facet) =>
       facet.taskType === "custom" && facet.customType ? [facet.customType] : [],
     ),
-    gates: gates.map(({ id, name }) => ({ id, name })),
   }
 }
 

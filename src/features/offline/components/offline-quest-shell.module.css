@@ -1,0 +1,232 @@
+.frame.frame {
+  background: var(
+    --night-base,
+    radial-gradient(ellipse at 90% 0%, #d3e1ff, transparent 52%),
+    linear-gradient(#ebf1ff, #f7f9ff 65%, #eaf0ff)
+  );
+  font:
+    700 15px/1.5 var(--font-nunito),
+    sans-serif;
+  color: var(--night-ink, #101d40);
+}
+.frame::after {
+  display: none;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(22px + env(safe-area-inset-top)) 22px 8px;
+}
+.header > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 24px;
+  background: var(--night-amber-tint, #fff4dc);
+  color: var(--night-amber, #8b4a0b);
+  font-size: 13px;
+  font-weight: 800;
+}
+.frame .main {
+  padding: 20px 22px calc(24px + env(safe-area-inset-bottom));
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.main > * {
+  flex-shrink: 0;
+}
+.main h2 {
+  font:
+    800 29px/1.18 var(--font-baloo),
+    var(--font-nunito),
+    sans-serif;
+  letter-spacing: -0.035em;
+}
+.main p {
+  color: var(--night-muted, #566887);
+  text-wrap: balance;
+}
+.center {
+  margin-top: auto;
+}
+.center p {
+  max-width: 300px;
+  margin: 9px auto 0;
+}
+.scene {
+  position: relative;
+  margin: 0 auto 24px;
+  width: 186px;
+  height: 167px;
+  isolation: isolate;
+}
+.scene::before,
+.scene::after {
+  position: absolute;
+  content: "";
+  z-index: -1;
+}
+.scene::before {
+  inset: -36px -40px;
+  background: radial-gradient(
+    ellipse,
+    var(--night-blue-tint, #c9dbff),
+    transparent 70%
+  );
+}
+.scene::after {
+  bottom: 0;
+  left: 36px;
+  width: 119px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--night-shadow, #39539533);
+  filter: blur(5px);
+}
+.fox {
+  position: absolute;
+  left: 5px;
+  bottom: -4px;
+  transform: scale(0.82);
+  transform-origin: bottom center;
+}
+.scene > span {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--night-raised, #fff);
+  color: var(--night-link, #2964eb);
+  box-shadow: 0 5px 16px var(--night-shadow, #234d9d20);
+}
+.main input {
+  margin: 20px 0 12px;
+  height: 52px;
+  font-size: 16px;
+  border-radius: 16px;
+  background: var(--night-input, #fff);
+  border: 1px solid var(--night-edge, #c4d4fa);
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-bottom: auto;
+}
+.primary,
+.secondary,
+.clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 52px;
+  border-radius: 99px;
+  font-size: 16px;
+  font-weight: 850;
+  cursor: pointer;
+}
+.primary,
+.profile {
+  color: white;
+  background: linear-gradient(130deg, #3576ff, #2358dc);
+  box-shadow: 0 8px 18px -7px #275be875;
+}
+.secondary {
+  background: var(--night-blue-tint, #e3edff);
+  color: var(--night-link, #2153be);
+}
+.clear {
+  font-size: 14px;
+  min-height: 44px;
+  color: var(--night-red, #ae3145);
+}
+.main button:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.main button:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.saved {
+  display: grid;
+  gap: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.saved article,
+.profile {
+  border-radius: 20px;
+  padding: 16px 18px;
+}
+.profile strong {
+  font:
+    800 22px var(--font-baloo),
+    sans-serif;
+}
+.profile div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.saved article {
+  background: var(--night-panel, white);
+  border: 1px solid var(--night-line, #dce6ff);
+}
+.saved article h3 {
+  font-size: 16px;
+  font-weight: 850;
+}
+.saved article p {
+  font-size: 14px;
+  margin-top: 4px;
+  text-wrap: wrap;
+}
+.saved small {
+  color: var(--night-link, #2054cd);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main button[aria-busy="true"] svg {
+    animation: reconnect 1s linear infinite;
+  }
+  @keyframes reconnect {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-height: 650px) {
+  .scene {
+    height: 110px;
+    margin-bottom: 12px;
+  }
+  .fox {
+    transform: scale(0.57);
+  }
+  .scene > span {
+    right: 15px;
+    width: 39px;
+    height: 39px;
+  }
+  .frame .main {
+    gap: 14px;
+    padding-block: 12px calc(16px + env(safe-area-inset-bottom));
+  }
+  .center p {
+    font-size: 14px;
+  }
+}
+
+/* Leave the reconnect action reachable while the first-visit prompt is open. */
+:global(body:has(.cookie-consent-overlay--bar)) .frame .main {
+  padding-bottom: calc(13rem + env(safe-area-inset-bottom));
+}

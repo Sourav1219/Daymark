@@ -21,11 +21,21 @@ export function EmptyState({
   title,
   variant = "default",
 }: EmptyStateProps) {
+  if (variant === "trash") {
+    return (
+      <div className={cn("empty-state empty-state--trash", className)}>
+        {icon}
+        <h2 className="empty-state__title">{title}</h2>
+        <p className="empty-state__description">{description}</p>
+        {action}
+      </div>
+    )
+  }
+
   return (
     <Card
       className={cn(
-        "enter-pop border-dashed border-border-strong bg-card/60 shadow-panel",
-        variant === "trash" && "empty-state--trash",
+        "empty-state enter-pop border-dashed border-border-strong bg-card/60 shadow-panel",
         className,
       )}
     >
@@ -36,9 +46,6 @@ export function EmptyState({
               {icon ?? <Orbit className="size-7" />}
             </span>
           </div>
-          {variant === "trash" ? (
-            <span className="empty-state__eyebrow">All clear</span>
-          ) : null}
           <h2 className="empty-state__title mt-5 text-xl font-bold tracking-tight">
             {title}
           </h2>
@@ -46,11 +53,6 @@ export function EmptyState({
             {description}
           </p>
           {action ? <div className="mt-6">{action}</div> : null}
-          {variant === "trash" ? (
-            <p className="empty-state__status">
-              <span aria-hidden="true" /> Nothing waiting in recovery
-            </p>
-          ) : null}
         </div>
       </CardContent>
     </Card>

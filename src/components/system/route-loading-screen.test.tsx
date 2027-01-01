@@ -24,19 +24,17 @@ describe("RouteLoadingScreen", () => {
     expect(loading.closest(".device-frame.contact-frame")).toBeInTheDocument()
   })
 
-  it("keeps a Tasks page refresh on the Tasks page shape", () => {
-    render(<RouteLoadingScreen />)
-
-    expect(screen.getByRole("status", { name: "Loading Tasks" })).toBeVisible()
-    expect(screen.getByRole("heading", { name: "New task" })).toBeVisible()
-    expect(screen.queryByText("Loading your day")).not.toBeInTheDocument()
-    // Tasks is not a tab (the bar's + adds tasks), so no tab is current.
-    expect(
-      screen
-        .getAllByRole("link")
-        .filter((link) => link.getAttribute("aria-current") === "page"),
-    ).toHaveLength(0)
-  })
+  it.each(["/quests", "/gates", "/cleared", "/app/workspaces/workspace-1"])(
+    "uses Home while redirecting %s",
+    (path) => {
+      navigationState.pathname = path
+      render(<RouteLoadingScreen />)
+      expect(
+        screen.getByRole("status", { name: "Loading your day" }),
+      ).toBeVisible()
+      expect(screen.queryByText("New task")).not.toBeInTheDocument()
+    },
+  )
 
   it("renders destination-specific raw content for Progress", () => {
     navigationState.pathname = "/progress"
@@ -54,12 +52,10 @@ describe("RouteLoadingScreen", () => {
   })
 
   it.each([
-    ["/cleared", "Loading Completed", ".quest-search-tools"],
     ["/timer", "Loading Timer", ".tp-ring"],
     ["/progress", "Loading Progress", ".pg-level"],
     ["/profile", "Loading Profile", ".pf-me"],
-    ["/settings", "Loading Settings", "[data-slot='card']"],
-    ["/gates", "Loading Lists", "[data-slot='card']"],
+    ["/settings", "Loading Profile", ".pf-me"],
     ["/contact", "Loading Contact us", ".contact-form"],
     ["/about", "Loading About Traketo", ".about-features-section"],
     ["/privacy", "Loading Privacy and Data Centre", ".policy-list"],
@@ -69,7 +65,6 @@ describe("RouteLoadingScreen", () => {
       "Loading Privacy and Data Centre",
       ".policy-list",
     ],
-    ["/app/workspaces/workspace-1", "Loading workspace", "[data-slot='card']"],
   ])(
     "keeps the %s fallback on the destination page geometry",
     (pathname, accessibleName, productionSelector) => {
@@ -107,13 +102,10 @@ describe("RouteLoadingScreen", () => {
     },
   )
 
-  it("matches the Tasks creation shell instead of a generic card list", () => {
+  it("never shows the old creation screen on a redirect", () => {
     const { container } = render(<RouteLoadingScreen />)
-
-    expect(container.querySelector(".quest-studio")).toBeVisible()
-    expect(container.querySelector(".quest-create-card")).toBeVisible()
-    expect(container.querySelector(".quest-overview__trash")).toBeVisible()
-    expect(container.querySelector(".route-loading__cards")).toBeNull()
+    expect(container.querySelector(".quest-create-card")).toBeNull()
+    expect(container.querySelector(".today-loading")).toBeVisible()
   })
 
   it.each(["/sign-in", "/sign-up"])(

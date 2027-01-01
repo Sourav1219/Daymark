@@ -94,7 +94,10 @@ describe("AttachmentManager", () => {
 
     expect(
       await screen.findByRole("progressbar", { name: "Upload progress: 50%" }),
-    ).toBeInTheDocument()
+    ).toHaveAttribute("aria-valuenow", "50")
+    const upload = screen.getByRole("button", { name: "50%" })
+    expect(upload).toBeDisabled()
+    expect(upload).toHaveAttribute("aria-busy", "true")
     expect(actions.requestAttachmentUploadAction).toHaveBeenCalledWith({
       byteSize: file.size,
       mimeType: "application/pdf",

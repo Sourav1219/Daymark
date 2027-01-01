@@ -1,0 +1,23 @@
+.number {
+  display: inline-block;
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  vertical-align: baseline;
+}
+.reel {
+  display: flex;
+  overflow: clip;
+}
+.reel > span {
+  position: relative;
+}
+.reel > span::after {
+  content: attr(data-digit);
+}
+.reel > [data-before]::before {
+  content: attr(data-before);
+  position: absolute;
+  inset: 0;
+  transform: translateY(calc(-1 * var(--offset)));
+}

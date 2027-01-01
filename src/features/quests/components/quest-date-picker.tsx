@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { CalendarDays, ChevronDown } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { pickerPortal } from "./picker-portal"
+import { openFromTrigger, pickerPortal } from "./picker-portal"
 import { cn } from "@/lib/utils"
 
 const compactDateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -61,6 +61,7 @@ export function QuestDatePicker({
   portalContainer?: HTMLElement | null | undefined
   value: string
 }>) {
+  const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const selected = calendarDate(value)
   const earliest = minDate ? calendarDate(minDate) : undefined
@@ -70,6 +71,7 @@ export function QuestDatePicker({
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger asChild>
         <Button
+          ref={trigger}
           aria-describedby={ariaDescribedby}
           aria-invalid={ariaInvalid}
           aria-label={ariaLabel}
@@ -95,6 +97,10 @@ export function QuestDatePicker({
       </DialogTrigger>
       <DialogContent
         className="quest-date-popover quest-picker-dialog"
+        onOpenAutoFocus={(event) => {
+          if (event.target instanceof HTMLElement)
+            openFromTrigger(event.target, trigger.current)
+        }}
         overlayClassName="quest-picker-dialog__overlay"
         {...(portal ? { portalContainer: portal } : {})}
       >

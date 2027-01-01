@@ -37,7 +37,7 @@ export type TimezoneActionState = ActionResult<{
   version: number
 }> | null
 
-const reminderPaths = ["/settings", "/quests", "/today"] as const
+const reminderPaths = ["/today"] as const
 
 function runReminderMutation<T>(userId: string, mutate: () => Promise<T>) {
   return runActionMutation({
@@ -205,7 +205,7 @@ export async function updateEmailRemindersAction(input: {
         version: settings.version,
       }
     },
-    paths: ["/profile", "/settings"],
+    paths: ["/profile", "/profile/data"],
     rateLimit: { policy: "default", userId: access.userId },
     system: "Reminder",
   })

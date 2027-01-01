@@ -28,7 +28,7 @@ export type GateTransitionInput = Readonly<{
   gateId: string
 }>
 
-const gatePaths = ["/gates", "/quests"] as const
+const gatePaths = ["/today"] as const
 
 function runGateMutation(
   userId: string,

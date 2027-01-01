@@ -81,12 +81,7 @@ describe("editQuestScheduleAction", () => {
         dueAt: new Date("2026-11-01T04:00:00Z"),
       },
     )
-    expect(mocks.revalidatePath.mock.calls).toEqual([
-      ["/quests"],
-      ["/today"],
-      ["/cleared"],
-      ["/gates"],
-    ])
+    expect(mocks.revalidatePath.mock.calls).toEqual([["/today"]])
   })
 
   it("returns field validation failures without mutating", async () => {

@@ -9,7 +9,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { QuestCreateForm } from "@/features/quests/components/quest-create-form"
-import type { QuestGateOption } from "@/features/quests/components/quest-form-fields"
 import { fitTaskViewport } from "./fit-task-viewport"
 import type { SavedTask } from "./task-added-notice"
 import { useSheetDismiss } from "@/features/quests/components/use-sheet-dismiss"
@@ -26,7 +25,6 @@ import "@/app/styles/new-task-sheet.css"
  */
 export function NewTaskSheet({
   customTypes,
-  gates,
   initialDate,
   onCreated,
   onOpenChange,
@@ -35,7 +33,6 @@ export function NewTaskSheet({
 }: Readonly<{
   /** Custom type names already in use, offered when Custom is picked. */
   customTypes?: readonly string[] | undefined
-  gates?: readonly QuestGateOption[] | undefined
   initialDate?: string | undefined
   onCreated?: ((task: SavedTask) => void) | undefined
   onOpenChange: (open: boolean) => void
@@ -47,7 +44,6 @@ export function NewTaskSheet({
       {open ? (
         <NewTaskSheetContent
           customTypes={customTypes}
-          gates={gates}
           initialDate={initialDate}
           onCreated={onCreated}
           onClose={() => onOpenChange(false)}
@@ -64,14 +60,12 @@ export function NewTaskSheet({
  */
 function NewTaskSheetContent({
   customTypes,
-  gates,
   initialDate,
   onCreated,
   onClose,
   timezone,
 }: Readonly<{
   customTypes?: readonly string[] | undefined
-  gates?: readonly QuestGateOption[] | undefined
   initialDate?: string | undefined
   onCreated?: ((task: SavedTask) => void) | undefined
   onClose: () => void
@@ -148,7 +142,6 @@ function NewTaskSheetContent({
       >
         <QuestCreateForm
           customTypes={customTypes}
-          gates={gates}
           initialDate={initialDate}
           onCreated={(task) => {
             leaveThen(() => {

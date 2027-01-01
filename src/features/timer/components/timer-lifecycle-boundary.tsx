@@ -15,6 +15,14 @@ export const legacyActiveTimerStorageKey = "daymark.active-timer-session"
 /** Written on page exit; read back by the next page load in the same tab. */
 export const suspendedTimerStorageKey = "traketo.suspended-timer"
 
+// A second tab may see the running session while the owner's exit
+// request is still in flight. Viewing it must not claim it for auto-resume.
+export function trackRunningTimer(sessionId: string | null) {
+  window.sessionStorage.removeItem(legacyActiveTimerStorageKey)
+  if (sessionId) window.sessionStorage.setItem(activeTimerStorageKey, sessionId)
+  else window.sessionStorage.removeItem(activeTimerStorageKey)
+}
+
 /** A reload is a return within this window; anything later is left paused. */
 const resumeAfterExitWindowMs = 60_000
 /** The exit beacon and the reloaded page race; retry once if it lands late. */
@@ -110,11 +118,10 @@ export function TimerLifecycleBoundary() {
       )
 
       const payload = JSON.stringify({ sessionId })
-      if (
-        typeof navigator.sendBeacon === "function" &&
-        navigator.sendBeacon("/api/timer/suspend", payload)
-      ) {
-        return
+      try {
+        if (navigator.sendBeacon?.("/api/timer/suspend", payload)) return
+      } catch {
+        // Some browsers reject the beacon synchronously. Try keepalive below.
       }
 
       void fetch("/api/timer/suspend", {

@@ -82,6 +82,7 @@ describe("Today task completion", () => {
       const button = renderActiveTask()
       fireEvent.click(button)
       expect(button).toBeDisabled()
+      expect(button.querySelector(".task-check-draw")).toBeInTheDocument()
       expect(completeQuestAction).toHaveBeenCalledWith({
         questId: "study",
         expectedVersion: 4,
@@ -113,6 +114,7 @@ describe("Today task completion", () => {
       })
       expect(button).toBeEnabled()
       expect(button).toHaveAttribute("data-done", "false")
+      expect(button.querySelector(".task-check-draw")).toBeNull()
       expect(celebrate).not.toHaveBeenCalled()
     }
   })
@@ -1304,7 +1306,7 @@ describe("TodayTasks completed section", () => {
     fireEvent.lostPointerCapture(title)
     fireEvent.pointerUp(card)
     // Drag release click is consumed so the card stays open
-    fireEvent.click(card)
+    fireEvent.click(card, { detail: 1 })
     expect(shell).toHaveAttribute("data-swiped", "true")
 
     // Tap card to close

@@ -5,13 +5,13 @@ import type { Route } from "next"
 import { useRouter } from "next/navigation"
 import { Dialog } from "radix-ui"
 import {
-  CheckCircle2,
+  ChartNoAxesColumn,
   House,
-  ListChecks,
-  PanelsTopLeft,
   Plus,
   Search,
-  Settings,
+  Timer,
+  UserRound,
+  Trash2,
   X,
 } from "lucide-react"
 
@@ -19,50 +19,31 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useNewTask } from "./new-task-provider"
 
-const createTaskHref = "/quests#create-quest-title"
-const allTasksHref = "/quests?view=all"
+const createTaskHref = "/today#new-task"
 const commands = [
-  {
-    href: createTaskHref,
-    icon: Plus,
-    label: "Create Task",
-    shortcut: "N",
-  },
+  { href: createTaskHref, icon: Plus, label: "Create task", shortcut: "N" },
   { href: "/today", icon: House, label: "Go to Home", shortcut: "G H" },
+  { href: "/timer", icon: Timer, label: "Go to Timer", shortcut: "G T" },
   {
-    href: allTasksHref,
-    icon: ListChecks,
-    label: "Go to All Tasks",
-    shortcut: "G Q",
+    href: "/progress",
+    icon: ChartNoAxesColumn,
+    label: "Go to Progress",
+    shortcut: "G P",
   },
   {
-    href: "/gates",
-    icon: PanelsTopLeft,
-    label: "Go to Lists",
-    shortcut: "G G",
-  },
-  {
-    href: "/cleared",
-    icon: CheckCircle2,
-    label: "Go to Cleared",
-    shortcut: "G C",
-  },
-  {
-    href: "/settings",
-    icon: Settings,
-    label: "Go to Settings",
+    href: "/profile",
+    icon: UserRound,
+    label: "Go to Profile",
     shortcut: "G S",
   },
+  { href: "/trash", icon: Trash2, label: "Go to Trash", shortcut: "G R" },
 ] as const
 
-const navigationShortcuts = new Map<string, Route>([
-  ["h", "/today"],
-  ["t", "/today"],
-  ["q", allTasksHref],
-  ["g", "/gates"],
-  ["c", "/cleared"],
-  ["s", "/settings"],
-])
+const navigationShortcuts = new Map<string, Route>(
+  commands
+    .filter(({ shortcut }) => shortcut.startsWith("G "))
+    .map(({ shortcut, href }) => [shortcut.slice(-1).toLowerCase(), href]),
+)
 
 export const OPEN_COMMAND_MENU_EVENT = "traketo:open-command-menu"
 
@@ -267,8 +248,7 @@ export function CommandMenu({
             ) : null}
           </div>
           <p className="text-xs text-ink-muted">
-            Shortcuts: Ctrl/⌘ K opens this menu, N creates, G then T/Q/G/L/C
-            navigates.
+            Press Ctrl/⌘ K to open this menu or N to create a task.
           </p>
         </Dialog.Content>
       </Dialog.Portal>

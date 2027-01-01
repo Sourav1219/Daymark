@@ -12,7 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { pickerPortal } from "./picker-portal"
+import { openFromTrigger, pickerPortal } from "./picker-portal"
 import { cn } from "@/lib/utils"
 
 const timeOptions = Array.from({ length: 96 }, (_, index) => {
@@ -77,6 +77,7 @@ export function QuestTimePicker({
   showShortcuts?: boolean | undefined
   value: string
 }>) {
+  const trigger = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(value)
   const [showIPhoneControl, setShowIPhoneControl] = useState(false)
@@ -139,6 +140,7 @@ export function QuestTimePicker({
     >
       <DialogTrigger asChild>
         <Button
+          ref={trigger}
           aria-describedby={ariaDescribedby}
           aria-invalid={ariaInvalid}
           aria-label={ariaLabel}
@@ -162,6 +164,8 @@ export function QuestTimePicker({
       <DialogContent
         className="quest-time-popover quest-picker-dialog"
         onOpenAutoFocus={(event) => {
+          if (dialogRef.current)
+            openFromTrigger(dialogRef.current, trigger.current)
           if (!isIPhoneDevice()) return
 
           event.preventDefault()

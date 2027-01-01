@@ -1,3 +1,4 @@
+import { addTask } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 import { test, expect } from "@playwright/test"
 import postgres from "postgres"
@@ -41,12 +42,7 @@ test("Home classification, independent history pages, and recovery", async ({
   await expect(page).toHaveURL(/\/today$/u, { timeout: 30_000 })
 
   // Create through the real form, exercising the generated INSERT and rules.
-  await page.goto("/quests")
-  await page
-    .getByLabel("Task title", { exact: true })
-    .fill("Reply to client email")
-  await page.getByRole("button", { name: "Create Task", exact: true }).click()
-  await page.getByRole("link", { name: "Continue", exact: true }).click()
+  await addTask(page, "Reply to client email")
   const work = page.getByRole("article", {
     name: "Reply to client email",
     exact: true,
@@ -197,22 +193,7 @@ test("Home classification, independent history pages, and recovery", async ({
       }),
     ).toBeAttached()
 
-    await page.goto("/cleared")
-    await expect(
-      page.getByRole("article", { name: "Completed fixture 0", exact: true }),
-    ).toBeVisible()
-    await expect(page.getByText("Deleted fixture 0")).toHaveCount(0)
-    await page
-      .getByRole("navigation", { name: "Task pages" })
-      .getByRole("button", { name: "Next" })
-      .click()
-    await expect(page).toHaveURL(/\/cleared\?page=2$/u)
-    await expect(
-      page.getByRole("article", { name: "Completed fixture 51", exact: true }),
-    ).toBeVisible()
-
-    await page.goto("/quests")
-    await page.getByRole("button", { name: /^Trash/u }).click()
+    await page.goto("/trash")
     const deleted = page.getByRole("article", {
       name: "Deleted fixture 0",
       exact: true,

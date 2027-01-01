@@ -1,5 +1,1 @@
-import { QuestLoadingState } from "@/features/quests/components/quest-loading-state"
-
-export default function ClearedLoading() {
-  return <QuestLoadingState mode="cleared" />
-}
+export { default } from "../today/loading"

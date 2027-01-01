@@ -52,6 +52,12 @@
   color: var(--night-green, #107458);
   white-space: nowrap;
 }
+.rate {
+  display: block;
+  font-size: 11px;
+  color: var(--night-muted, #53678a);
+  line-height: 1.15;
+}
 .progress {
   margin: 15px auto 0;
   display: flex;

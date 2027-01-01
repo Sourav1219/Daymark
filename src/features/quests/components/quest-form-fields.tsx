@@ -144,7 +144,8 @@ export function QuestFormFields({
     defaults?.projectId &&
     !gates?.some((gate) => gate.id === defaults.projectId)
   const createMode = variant !== "default"
-  const hasGateOptions = Boolean(gates?.length || currentGateMissing)
+  const hasGateOptions =
+    !inSheet && Boolean(gates?.length || currentGateMissing)
   const [schedule, setSchedule] = useState(() => ({
     dueAt: formatZonedLocalInput(defaults?.dueAt, timezone),
     startAt: formatZonedLocalInput(defaults?.startAt, timezone),
@@ -297,6 +298,10 @@ export function QuestFormFields({
 
   return (
     <div className={createMode ? "quest-fields" : "grid gap-4"}>
+      {/* Editing in Home must preserve existing assignments without exposing retired controls. */}
+      {inSheet && defaults?.projectId && (
+        <input type="hidden" name="projectId" value={defaults.projectId} />
+      )}
       {defaults?.parentTaskId ? (
         <input
           name="parentTaskId"

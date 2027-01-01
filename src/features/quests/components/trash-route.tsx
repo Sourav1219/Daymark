@@ -51,18 +51,18 @@ export async function TrashRoute({
           </Link>
           <div className="quest-overview__copy">
             <h1>Trash</h1>
-            <p className="quest-overview__sub">
-              {count === 0
-                ? "Nothing here"
-                : `${count} ${count === 1 ? "task" : "tasks"}`}
-            </p>
+            {count > 0 && (
+              <p className="quest-overview__sub">
+                {count} {count === 1 ? "task" : "tasks"}
+              </p>
+            )}
           </div>
           {count > 0 && <DeleteAllTasks snapshot={snapshot} />}
         </header>
 
         <section aria-label="Deleted tasks" className="quest-studio__panel">
           <QuestList
-            emptyDescription="Tasks you delete show here. You can restore them until midnight on the day you delete them."
+            emptyDescription="Deleted tasks can be restored until midnight on the day you delete them."
             emptyTitle="Trash is empty"
             mode="deleted"
             quests={quests}

@@ -60,9 +60,8 @@ async function seedAccess(database: Database): Promise<AccessContext> {
 }
 
 /**
- * Creates a task that is old enough to earn XP. Completion only awards XP for a
- * task that existed for a few minutes, and created_at is stamped by the
- * database clock, which the fake timers in these suites cannot move.
+ * Keep creation before simulated offline actions even when the database
+ * clock is ahead of the test clock.
  */
 async function createSeasonedQuest(
   database: Database,
@@ -136,7 +135,7 @@ integrationDescribe("server-authoritative progression", () => {
         questId: quest.id,
         expectedVersion: edit.version,
       })
-      expect(result.progression?.xpDelta).toBe(createdOffline ? 35 : 0)
+      expect(result.progression?.xpDelta).toBe(35)
     },
   )
 
@@ -354,7 +353,7 @@ integrationDescribe("server-authoritative progression", () => {
     },
   )
 
-  it("recalculates multiple refunds without changing the daily cap, original debits or a different day", async () => {
+  it("recalculates multiple refunds without changing the reward tiers, original debits or a different day", async () => {
     const date = "2026-08-08"
     for (let i = 0; i < 4; i++) {
       const q = await createSeasonedQuest(database, access, questCommand())
@@ -385,9 +384,9 @@ integrationDescribe("server-authoritative progression", () => {
       failed: 4,
       xpLost: 155,
     })
-    for (const [index, totalXp] of [
-      [1, 90],
-      [0, 130],
+    for (const [index, totalXp, xpDelta] of [
+      [1, 108, 18],
+      [0, 165, 17],
     ] as const) {
       const miss = misses[index]!
       const done = await completeQuest(
@@ -398,7 +397,7 @@ integrationDescribe("server-authoritative progression", () => {
         randomUUID(),
         miss.dueAt,
       )
-      expect(done.progression).toMatchObject({ totalXp, xpDelta: 0 })
+      expect(done.progression).toMatchObject({ totalXp, xpDelta })
     }
     const [last] = await database
       .select()
@@ -410,9 +409,9 @@ integrationDescribe("server-authoritative progression", () => {
       penaltyReversedAt: null,
     })
     expect(await getDailyXpSummary(access, date, database)).toEqual({
-      earned: 200,
+      earned: 235,
       lost: 35,
-      net: 165,
+      net: 200,
     })
     expect(await getDailyXpSummary(access, "2026-08-09", database)).toEqual({
       earned: 0,
@@ -773,7 +772,7 @@ integrationDescribe("server-authoritative progression", () => {
     })
   })
 
-  it("counts an immediate completion for the streak without awarding XP", async () => {
+  it("counts an immediate completion for both streak and points", async () => {
     const quest = await createQuest(database, access, questCommand())
     const now = new Date()
     const completed = await completeQuest(
@@ -786,8 +785,8 @@ integrationDescribe("server-authoritative progression", () => {
     expect(completed.progression).toMatchObject({
       currentStreak: 1,
       streakIncreased: true,
-      totalXp: 0,
-      xpDelta: 0,
+      totalXp: 50,
+      xpDelta: 50,
     })
     const options = { database, now, timezone: "UTC" }
     expect(await getCurrentCompletionStreak(access, options)).toBe(1)
@@ -796,7 +795,7 @@ integrationDescribe("server-authoritative progression", () => {
     expect(dashboard.weekDays).toContainEqual({
       date: dashboard.today,
       keptStreak: true,
-      xp: 0,
+      xp: 50,
     })
     const deleted = await softDeleteQuest(
       database,
@@ -829,10 +828,11 @@ integrationDescribe("server-authoritative progression", () => {
     )
     expect(reopened.progression?.currentStreak).toBe(0)
     expect(await getCurrentCompletionStreak(access, options)).toBe(0)
-    expect(await database.select().from(xpLedger)).toHaveLength(0)
+    expect(reopened.progression?.totalXp).toBe(0)
+    expect(await database.select().from(xpLedger)).toHaveLength(4)
   })
 
-  it("counts each local day once across quick and XP-earning completions", async () => {
+  it("counts each local day once across quick and earlier completions", async () => {
     const now = new Date()
     const yesterday = new Date(now.getTime() - 86_400_000)
     const first = await createSeasonedQuest(database, access, questCommand())
@@ -852,7 +852,7 @@ integrationDescribe("server-authoritative progression", () => {
     expect(earned.progression).toMatchObject({
       currentStreak: 2,
       streakIncreased: true,
-      xpDelta: 0,
+      xpDelta: 35,
     })
     const later = await createSeasonedQuest(database, access, questCommand())
     const sameDay = await completeQuest(
@@ -913,6 +913,10 @@ integrationDescribe("server-authoritative progression", () => {
       keptStreak: true,
       xp: 0,
     })
+    expect(dashboard.completedToday).toBe(1)
+    expect(dashboard.history).toMatchObject([
+      { questId: quest.id, xpDelta: 0, reason: "quest_completion" },
+    ])
     expect(
       await getCurrentCompletionStreak(
         { ...access, userId: randomUUID() },
@@ -921,15 +925,86 @@ integrationDescribe("server-authoritative progression", () => {
     ).toBe(0)
   })
 
-  it("stops awarding XP once the daily cap is reached", async () => {
+  it("keeps the same rate through undo, redo, deletion and restoration", async () => {
+    const now = new Date("2026-08-08T12:00:00Z")
+    for (let i = 0; i < 4; i++) {
+      const task = await createSeasonedQuest(database, access, questCommand())
+      await completeQuest(
+        database,
+        access,
+        { questId: task.id, expectedVersion: 1 },
+        now,
+      )
+    }
+    const task = await createSeasonedQuest(
+      database,
+      access,
+      questCommand("high"),
+    )
+    const id = task.id
+    const command = (version: number) => ({
+      questId: id,
+      expectedVersion: version,
+    })
+    const done = await completeQuest(database, access, command(1), now)
+    expect(done.progression?.xpDelta).toBe(18)
+    const reopened = await reopenQuest(
+      database,
+      access,
+      command(done.version),
+      now,
+    )
+    expect(reopened.progression?.totalXp).toBe(200)
+    const redo = await completeQuest(
+      database,
+      access,
+      command(reopened.version),
+      now,
+    )
+    expect(redo.progression?.totalXp).toBe(218)
+    const deleted = await softDeleteQuest(
+      database,
+      access,
+      command(redo.version),
+      now,
+    )
+    const restored = await restoreQuest(
+      database,
+      access,
+      command(deleted.version),
+      now,
+    )
+    expect(restored.progression?.totalXp).toBe(218)
+    const last = await createSeasonedQuest(
+      database,
+      access,
+      questCommand("high"),
+    )
+    const result = await completeQuest(
+      database,
+      access,
+      { questId: last.id, expectedVersion: 1 },
+      now,
+    )
+    expect(result.progression?.totalXp).toBe(235)
+    const dashboard = await getProgressionDashboard(access, {
+      database,
+      now,
+      historyDate: "2026-08-08",
+      timezone: "UTC",
+    })
+    expect(dashboard.completedToday).toBe(6)
+    expect(dashboard.daily).toEqual({ xp: 235, goal: 235, percent: 100 })
+  })
+
+  it("rewards a busy day across both thresholds and resets at midnight", async () => {
     const completedAt = new Date("2026-08-08T12:00:00.000Z")
     const deltas: number[] = []
-    // Six critical tasks are worth 300 XP; the cap leaves 200 (4 x 50).
-    for (let index = 0; index < 6; index += 1) {
+    for (let index = 0; index < 10; index += 1) {
       const quest = await createSeasonedQuest(
         database,
         access,
-        questCommand("critical", { title: `Capped Quest ${index}` }),
+        questCommand("critical", { title: `Busy day ${index}` }),
       )
       const completed = await completeQuest(
         database,
@@ -940,11 +1015,35 @@ integrationDescribe("server-authoritative progression", () => {
       deltas.push(completed.progression?.xpDelta ?? -1)
     }
 
-    expect(deltas).toEqual([50, 50, 50, 50, 0, 0])
+    expect(deltas).toEqual([50, 50, 50, 50, 25, 25, 25, 25, 10, 10])
     const [projection] = await database
       .select()
       .from(userProgression)
       .where(eq(userProgression.userId, access.userId))
-    expect(projection?.experiencePoints).toBe(200)
+    expect(projection?.experiencePoints).toBe(320)
+    const dashboard = await getProgressionDashboard(access, {
+      database,
+      now: completedAt,
+      timezone: "UTC",
+    })
+    expect(dashboard.completedToday).toBe(10)
+    expect(dashboard.daily).toEqual({ xp: 320, goal: 320, percent: 100 })
+    const next = await createSeasonedQuest(database, access, questCommand())
+    const done = await completeQuest(
+      database,
+      access,
+      { questId: next.id, expectedVersion: 1 },
+      new Date("2026-08-09T00:00:00Z"),
+    )
+    expect(done.progression?.xpDelta).toBe(50)
+    expect(
+      (
+        await getProgressionDashboard(access, {
+          database,
+          now: completedAt,
+          timezone: "UTC",
+        })
+      ).weekly.goal,
+    ).toBe(370)
   })
 })

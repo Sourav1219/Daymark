@@ -3,11 +3,13 @@ import { Check, CircleCheck, RotateCcw } from "lucide-react"
 
 import "@/app/styles/progress-redesign.css"
 
+import { RollingNumber } from "@/components/system/rolling-number"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
 import { MeterFill } from "@/features/progression/components/meter-fill"
 import { ProgressShowMore } from "@/features/progression/components/progress-show-more"
 import { ProgressWeek } from "@/features/progression/components/progress-week"
 import { StreakFlame } from "@/features/progression/components/streak-flame"
+import { calculateQuestXp } from "@/features/progression/domain/progression"
 import { getProgressionDashboard } from "@/features/progression/queries/progression-query-service"
 import { questHomeHref } from "@/features/quests/domain/quest-links"
 import { formatLocalDate } from "@/lib/formatting/date"
@@ -109,7 +111,10 @@ export async function ProgressRoute({
   const { level } = progress
   const weekDays = progress.weekDays ?? []
   const today = progress.today ?? ""
-  const fresh = progress.totalXp <= 0 && progress.history.length === 0
+  const fresh =
+    progress.totalXp <= 0 &&
+    progress.history.length === 0 &&
+    !progress.bestStreak
   const goalMet =
     progress.daily.goal > 0 && progress.daily.xp >= progress.daily.goal
   const yesterday = today
@@ -132,7 +137,13 @@ export async function ProgressRoute({
       <header className="pg-head">
         <h1>Progress</h1>
         <p>
-          {progress.totalXp} total {progress.totalXp === 1 ? "point" : "points"}
+          <span>
+            {progress.totalXp} total{" "}
+            {progress.totalXp === 1 ? "point" : "points"}
+          </span>
+          {progress.completedToday > 0 && (
+            <> · {progress.completedToday} done today</>
+          )}
         </p>
       </header>
       <section aria-label="Level" className="pg-card pg-level">
@@ -173,7 +184,7 @@ export async function ProgressRoute({
             {goalMet ? <CheckIcon /> : null}
           </div>
           <p className="pg-tile__value">
-            {progress.daily.xp}
+            <RollingNumber value={progress.daily.xp} />
             {progress.daily.goal > 0 ? (
               <small> / {progress.daily.goal}</small>
             ) : null}
@@ -296,11 +307,15 @@ export async function ProgressRoute({
                         data-extra={
                           firstIndex + index >= winsShown || undefined
                         }
-                        data-positive={entry.xpDelta > 0}
+                        data-positive={
+                          entry.reason === "quest_completion" ||
+                          entry.xpDelta > 0
+                        }
                         key={`${entry.occurredAt}-${entry.reason}-${index}`}
                       >
                         <span className="pg-win-icon">
-                          {entry.xpDelta > 0 ? (
+                          {entry.reason === "quest_completion" ||
+                          entry.xpDelta > 0 ? (
                             <Check
                               aria-hidden="true"
                               size={16}
@@ -324,13 +339,25 @@ export async function ProgressRoute({
                             <span>{entry.questTitle}</span>
                           )}
                           <span>
-                            {historyLabels[entry.reason]} ·{" "}
+                            {historyLabels[entry.reason]}
+                            {entry.reason === "quest_completion" &&
+                              entry.xpDelta === 0 &&
+                              " · No points"}
+                            {entry.reason === "quest_completion" &&
+                              entry.xpDelta > 0 &&
+                              entry.xpDelta <
+                                calculateQuestXp(entry.priority) &&
+                              ` · ${calculateQuestXp(entry.priority)} base XP`}
+                            {" · "}
                             <time dateTime={entry.occurredAt}>
                               {timeOfDay(entry.occurredAt, progress.timezone)}
                             </time>
                           </span>
                         </div>
-                        <strong>{signed(entry.xpDelta)}</strong>
+                        {(entry.xpDelta !== 0 ||
+                          entry.reason !== "quest_completion") && (
+                          <strong>{signed(entry.xpDelta)}</strong>
+                        )}
                       </li>
                     ))}
                   </ol>

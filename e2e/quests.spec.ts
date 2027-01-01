@@ -1,3 +1,4 @@
+import { startTask, addTask, deleteTask } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 
 import AxeBuilder from "@axe-core/playwright"
@@ -6,7 +7,7 @@ import { completeEmailVerification } from "./helpers/complete-email-verification
 
 test.use({ locale: "en-IN", timezoneId: "Asia/Kolkata" })
 
-test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
+test("creates, edits and completes a task, then deletes and restores another", async ({
   page,
 }) => {
   test.setTimeout(180_000)
@@ -38,22 +39,16 @@ test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
   await manualStreak.getByRole("button", { name: "Back to tasks" }).click()
   await expect(manualStreak).toBeHidden()
 
-  await page.goto("/quests")
-  const createForm = page.locator("form", {
-    has: page.getByRole("button", { name: "Create Task" }),
-  })
-
-  await createForm.getByLabel("Task title").fill(originalTitle)
+  const createForm = await startTask(page, originalTitle)
+  await createForm
+    .getByRole("button", { name: "Tomorrow", exact: true })
+    .click()
   await createForm
     .getByLabel("Description")
     .fill("Record the safe route before the signal fades.")
   await createForm
     .getByRole("combobox", { name: "Priority" })
     .selectOption("high")
-  await createForm
-    .getByRole("group", { name: "Day" })
-    .getByRole("button", { name: "Tomorrow", exact: true })
-    .click()
   // When: From → To, typed as people type times.
   const startTime = createForm.getByLabel("Start time · IST")
   await startTime.fill("9:03am")
@@ -64,40 +59,32 @@ test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
   await dueTime.press("Tab")
   await expect(dueTime).toHaveValue("6:07")
   await createForm.getByRole("button", { name: "Create Task" }).click()
-  await expect(
-    page.getByRole("dialog", { name: "Task created!" }),
-  ).toBeVisible()
-  await page.getByRole("link", { name: "Continue" }).click()
-
-  await page.goto("/quests?view=all")
-  await expect(page.getByLabel("Parent task")).toHaveCount(0)
-  await page.getByRole("searchbox", { name: "Search" }).fill(originalTitle)
-
-  let quest = page.getByRole("article", { name: originalTitle })
-  await expect(quest).toBeVisible()
-  await expect(quest.getByText("high priority")).toBeVisible()
-  await quest.getByText("Edit Task", { exact: true }).click()
-  const editPanel = quest.locator("form").filter({ hasText: "Save changes" })
-  await expect(editPanel.getByLabel("Parent task")).toHaveCount(0)
-  await editPanel.getByLabel("Task title").fill(editedTitle)
-  await editPanel.getByLabel("Priority").selectOption("critical")
-  await editPanel.getByRole("button", { name: "Save changes" }).click()
-  await expect(quest).toBeHidden()
-
-  await page.getByRole("searchbox", { name: "Search" }).fill(editedTitle)
-  await expect(page).toHaveURL(/search=Map(?:\+|%20)the(?:\+|%20)spectral/u)
-  quest = page.getByRole("article", { name: editedTitle })
-  await expect(quest).toBeVisible()
-  await expect(quest.getByText("critical priority")).toBeVisible()
-
-  await quest.getByRole("button", { name: `Complete ${editedTitle}` }).click()
+  await expect(createForm).toBeHidden()
+  await expect(page.locator("[data-delivery]")).toHaveCount(0)
+  const original = page.getByRole("article", {
+    name: originalTitle,
+    exact: true,
+  })
+  await expect(original).toBeVisible()
+  await original
+    .getByRole("button", { name: `Edit task ${originalTitle}` })
+    .click()
+  const edit = page.getByRole("dialog", { name: "Edit task" })
+  await edit.getByLabel("Task title").fill(editedTitle)
+  await edit.getByRole("button", { name: "Anytime", exact: true }).click()
+  await edit
+    .getByRole("combobox", { name: "Priority" })
+    .selectOption("critical")
+  await edit.getByRole("button", { name: "Save changes" }).click()
+  await expect(edit).toHaveCount(0)
+  await page.goto("/today")
+  const quest = page.getByRole("article", { name: editedTitle, exact: true })
+  await quest.getByRole("button", { name: `Clear ${editedTitle}` }).click()
   const earnedStreak = page.getByRole("dialog", { name: "1-day streak" })
   await expect(earnedStreak).toBeVisible()
   await expect(earnedStreak.getByText("Streak started")).toBeVisible()
   await expect(earnedStreak.getByText("+50 XP")).toBeVisible()
   await earnedStreak.getByRole("button", { name: "Done" }).click()
-  await expect(quest).toBeHidden()
-
   await page.goto("/today")
   await expect(
     page.getByRole("heading", { name: "Done", exact: true }),
@@ -145,28 +132,13 @@ test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
     page.getByRole("heading", { name: "Done", exact: true }),
   ).toBeVisible()
 
-  await page.goto("/cleared")
-  quest = page.getByRole("article", { name: editedTitle })
-  await expect(quest).toBeVisible()
-  await expect(
-    quest.locator('[data-slot="badge"]').filter({ hasText: /^Cleared$/u }),
-  ).toBeVisible()
-  await quest.getByRole("button", { name: "Reopen Task" }).click()
-  await expect(quest).toBeHidden()
-
-  await page.goto("/quests?view=all")
-  await page.getByRole("searchbox", { name: "Search" }).fill(editedTitle)
-  quest = page.getByRole("article", { name: editedTitle })
-  await expect(quest).toBeVisible()
-  await quest.getByRole("button", { name: "Delete Task" }).click()
-  const dialog = page.getByRole("alertdialog")
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole("button", { name: "Move to Trash" }).click()
-  await expect(dialog).toBeHidden()
-  await expect(quest).toBeHidden()
-
-  await page.goto("/trash")
-  const trashed = page.getByRole("article", { name: editedTitle })
+  await expect(focusedHistoryTask).toHaveAttribute("data-status", "completed")
+  await page.goto("/today")
+  const recoveryTitle = "Recover a separate task"
+  await addTask(page, recoveryTitle)
+  await deleteTask(page, recoveryTitle)
+  await page.getByRole("link", { name: /Deleted today/ }).click()
+  const trashed = page.getByRole("article", { name: recoveryTitle })
   await expect(trashed).toBeVisible()
   await trashed.getByRole("button", { name: "Restore Task" }).click()
   const restoreTimeline = page.getByRole("alertdialog", {
@@ -181,11 +153,10 @@ test("creates, edits, clears, reopens, deletes, and restores a Quest", async ({
   await expect(restoreTimeline.getByLabel("Due time · IST")).toBeVisible()
   await restoreTimeline.getByRole("button", { name: "Restore to Home" }).click()
   await expect(page).toHaveURL(/\/today$/u)
-  await expect(page.getByRole("article", { name: editedTitle })).toBeVisible()
+  await expect(page.getByRole("article", { name: recoveryTitle })).toBeVisible()
 
-  await page.goto("/quests?view=all")
-  await page.getByRole("searchbox", { name: "Search" }).fill(editedTitle)
-  await expect(page.getByRole("article", { name: editedTitle })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("article", { name: recoveryTitle })).toBeVisible()
 
   const accessibility = await new AxeBuilder({ page }).analyze()
   expect(accessibility.violations).toEqual([])

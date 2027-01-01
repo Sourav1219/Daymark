@@ -1,7 +1,6 @@
 "use client"
 
 import { useFormStatus } from "react-dom"
-import { LoaderCircle } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 
@@ -19,10 +18,13 @@ export function MutationSubmitButton({
   const { pending } = useFormStatus()
 
   return (
-    <Button className={className} disabled={disabled || pending} type="submit">
-      {pending ? (
-        <LoaderCircle aria-hidden="true" className="animate-spin" />
-      ) : null}
+    <Button
+      aria-busy={pending}
+      data-pending-action={pending || undefined}
+      className={className}
+      disabled={disabled || pending}
+      type="submit"
+    >
       {pending ? pendingLabel : idleLabel}
     </Button>
   )

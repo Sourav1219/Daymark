@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useId, useState } from "react"
 import type { Route } from "next"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { FilterX, Search, SlidersHorizontal } from "lucide-react"
@@ -203,46 +203,48 @@ export function QuestFilterBar({
     showStatus && filters.status !== defaultQuestFilters.status,
   ].filter(Boolean).length
 
+  const [expanded, setExpanded] = useState(activeFilterCount > 0)
+  const panelId = useId()
+
   return (
     <section
       aria-label="Task search and filters"
       className="quest-search-tools"
     >
-      <div className="quest-search-tools__topline">
-        <span>
-          <SlidersHorizontal aria-hidden="true" /> Refine your search
-        </span>
-        <small>
-          {activeFilterCount > 0
-            ? `${activeFilterCount} active`
-            : "Quick filters"}
-        </small>
-      </div>
-      <div className="quest-search-tools__query">
-        <Label htmlFor="quest-search">What are you looking for?</Label>
-        <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-system-blue"
-          />
+      <div className="quest-search-tools__row">
+        <div className="quest-search-tools__query">
+          <Search aria-hidden="true" size={18} />
           <Input
             aria-label="Search"
             autoComplete="off"
-            className="pl-12"
             id="quest-search"
             maxLength={160}
             onChange={(event) => {
               setSearchInput(event.target.value)
               onSearchInputChange?.(event.target.value)
             }}
-            placeholder="Search titles and descriptions…"
+            placeholder="Search tasks"
             type="search"
             value={effectiveSearchInput}
           />
         </div>
+        <button
+          type="button"
+          className="quest-search-tools__toggle"
+          data-active={activeFilterCount > 0 || undefined}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal aria-hidden="true" size={17} />
+          Filters{activeFilterCount ? ` (${activeFilterCount})` : ""}
+        </button>
       </div>
-
-      <div className="quest-search-tools__filters">
+      <div
+        id={panelId}
+        hidden={!expanded}
+        className="quest-search-tools__filters"
+      >
         {showStatus ? (
           <FilterSelect
             id="quest-filter-status"
@@ -297,10 +299,6 @@ export function QuestFilterBar({
             <FilterX aria-hidden="true" />
             Reset filters
           </Button>
-          <p className="text-xs text-ink-muted">
-            Filters are stored in the URL, so this view can be shared or
-            bookmarked.
-          </p>
         </div>
       ) : null}
     </section>

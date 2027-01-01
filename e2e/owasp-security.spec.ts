@@ -1,3 +1,4 @@
+import { addTask } from "./helpers/home-tasks"
 import { expect, test } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
@@ -32,24 +33,9 @@ test.describe("Phase 6 — Deep Security & OWASP Audit", () => {
 
     await expect(page).toHaveURL(/\/today$/u)
 
-    // Navigate to /quests and submit task with XSS payload
-    await page.goto("/quests")
-    await page.waitForLoadState("networkidle")
-
     const xssTitle = `<script>window.__xss_triggered=true</script><img src=x onerror="window.__xss_triggered=true">Task_${randomUUID().slice(0, 4)}`
 
-    const createForm = page.locator("form", {
-      has: page.getByRole("button", { name: "Create Task" }),
-    })
-    await createForm.getByLabel("Task title").fill(xssTitle)
-    await createForm.getByRole("button", { name: "Create Task" }).click()
-
-    // Confirm dialog dismiss and check task card in DOM
-    await page
-      .getByRole("dialog", { name: "Task created!" })
-      .getByRole("link", { name: "Continue" })
-      .click()
-    await page.waitForURL("**/today*")
+    await addTask(page, xssTitle)
 
     // The XSS string must be rendered as literal text
     const textNode = page.getByText(xssTitle).first()

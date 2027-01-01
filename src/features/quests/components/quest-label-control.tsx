@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useTransition } from "react"
+import { Tag } from "lucide-react"
 import { toast } from "sonner"
 
 import { MutationSubmitButton } from "@/components/system/mutation-submit-button"
@@ -97,7 +98,8 @@ export function QuestLabelControl({
   return (
     <details>
       <summary className="motion-interactive w-fit cursor-pointer rounded-control px-2 py-1 text-sm font-medium text-system-blue hover:text-spectral-cyan focus-visible:outline-none">
-        Labels ({quest.labels.length})
+        <Tag aria-hidden="true" />
+        Labels
       </summary>
       <form
         action={submitLabels}
@@ -106,12 +108,10 @@ export function QuestLabelControl({
         <input name="questId" type="hidden" value={quest.id} />
         <input name="expectedVersion" type="hidden" value={quest.version} />
         <fieldset className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">
-            Attach Labels to this task
-          </legend>
+          <legend className="mb-2 text-sm font-medium">Assign labels</legend>
           {labels.length === 0 ? (
             <p className="text-sm text-ink-muted">
-              No Labels yet. Create your first one below.
+              Create your first label below.
             </p>
           ) : (
             labels.map((label) => (
@@ -166,18 +166,20 @@ export function QuestLabelControl({
             ))
           )}
         </fieldset>
-        <div className="flex justify-end">
-          <MutationSubmitButton
-            idleLabel="Save Labels"
-            pendingLabel="Saving Labels"
-          />
-        </div>
+        {labels.length > 0 && (
+          <div className="flex justify-end">
+            <MutationSubmitButton
+              idleLabel="Save labels"
+              pendingLabel="Saving labels"
+            />
+          </div>
+        )}
       </form>
       <div className="mt-3 grid gap-2 rounded-panel border border-border-soft bg-surface-inset p-4">
-        <p className="text-sm font-medium">Create a Label</p>
+        <p className="text-sm font-medium">New label</p>
         <div className="flex flex-wrap items-center gap-2">
           <input
-            aria-label="New Label name"
+            aria-label="New label name"
             className="min-h-10 min-w-0 flex-1 rounded-control border border-border-soft bg-background px-3 text-base"
             maxLength={60}
             onChange={(event) => setNewName(event.target.value)}
@@ -186,7 +188,7 @@ export function QuestLabelControl({
             value={newName}
           />
           <select
-            aria-label="New Label color"
+            aria-label="New label colour"
             className="min-h-10 rounded-control border border-border-soft bg-background px-2 text-base"
             onChange={(event) => setNewColor(event.target.value)}
             value={newColor}
@@ -203,7 +205,7 @@ export function QuestLabelControl({
             onClick={createLabel}
             type="button"
           >
-            {pending ? "Saving…" : "Add Label"}
+            {pending ? "Saving…" : "Add label"}
           </button>
         </div>
       </div>

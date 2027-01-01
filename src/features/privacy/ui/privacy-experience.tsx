@@ -669,6 +669,24 @@ export function PrivacyExperience({
                           habit analytics.
                         </p>
                       </div>
+                      <div className="privacy-inventory-detail-box">
+                        <strong>How points work</strong>
+                        <p>
+                          Task priority sets the base points. Low earns 10,
+                          medium 20, high 35 and critical 50. Quick tasks count
+                          too.
+                        </p>
+                        <p>
+                          Each day you earn 100% of the first 200 base points,
+                          50% of the next 200 and 20% after that. If a task
+                          crosses a threshold, each part earns its own rate. We
+                          round the daily total to whole points.
+                        </p>
+                        <p>
+                          Every completed task counts toward your streak, even
+                          when it earns no points.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </details>

@@ -1,5 +1,7 @@
 "use client"
 
+import { calculateQuestXp } from "@/features/progression/domain/progression"
+
 import {
   createContext,
   type ReactNode,
@@ -17,6 +19,8 @@ import {
 import { DeliveryContext } from "@/components/shell/new-task-provider"
 import type { Route } from "next"
 import Link from "next/link"
+import { useOptionalOffline } from "@/features/offline/components/offline-provider"
+import { homeQuestSnapshot } from "@/features/today/domain/home-snapshot"
 import { useRouter } from "next/navigation"
 import { flushSync } from "react-dom"
 import {
@@ -505,8 +509,8 @@ export function TodayTasks({
                 : "Start with one focused task and give your day a clear direction."}
             </p>
           </div>
-          {!historical ? (
-            onCreateTask ? (
+          {!historical &&
+            (onCreateTask ? (
               <button
                 className="today-empty__create"
                 onClick={onCreateTask}
@@ -516,12 +520,11 @@ export function TodayTasks({
                 Create task
               </button>
             ) : (
-              <Link className="today-empty__create" href="/quests">
+              <Link className="today-empty__create" href="/today#new-task">
                 <Plus aria-hidden="true" />
                 Create task
               </Link>
-            )
-          ) : null}
+            ))}
           {!historical ? (
             <div className="today-empty__history">
               <History aria-hidden="true" />
@@ -837,6 +840,7 @@ function TodayTaskCard({
     useContext(TodayTaskContext)
   const [pending, startTransition] = useTransition()
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const offline = useOptionalOffline()
   const [done, setDone] = useState(false)
   const [isDiscarding, setIsDiscarding] = useState(false)
   const router = useRouter()
@@ -885,6 +889,11 @@ function TodayTaskCard({
     startTransition(async () => {
       let result
       try {
+        if (offline && (offline.isOffline || !navigator.onLine)) {
+          await offline.queueCompletion(homeQuestSnapshot(card))
+          toast.success("Task completion queued for reconnection")
+          return
+        }
         result = await completeQuestAction({
           expectedVersion: card.version,
           questId: card.id,
@@ -909,6 +918,7 @@ function TodayTaskCard({
           title: card.title,
           timezone: progression?.timezone,
           version: result.data.version,
+          baseXp: calculateQuestXp(card.priority),
           xpEarned: progression?.xpDelta ?? 0,
         })
 
@@ -930,6 +940,22 @@ function TodayTaskCard({
   function moveTaskToTrash(target: HTMLElement | null) {
     if (isDiscarding) return
     triggerHaptic("heavy")
+
+    if (offline && (offline.isOffline || !navigator.onLine)) {
+      setIsDiscarding(true)
+      void offline
+        .queueTransition(homeQuestSnapshot(card), "delete")
+        .then(() => {
+          toast.success("Task deletion queued for reconnection")
+        })
+        .catch(() => {
+          setIsDiscarding(false)
+          toast.error(
+            "Couldn't queue deletion. Unlock offline data and try again.",
+          )
+        })
+      return
+    }
 
     const fold = captureFold(cardElementRef.current, target)
     clearCardTransform(cardElementRef.current)
@@ -1028,6 +1054,8 @@ function TodayTaskCard({
   const wasDragged = useRef(false)
 
   function handlePointerDown(e: React.PointerEvent<HTMLElement>) {
+    // A new press is intentional, even if the previous drag emitted no click.
+    wasDragged.current = false
     if (
       !canSwipeToDelete ||
       e.button !== 0 ||
@@ -1037,7 +1065,6 @@ function TodayTaskCard({
       )
     )
       return
-    wasDragged.current = false
     drag.current = {
       id: e.pointerId,
       x: e.clientX,
@@ -1110,19 +1137,17 @@ function TodayTaskCard({
       open ? -SWIPE_REVEAL_WIDTH : 0,
     )
     setIsSwipedOpen(open)
-    window.setTimeout(() => {
-      wasDragged.current = false
-    }, 50)
+  }
+
+  function ignoreSwipeClick(e: React.MouseEvent<HTMLElement>) {
+    if (!wasDragged.current || e.detail === 0) return
+    wasDragged.current = false
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   const handleCardClick = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (wasDragged.current) {
-        e.preventDefault()
-        e.stopPropagation()
-        wasDragged.current = false
-        return
-      }
       if (isSwipedOpen) {
         e.preventDefault()
         e.stopPropagation()
@@ -1234,6 +1259,7 @@ function TodayTaskCard({
         data-swiped={isSwipedOpen}
         id={todayTaskElementId(card.id)}
         onClick={handleCardClick}
+        onClickCapture={ignoreSwipeClick}
         onPointerCancel={handlePointerEnd}
         onLostPointerCapture={handlePointerEnd}
         onPointerDown={handlePointerDown}
@@ -1264,7 +1290,7 @@ function TodayTaskCard({
                       className="today-card__title"
                       aria-label={`Edit task ${card.title}`}
                       onClick={() => {
-                        if (!wasDragged.current && !isSwipedOpen)
+                        if (!isSwipedOpen)
                           onEdit?.({ card, scheduleOnly: false })
                       }}
                     >
@@ -1374,6 +1400,7 @@ function TodayTaskCard({
             </div>
             {completed ? (
               <span
+                role="img"
                 aria-label={`${card.title} completed`}
                 className="today-card__done"
               >
@@ -1409,7 +1436,10 @@ function TodayTaskCard({
                 onClick={complete}
                 type="button"
               >
-                <Check aria-hidden="true" />
+                <Check
+                  className={done ? "task-check-draw" : undefined}
+                  aria-hidden="true"
+                />
               </button>
             )}
           </div>

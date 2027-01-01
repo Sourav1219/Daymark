@@ -249,14 +249,12 @@ function InboxList({
     }
 
     return (
-      <div className="notification-empty">
+      <div className="notification-empty" role="status">
         <span className="notification-empty__icon">
           <Inbox aria-hidden="true" />
         </span>
         <p>You&apos;re all caught up</p>
-        <small>
-          Open tasks with less than 30 minutes remaining will appear here.
-        </small>
+        <small>Tasks due within 30 minutes appear here.</small>
       </div>
     )
   }
@@ -438,7 +436,7 @@ function InboxToolbar({
   compact = false,
   controller,
 }: Readonly<{ compact?: boolean; controller: InboxController }>) {
-  if (compact && !controller.unreadCount) return null
+  if (!controller.unreadCount) return null
 
   return (
     <div
@@ -449,9 +447,8 @@ function InboxToolbar({
     >
       {!compact ? (
         <p aria-live="polite">
-          {controller.unreadCount
-            ? `${controller.unreadCount} unread ${controller.unreadCount === 1 ? "alert" : "alerts"}`
-            : "No unread alerts"}
+          {controller.unreadCount} unread{" "}
+          {controller.unreadCount === 1 ? "alert" : "alerts"}
         </p>
       ) : null}
       {controller.unreadCount ? (

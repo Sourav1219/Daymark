@@ -4,14 +4,13 @@ import {
   calculateCompletionStreak,
   calculateFailurePenalty,
   calculateQuestXp,
-  dailyXpCap,
+  dailyReward,
   getLevelProgress,
   getHunterRankProgress,
-  limitAwardableXp,
+  completionReward,
   localDateForInstant,
   maximumExperiencePoints,
   maximumFailurePenalty,
-  minimumXpTaskAgeMs,
 } from "./progression"
 
 describe("progression domain", () => {
@@ -127,55 +126,29 @@ describe("missed task penalties", () => {
   })
 })
 
-describe("limitAwardableXp", () => {
-  const adult = minimumXpTaskAgeMs + 1
-
-  it("awards the full value for an established task under the cap", () => {
-    expect(
-      limitAwardableXp({ baseXp: 35, earnedToday: 0, taskAgeMs: adult }),
-    ).toBe(35)
+describe("daily completion rewards", () => {
+  it.each([
+    [0, 0],
+    [60, 60],
+    [200, 200],
+    [300, 250],
+    [400, 300],
+    [500, 320],
+    [600, 340],
+    [1000, 420],
+  ])("converts %i base points to %i XP", (base, xp) => {
+    expect(dailyReward(base)).toBe(xp)
   })
 
-  it("awards nothing for a task younger than the minimum age", () => {
-    expect(
-      limitAwardableXp({
-        baseXp: 50,
-        earnedToday: 0,
-        taskAgeMs: minimumXpTaskAgeMs - 1,
-      }),
-    ).toBe(0)
-    expect(
-      limitAwardableXp({ baseXp: 50, earnedToday: 0, taskAgeMs: -1_000 }),
-    ).toBe(0)
+  it("splits a single task across each threshold", () => {
+    expect(completionReward(180, "critical")).toBe(35)
+    expect(completionReward(380, "critical")).toBe(16)
+    expect(completionReward(400, "low")).toBe(2)
   })
 
-  it("skips the age rule when the task age is unknown (offline-created)", () => {
-    expect(
-      limitAwardableXp({ baseXp: 20, earnedToday: 0, taskAgeMs: null }),
-    ).toBe(20)
-  })
-
-  it("trims the final award to the room left under the daily cap", () => {
-    expect(
-      limitAwardableXp({
-        baseXp: 50,
-        earnedToday: dailyXpCap - 20,
-        taskAgeMs: adult,
-      }),
-    ).toBe(20)
-  })
-
-  it("awards nothing once the cap is reached or exceeded", () => {
-    for (const earnedToday of [dailyXpCap, dailyXpCap + 40]) {
-      expect(
-        limitAwardableXp({ baseXp: 10, earnedToday, taskAgeMs: adult }),
-      ).toBe(0)
-    }
-  })
-
-  it("ignores a negative running total", () => {
-    expect(
-      limitAwardableXp({ baseXp: 50, earnedToday: -30, taskAgeMs: adult }),
-    ).toBe(50)
+  it("carries fractional points across consecutive high-priority tasks", () => {
+    expect(completionReward(200, "high") + completionReward(235, "high")).toBe(
+      35,
+    )
   })
 })

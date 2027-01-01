@@ -91,7 +91,7 @@ describe("ReminderInboxPanel acknowledgements", () => {
 
     expect(screen.queryByRole("list", { name: "Reminder inbox" })).toBeNull()
     expect(screen.getByText("You're all caught up")).toBeVisible()
-    expect(screen.getByText("No unread alerts")).toBeVisible()
+    expect(screen.queryByText("No unread alerts")).not.toBeInTheDocument()
   })
 })
 

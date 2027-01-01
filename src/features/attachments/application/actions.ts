@@ -26,7 +26,7 @@ import type { ActionResult } from "@/lib/actions/action-result"
 import { r2EnvFromServerEnv } from "@/lib/env/schema"
 import { readServerEnv } from "@/lib/env/server"
 
-const attachmentPaths = ["/quests", "/today", "/cleared"] as const
+const attachmentPaths = ["/today"] as const
 
 function storage() {
   const config = r2EnvFromServerEnv(readServerEnv())

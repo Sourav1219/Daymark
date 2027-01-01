@@ -53,6 +53,8 @@ vi.mock("@/features/quests/application/actions", () => questActions)
 vi.mock("@/features/offline/components/offline-provider", () => ({
   useOptionalOffline: () => null,
   useOffline: () => ({
+    isOffline: false,
+    pendingCount: 0,
     offlineCompletedIds: new Set(),
     queueCompletion: vi.fn(),
     snapshotQuests: vi.fn().mockResolvedValue(undefined),
@@ -752,7 +754,7 @@ describe("Quest organisation controls", () => {
 
     expect(screen.getByRole("link", { name: "Create task" })).toHaveAttribute(
       "href",
-      "/quests",
+      "/today#new-task",
     )
   })
 
@@ -966,9 +968,11 @@ describe("Quest organisation controls", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("preserves an existing parent without showing a parent selector", () => {
+  it("preserves existing list and parent IDs invisibly in the Home editor", () => {
     render(
       <QuestFormFields
+        inSheet
+        variant="edit-sheet"
         defaults={{
           description: "",
           dueAt: null,
@@ -984,10 +988,10 @@ describe("Quest organisation controls", () => {
       />,
     )
 
-    expect(screen.getByLabelText("List")).toHaveValue(
-      "00000000-0000-4000-8000-000000000002",
-    )
-    expect(screen.getByRole("option", { name: "Archived Gate" })).toBeVisible()
+    expect(screen.queryByLabelText("List")).toBeNull()
+    expect(
+      document.querySelector('input[type="hidden"][name="projectId"]'),
+    ).toHaveValue("00000000-0000-4000-8000-000000000002")
     expect(screen.queryByLabelText("Parent task")).not.toBeInTheDocument()
     expect(document.querySelector('input[name="parentTaskId"]')).toHaveValue(
       "00000000-0000-4000-8000-000000000001",
@@ -1366,6 +1370,16 @@ describe("Quest organisation controls", () => {
         reorderable
       />,
     )
+
+    const handle = screen.getByRole("button", {
+      name: "Drag Quest second to reorder",
+    })
+    const row = screen.getByRole("article", { name: "Quest second" })
+    fireEvent.pointerDown(handle, { button: 0, isPrimary: true })
+    expect(row).toHaveAttribute("data-lifted")
+    fireEvent.pointerCancel(handle)
+    expect(row).not.toHaveAttribute("data-lifted")
+    expect(questActions.reorderQuestsAction).not.toHaveBeenCalled()
 
     await user.click(
       screen.getByRole("button", { name: "Move Quest second up" }),

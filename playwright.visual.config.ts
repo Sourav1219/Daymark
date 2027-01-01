@@ -43,7 +43,13 @@ export default defineConfig({
   ],
   webServer: {
     ...webServer,
-    env: { ...webServer?.env, BETTER_AUTH_URL: baseURL },
+    // Keep the sign-up layout independent of credentials on the developer's machine.
+    env: {
+      ...webServer?.env,
+      BETTER_AUTH_URL: baseURL,
+      GOOGLE_CLIENT_ID: "",
+      GOOGLE_CLIENT_SECRET: "",
+    },
     command: `pnpm dev --hostname 127.0.0.1 --port ${port}`,
     url: `${baseURL}/api/health`,
   },

@@ -1,3 +1,4 @@
+import { startTask } from "./helpers/home-tasks"
 import { expect, test } from "@playwright/test"
 import { randomUUID } from "node:crypto"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
@@ -27,34 +28,13 @@ test.describe("Phase 5 — API, Input Validation & Business-Logic Audit", () => 
     // Land on /today
     await expect(page).toHaveURL(/\/today$/u)
 
-    // 1.2 Open Add Task Sheet on /quests
-    await page.goto("/quests")
-    await page.waitForLoadState("networkidle")
-
-    const openCreateBtn = page
-      .getByRole("button", { name: /Add task/iu })
-      .first()
-    if (await openCreateBtn.isVisible()) {
-      await openCreateBtn.click()
-    }
-
-    // 1.3 Test Server-Side Rejection of Empty Title
-    const titleInput = page
-      .getByLabel("Title")
-      .or(page.getByPlaceholder(/What needs to be done/iu))
-      .first()
-    await titleInput.fill("   ") // Whitespace-only
-
-    const saveBtn = page
-      .getByRole("button", { name: /Create task|Save|Add/iu })
-      .first()
-    await saveBtn.click()
-
-    // Expect validation message rejecting empty title
-    await expect(
-      page.getByText(/Give this task a title/iu).first(),
-    ).toBeVisible()
-
+    const sheet = await startTask(page, "   ")
+    const titleInput = sheet.getByLabel("Task title")
+    const saveBtn = sheet.getByRole("button", {
+      name: "Create Task",
+      exact: true,
+    })
+    await expect(saveBtn).toBeDisabled()
     // 1.4 Test Unicode, Emojis, and Length Boundaries in Title
     const richTitle = "🔥 Conquer the Summit 🚀 漢字 & Symbols !@#$"
     await titleInput.fill(richTitle)
@@ -154,28 +134,15 @@ test.describe("Phase 5 — API, Input Validation & Business-Logic Audit", () => 
     await page.getByRole("button", { name: "Create" }).click()
     await completeEmailVerification(page)
 
-    // 3.1 Create a new task on /quests scheduled for Today
-    await page.goto("/quests")
-    await page.waitForLoadState("networkidle")
-
     const taskTitle = `Lifecycle Task ${randomUUID().slice(0, 6)}`
-    const createForm = page.locator("form", {
-      has: page.getByRole("button", { name: "Create Task" }),
-    })
-    await createForm.getByLabel("Task title").fill(taskTitle)
+    const createForm = await startTask(page, taskTitle)
     await createForm
       .getByRole("group", { name: "Day" })
       .getByRole("button", { name: "Today", exact: true })
       .click()
     await createForm.getByRole("button", { name: "Create Task" }).click()
 
-    // 3.2 Follow the "Continue" CTA on TaskCreatedPopup to /today
-    await page
-      .getByRole("link", { name: /Continue/iu })
-      .first()
-      .click()
-    await page.waitForURL("**/today*")
-
+    await expect(createForm).toHaveCount(0)
     // Complete the task via its Clear check button on /today
     const task = page.getByRole("article", { name: taskTitle, exact: true })
     await expect(task).toBeVisible({ timeout: 15_000 })
@@ -192,9 +159,7 @@ test.describe("Phase 5 — API, Input Validation & Business-Logic Audit", () => 
       timeout: 15_000,
     })
 
-    // 3.3 Verify task moves to Cleared archive
-    await page.goto("/cleared")
-    await page.waitForLoadState("networkidle")
+    await page.reload({ waitUntil: "networkidle" })
     const clearedTask = page.getByRole("article", { name: taskTitle })
     await expect(clearedTask).toBeVisible({
       timeout: 15_000,

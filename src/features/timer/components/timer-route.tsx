@@ -68,10 +68,7 @@ import {
   startTimerAction,
   stopTimerAction,
 } from "@/features/timer/application/actions"
-import {
-  activeTimerStorageKey,
-  legacyActiveTimerStorageKey,
-} from "@/features/timer/components/timer-lifecycle-boundary"
+import { trackRunningTimer } from "@/features/timer/components/timer-lifecycle-boundary"
 import { GroupStudyPanel } from "@/features/timer/components/group-study-panel"
 import {
   TimerSessionPopup,
@@ -416,20 +413,6 @@ export function TimerRoute({
     serverOffset,
   ])
 
-  // Only a running timer is paused on page exit; a paused one is left as is,
-  // so it is never picked back up behind the user's back after a reload.
-  const runningSessionId =
-    activeSession?.status === "running" ? activeSessionId : undefined
-  useEffect(() => {
-    if (runningSessionId) {
-      window.sessionStorage.setItem(activeTimerStorageKey, runningSessionId)
-      window.sessionStorage.removeItem(legacyActiveTimerStorageKey)
-      return
-    }
-    window.sessionStorage.removeItem(activeTimerStorageKey)
-    window.sessionStorage.removeItem(legacyActiveTimerStorageKey)
-  }, [runningSessionId])
-
   const dismissCelebration = useCallback(() => setCelebration(null), [])
   function handleResult(
     result: MutationResult,
@@ -512,6 +495,7 @@ export function TimerRoute({
         settings: { mode, durationMinutes: minutes },
       })
       if (!handleResult(result)) return
+      trackRunningTimer(result.data.id)
       scheduleCompletionNotification(result.data, mode, minutes, permission)
       setSessionMode(result.data.id, mode)
       setSessionLength(result.data.id, minutes)
@@ -531,6 +515,7 @@ export function TimerRoute({
         sessionId: activeSession.id,
       })
       if (!handleResult(result)) return
+      trackRunningTimer(null)
       cancelCompletionNotification()
       clearSessionMode(activeSession.id)
       chimePlayedRef.current = false
@@ -553,6 +538,7 @@ export function TimerRoute({
         toast.error(stopResult.error.message)
         return
       }
+      trackRunningTimer(null)
       cancelCompletionNotification()
       clearSessionMode(activeSession.id)
       chimePlayedRef.current = false
@@ -566,6 +552,7 @@ export function TimerRoute({
           `Focus block saved! Starting ${breakMinutes}m break.`,
         )
       ) {
+        trackRunningTimer(startResult.data.id)
         setSessionMode(startResult.data.id, "short-break")
         setSessionLength(startResult.data.id, breakMinutes)
         setSessionMinutes(breakMinutes)
@@ -587,6 +574,7 @@ export function TimerRoute({
         sessionId: activeSession.id,
       })
       if (!handleResult(result)) return
+      trackRunningTimer(null)
       cancelCompletionNotification()
     })
   }
@@ -600,6 +588,7 @@ export function TimerRoute({
         sessionId: activeSession.id,
       })
       if (handleResult(result)) {
+        trackRunningTimer(result.data.id)
         scheduleCompletionNotification(result.data, mode, lengthMinutes)
       }
     })
@@ -838,7 +827,11 @@ export function TimerRoute({
           <h2 className="sr-only" id="focus-timer-heading">
             {activeSession ? "Session in progress" : "Ready when you are"}
           </h2>
-          <div aria-label="Timer mode" className="tp-modes" role="radiogroup">
+          <div
+            aria-label="Timer mode"
+            className="tp-modes glide-track"
+            role="radiogroup"
+          >
             {timerPresets.map((preset) => {
               const isSelected = mode === preset.id
               const isLocked = Boolean(activeSession) && !isSelected

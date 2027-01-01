@@ -57,29 +57,17 @@ function downloadJson(scope: string) {
   form.remove()
 }
 
-function progressLabel(progress: number) {
-  if (progress < 32) return "Collecting account and consent records"
-  if (progress < 58) return "Gathering tasks, sessions, and workspaces"
-  if (progress < 82) return "Adding shared-group and sharing information"
-  return "Packaging your private archive"
-}
-
 export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
   const [open, setOpen] = useState(false)
   const [phase, setPhase] = useState<ExportPhase>("confirm")
   const [includePdf, setIncludePdf] = useState(false)
-  const [progress, setProgress] = useState(0)
   const [result, setResult] = useState<ExportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isContentScrolling, setIsContentScrolling] = useState(false)
-  const progressTimer = useRef<number | null>(null)
   const scrollHideTimer = useRef<number | null>(null)
 
   useEffect(
     () => () => {
-      if (progressTimer.current !== null) {
-        window.clearInterval(progressTimer.current)
-      }
       if (scrollHideTimer.current !== null) {
         window.clearTimeout(scrollHideTimer.current)
       }
@@ -90,7 +78,6 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
   function reset() {
     setPhase("confirm")
     setIncludePdf(false)
-    setProgress(0)
     setResult(null)
     setError(null)
     setIsContentScrolling(false)
@@ -105,25 +92,12 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
   async function startExport() {
     setError(null)
     setResult(null)
-    setProgress(9)
     setPhase("exporting")
-    progressTimer.current = window.setInterval(() => {
-      setProgress((current) =>
-        Math.min(88, current + Math.max(2, 9 - current / 15)),
-      )
-    }, 280)
-
     const response = await exportAccountDataAction({ includePdf }).catch(
       () => null,
     )
 
-    if (progressTimer.current !== null) {
-      window.clearInterval(progressTimer.current)
-      progressTimer.current = null
-    }
-
     if (!response?.ok) {
-      setProgress(0)
       setError(
         response && !response.ok
           ? response.error.message
@@ -133,7 +107,6 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
       return
     }
 
-    setProgress(100)
     setResult(response.data)
     setPhase("ready")
   }
@@ -307,17 +280,10 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
             </DialogDescription>
             <div
               aria-label="Export progress"
-              aria-valuemax={100}
-              aria-valuemin={0}
-              aria-valuenow={Math.round(progress)}
               className="account-export-dialog__progress"
               role="progressbar"
             >
-              <span style={{ width: `${progress}%` }} />
-            </div>
-            <div className="account-export-dialog__progress-copy">
-              <span>{progressLabel(progress)}</span>
-              <strong>{Math.round(progress)}%</strong>
+              <span />
             </div>
           </div>
         ) : null}

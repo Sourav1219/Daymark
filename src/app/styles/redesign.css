@@ -4930,22 +4930,13 @@ Redesign — native mobile app shell, motion, and playful depth
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, #386fe1, #7664ee);
-  box-shadow: 0 0 16px rgba(74, 105, 227, 0.48);
-  transition: width 0.3s ease;
 }
 
-.account-export-dialog__progress-copy {
-  display: flex;
-  width: min(100%, 23rem);
-  justify-content: space-between;
-  gap: 1rem;
-  margin-top: 0.48rem;
-  color: var(--night-muted, #5f6e88);
-  font-size: var(--text-xs);
-}
-
-.account-export-dialog__progress-copy strong {
-  color: var(--night-link, #4269cb);
+@media (prefers-reduced-motion: no-preference) {
+  .account-export-dialog__progress span {
+    width: 42%;
+    animation: action-pending 1.25s ease-in-out infinite;
+  }
 }
 
 .account-export-dialog__ready-icon {

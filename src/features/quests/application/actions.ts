@@ -64,26 +64,10 @@ export type EditQuestScheduleInput = Readonly<{
   startAt?: string | null
 }>
 
-/**
- * Revalidation is scoped per mutation rather than invalidating every task
- * surface on every write. `revalidatePath` runs serially in `runActionMutation`,
- * so each unnecessary path is real added latency after the commit.
- *
- * - ordering only touches the boards that render manual order
- * - creating a task cannot affect Completed or progression
- * - only completing or reopening awards or reverses XP, so only those two
- *   touch /progress
- */
-const boardPaths = ["/quests", "/today"] as const
-const createPaths = ["/quests", "/today", "/gates"] as const
-const lifecyclePaths = ["/quests", "/today", "/cleared", "/gates"] as const
-const progressionPaths = [
-  "/quests",
-  "/today",
-  "/cleared",
-  "/gates",
-  "/progress",
-] as const
+// Only refresh screens that can display the change.
+const homePaths = ["/today"] as const
+const trashPaths = ["/today", "/trash"] as const
+const progressionPaths = ["/today", "/progress"] as const
 
 function runQuestMutation<T>(
   userId: string,
@@ -133,7 +117,7 @@ export async function createQuestAction(
     )
   }
 
-  return runQuestMutation(access.userId, createPaths, async () => {
+  return runQuestMutation(access.userId, homePaths, async () => {
     const summary = await createQuest(getDatabase(), access, parsed.data)
     const targetInstant = parsed.data.startAt ?? parsed.data.dueAt
     const scheduledDate = targetInstant
@@ -161,7 +145,7 @@ export async function rescheduleMissedQuestAction(
   const parsed = parseRescheduleQuest(input, settings.timezone)
   if (!parsed.success)
     return validationFailure("Choose a future start and deadline.", {})
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, homePaths, () =>
     rescheduleMissedQuest(getDatabase(), access, parsed.data),
   )
 }
@@ -188,7 +172,7 @@ export async function editQuestAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, homePaths, () =>
     editQuest(getDatabase(), access, parsed.data),
   )
 }
@@ -207,7 +191,7 @@ export async function editQuestScheduleAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, homePaths, () =>
     editQuestSchedule(getDatabase(), access, parsed.data),
   )
 }
@@ -261,7 +245,7 @@ export async function reorderQuestsAction(
     )
   }
 
-  return runQuestMutation(access.userId, boardPaths, () =>
+  return runQuestMutation(access.userId, homePaths, () =>
     reorderQuests(getDatabase(), access, parsed.data),
   )
 }
@@ -279,7 +263,7 @@ export async function softDeleteQuestAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, trashPaths, () =>
     softDeleteQuest(getDatabase(), access, parsed.data),
   )
 }
@@ -297,7 +281,7 @@ export async function restoreQuestAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, trashPaths, () =>
     restoreQuest(getDatabase(), access, parsed.data),
   )
 }
@@ -309,7 +293,7 @@ export async function emptyTrashAction(
   if (typeof revision !== "string" || !/^[a-f0-9]{64}$/.test(revision)) {
     return validationFailure("Refresh Trash and try again.", {})
   }
-  return runQuestMutation(access.userId, [...lifecyclePaths, "/trash"], () =>
+  return runQuestMutation(access.userId, trashPaths, () =>
     emptyTrash(getDatabase(), access, revision),
   )
 }
@@ -327,7 +311,7 @@ export async function permanentlyDeleteQuestAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, trashPaths, () =>
     permanentlyDeleteQuest(getDatabase(), access, parsed.data),
   )
 }
@@ -346,7 +330,7 @@ export async function restoreQuestWithScheduleAction(
     )
   }
 
-  return runQuestMutation(access.userId, lifecyclePaths, () =>
+  return runQuestMutation(access.userId, trashPaths, () =>
     restoreQuestWithSchedule(getDatabase(), access, parsed.data),
   )
 }

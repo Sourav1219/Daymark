@@ -653,7 +653,7 @@ export function RestoreQuestScheduleDialog({
           {sameDayOnly ? (
             <div
               aria-label="When"
-              className="restore-schedule-dialog__days"
+              className="restore-schedule-dialog__days glide-track"
               data-count={2}
               role="group"
             >
@@ -676,7 +676,7 @@ export function RestoreQuestScheduleDialog({
           ) : (
             <div
               aria-label="Day"
-              className="restore-schedule-dialog__days"
+              className="restore-schedule-dialog__days glide-track"
               data-count={offerAnytime ? 4 : 3}
               role="group"
             >

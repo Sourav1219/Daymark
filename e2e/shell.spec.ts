@@ -30,6 +30,67 @@ async function nameNewTask(page: Page, title: string) {
   return sheet
 }
 
+test("hides the timeline label and dot while a task is swiped open", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await registerShellUser(page)
+
+  const title = "Review itinerary"
+  const sheet = await nameNewTask(page, title)
+  await sheet.getByRole("button", { name: "Create Task", exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page.locator("[data-delivery]")).toHaveCount(0)
+
+  const task = page.getByRole("article", { name: title, exact: true })
+  const row = page.locator(".today-timeline__row", { has: task })
+  const time = row.locator(".today-timeline__time")
+  const dot = row.locator(".today-timeline__node")
+  const cardTitle = task.getByRole("button", { name: `Edit task ${title}` })
+  const remove = row.getByRole("button", {
+    name: `Delete active task ${title}`,
+  })
+
+  async function drag(distance: number) {
+    const bounds = await cardTitle.boundingBox()
+    if (!bounds) throw new Error("Task title is outside the viewport")
+    const x = bounds.x + bounds.width / 2
+    const y = bounds.y + bounds.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + distance, y, { steps: 8 })
+  }
+
+  await expect(time).toHaveCSS("opacity", "1")
+  await drag(-72)
+  await expect(time).toHaveCSS("opacity", "0")
+  await expect(dot).toHaveCSS("opacity", "0")
+  await page.mouse.up()
+  await expect(remove).toBeVisible()
+  await expect(time).toHaveCSS("opacity", "0")
+  await expect(dot).toHaveCSS("opacity", "0")
+  await expect(row.locator(".today-card-shell")).toHaveAttribute(
+    "data-swiped",
+    "true",
+  )
+  // Wait until the open position settles before reversing the gesture.
+  await expect
+    .poll(() =>
+      task.evaluate(
+        (card) => new DOMMatrix(getComputedStyle(card).transform).m41,
+      ),
+    )
+    .toBeLessThanOrEqual(-59)
+
+  await drag(72)
+  await expect(time).toHaveCSS("opacity", "0")
+  await page.mouse.up()
+  await expect(remove).toHaveCount(0)
+  await expect(time).toHaveCSS("opacity", "1")
+  await expect(dot).toHaveCSS("opacity", "1")
+})
+
 test("mobile-frame shell navigation, feedback primitives, and accessibility pass", async ({
   page,
 }) => {
@@ -76,28 +137,12 @@ test("mobile-frame shell navigation, feedback primitives, and accessibility pass
     ).toHaveCount(0)
   }
 
-  // Secondary destinations remain directly addressable outside the compact
-  // four-item tab bar.
-  const secondaryRoutes = [
-    ["Lists", "/gates"],
-    ["Completed", "/cleared"],
-    ["Settings", "/settings"],
-  ] as const
-
-  for (const [label, path] of secondaryRoutes) {
-    await page.goto(path)
-    await expect(page).toHaveURL(new RegExp(`${path}$`, "u"))
-    await expect(
-      page.getByRole("heading", { level: 1, name: label }),
-    ).toBeVisible()
-    await expect(
-      page.getByRole("button", { name: /^Open notifications/u }),
-    ).toHaveCount(0)
-  }
-
+  await page.goto("/settings")
+  await expect(page).toHaveURL(/\/profile$/u)
   await expect(
-    page.locator("#main-content").getByText("Reminder inbox", { exact: true }),
+    page.getByRole("heading", { name: "Profile", level: 1 }),
   ).toBeVisible()
+  await expect(page.getByText("Reminder inbox", { exact: true })).toHaveCount(0)
 
   const accessibility = await new AxeBuilder({ page }).analyze()
   expect(accessibility.violations).toEqual([])
@@ -159,25 +204,19 @@ test("the mobile frame and reduced motion stay usable on a small viewport", asyn
   await expect(primaryNav).toBeVisible()
   await primaryNav.getByRole("link", { name: "Profile" }).click()
   await expect(page.getByRole("region", { name: "Preferences" })).toBeVisible()
-  await page.goto("/quests?view=all")
-
-  await expect(page).toHaveURL(/\/quests\?view=all$/u)
-  await expect(
-    page.getByRole("heading", { level: 1, name: "All tasks" }),
-  ).toBeVisible()
+  await page.goto("/today")
   await expect(primaryNav).toBeVisible()
 
   const title = `Reduced motion Quest ${randomUUID().slice(0, 8)}`
   const createForm = await nameNewTask(page, title)
   await createForm.getByRole("button", { name: "Create Task" }).click()
   await expect(createForm).toBeHidden()
-  await page.getByRole("searchbox", { name: "Search" }).fill(title)
   const quest = page.getByRole("article", { name: title })
   await expect(quest).toBeVisible()
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get("search"))
-    .toBe(title)
-  const complete = quest.getByRole("button", { name: "Complete " + title })
+  await page.getByRole("button", { name: "Search and filter tasks" }).click()
+  await page.getByRole("searchbox", { name: "Search tasks" }).fill(title)
+  await expect(quest).toBeVisible()
+  const complete = quest.getByRole("button", { name: "Clear " + title })
   const toastClose = page.getByRole("button", { name: "Close toast" })
   if (await toastClose.isVisible()) await toastClose.click()
   await page.mouse.move(190, 450)
@@ -210,9 +249,7 @@ test("the mobile frame and reduced motion stay usable on a small viewport", asyn
   )
 })
 
-test("the Home bell and Settings inbox surface a task deadline", async ({
-  page,
-}) => {
+test("the Home bell surfaces a task deadline", async ({ page }) => {
   await registerShellUser(page)
 
   const laterTitle = `Later deadline ${randomUUID().slice(0, 8)}`
@@ -297,20 +334,6 @@ test("the Home bell and Settings inbox surface a task deadline", async ({
   await page.keyboard.press("Escape")
   await expect(
     page.getByRole("button", { name: "Open notifications" }),
-  ).toBeVisible()
-
-  await page.goto("/settings")
-  await expect(
-    page.getByRole("button", { name: /^Open notifications/u }),
-  ).toHaveCount(0)
-  const settingsAlert = page.getByRole("article", {
-    name: `${title} deadline alert`,
-  })
-  await expect(settingsAlert).toContainText(deadlineCopy)
-  const settingsInbox = page.getByRole("list", { name: "Reminder inbox" })
-  await expect(settingsInbox.getByText(laterTitle)).toHaveCount(0)
-  await expect(
-    settingsAlert.getByRole("button", { name: "Mark read" }),
   ).toBeVisible()
 
   await page.goto("/today")
@@ -415,7 +438,9 @@ test("the create button responds while the save is pending and the fox waits for
       "aria-busy",
       "true",
     )
-    await expect(submit).toBeDisabled()
+    await expect(
+      sheet.getByRole("button", { name: "Creating Task" }),
+    ).toBeDisabled()
     await expect(page.locator("[data-delivery]")).toHaveCount(0)
   } finally {
     save.resolve()

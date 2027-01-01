@@ -153,7 +153,7 @@ export function QuestWhenField({
       <legend className="quest-when__label">When</legend>
       <div
         aria-label="Day"
-        className="restore-schedule-dialog__days quest-when__days"
+        className="restore-schedule-dialog__days quest-when__days glide-track"
         role="group"
       >
         <button

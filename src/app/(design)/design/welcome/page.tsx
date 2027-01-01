@@ -1,5 +1,5 @@
-import { WelcomeLab } from "@/features/design-lab/welcome/welcome-lab"
+import { redirect } from "next/navigation"
 
-export default function WelcomeDesignPage() {
-  return <WelcomeLab />
+export default function RetiredPreview() {
+  redirect("/sign-in")
 }

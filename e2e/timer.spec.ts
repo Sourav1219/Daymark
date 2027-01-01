@@ -76,7 +76,20 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
   ).toBeVisible()
   await expect(page.locator("[data-nextjs-dialog]")).toHaveCount(0)
 
-  await page.getByRole("radio", { name: "Stopwatch" }).check()
+  const stopwatch = page.getByRole("radio", { name: "Stopwatch" })
+  await stopwatch.check()
+  // An implicit end grid line can stretch the pill across the whole track.
+  await expect
+    .poll(() =>
+      stopwatch.evaluate((button) => {
+        const track = button.parentElement!
+        const pill = getComputedStyle(track, "::before")
+        return Math.abs(
+          parseFloat(pill.width) - button.getBoundingClientRect().width,
+        )
+      }),
+    )
+    .toBeLessThan(1)
   await page.getByLabel("Session subject").fill("Deep work")
   await page
     .getByRole("button", { name: "Start stopwatch", exact: true })
@@ -168,6 +181,16 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
     page.getByText("Close boundary", { exact: true }).first(),
   ).toBeVisible()
 
+  // A read-only observer must not pause or auto-resume the owner's timer.
+  await backgroundPage.goto("/timer")
+  await expect(
+    backgroundPage.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible()
+  expect(
+    await backgroundPage.evaluate(() =>
+      sessionStorage.getItem("traketo.active-timer-session"),
+    ),
+  ).toBeNull()
   await backgroundPage.bringToFront()
   await page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent("pagehide")),

@@ -23,6 +23,7 @@ import { NewTaskSheet } from "@/features/today/components/new-task-sheet"
 type NewTaskControls = Readonly<{
   close: () => void
   open: () => void
+  confirmUpdate: (task: SavedTask) => void
 }>
 
 // Opening/closing the sheet and starting the landing must not render the
@@ -49,6 +50,9 @@ export function NewTaskProvider({
   function confirm(task: SavedTask) {
     setAdded({ ...task, phase: "waiting" })
   }
+  const confirmUpdate = useCallback((task: SavedTask) => {
+    setAdded({ ...task, change: "updated", phase: "waiting" })
+  }, [])
 
   const reveal = useCallback((id: string, found: boolean) => {
     setAdded((current) =>
@@ -79,19 +83,45 @@ export function NewTaskProvider({
       .then(setOptions)
       .catch(() => {})
   }, [timezone])
+  useEffect(() => {
+    function followShortcut() {
+      if (
+        window.location.pathname !== "/today" ||
+        window.location.hash !== "#new-task"
+      )
+        return
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      )
+      open()
+    }
+    const frame = requestAnimationFrame(followShortcut)
+    window.addEventListener("hashchange", followShortcut)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener("hashchange", followShortcut)
+    }
+  }, [open])
   const close = useCallback(() => setIsOpen(false), [])
-  const controls = useMemo(() => ({ close, open }), [close, open])
+  const controls = useMemo(
+    () => ({ close, open, confirmUpdate }),
+    [close, open, confirmUpdate],
+  )
 
   return (
     <NewTaskContext.Provider value={controls}>
       <SheetOpenContext.Provider value={isOpen}>
-        <DeliveryContext.Provider value={added}>
+        <DeliveryContext.Provider
+          value={added?.change === "updated" ? undefined : added}
+        >
           {children}
         </DeliveryContext.Provider>
       </SheetOpenContext.Provider>
       {added && (
         <TaskAddedNotice
-          key={added.id}
+          key={`${added.change ?? "added"}:${added.id}`}
           task={added}
           sheetOpen={isOpen}
           onReveal={reveal}
@@ -101,7 +131,6 @@ export function NewTaskProvider({
       <NewTaskSheet
         onCreated={confirm}
         customTypes={options?.customTypes}
-        gates={options?.gates}
         initialDate={initialDate}
         onOpenChange={setIsOpen}
         open={isOpen}

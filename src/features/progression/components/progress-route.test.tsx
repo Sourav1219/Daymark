@@ -146,6 +146,20 @@ describe("ProgressRoute", () => {
     ).toBeInTheDocument()
   })
 
+  it("counts a zero-point completion and keeps its Home link visible", async () => {
+    const base = await getProgressionDashboard()
+    getProgressionDashboard.mockResolvedValue({
+      ...base,
+      completedToday: 1,
+      history: [{ ...base.history[0], xpDelta: 0, priority: "medium" }],
+    })
+    render(await ProgressRoute({ access }))
+    expect(screen.getByText(/1 done today/)).toBeVisible()
+    expect(screen.getByText(/Completed · No points/)).toBeVisible()
+    expect(screen.getByRole("link", { name: "Accessible task" })).toBeVisible()
+    expect(screen.queryByText("How points work")).not.toBeInTheDocument()
+  })
+
   it("shows the exact remaining points near a level and a met daily goal", async () => {
     const base = await getProgressionDashboard()
     getProgressionDashboard.mockResolvedValue({

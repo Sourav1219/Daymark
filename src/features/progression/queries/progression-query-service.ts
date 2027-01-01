@@ -4,7 +4,6 @@ import { getDatabase, type Database } from "@/db/client"
 import type { AccessContext } from "@/features/authentication/authorization/access-context"
 import {
   calculateCompletionStreak,
-  dailyXpCap,
   getLevelProgress,
   localWeekBounds,
 } from "@/features/progression/domain/progression"
@@ -114,15 +113,14 @@ export async function getProgressionDashboard(
     0,
     periodDeltas.reduce((total, { xpDelta }) => total + xpDelta, 0),
   )
-  // A goal above the daily XP cap could never be reached.
-  const dailyGoal = Math.min(pointGoals.daily, dailyXpCap)
-  const weeklyGoal = Math.min(pointGoals.weekly, dailyXpCap * 7)
+  const { daily: dailyGoal, weekly: weeklyGoal } = pointGoals
   const progressPercent = (current: number, total: number) =>
     total > 0
       ? Math.max(0, Math.min(100, Math.floor((current / total) * 100)))
       : 0
 
   return {
+    completedToday: dates.filter((date) => date === week.today).length,
     bestStreak: streak.best,
     currentStreak: streak.current,
     daily: {
@@ -132,6 +130,7 @@ export async function getProgressionDashboard(
     },
     history: history.map((entry) => ({
       ...entry,
+      recordedAt: entry.recordedAt.toISOString(),
       occurredAt: entry.occurredAt.toISOString(),
     })),
     level: getLevelProgress(xp),

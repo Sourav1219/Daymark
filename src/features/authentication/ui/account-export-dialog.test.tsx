@@ -77,7 +77,8 @@ describe("AccountExportDialog", () => {
     })
     expect(
       screen.getByRole("progressbar", { name: "Export progress" }),
-    ).toBeInTheDocument()
+    ).not.toHaveAttribute("aria-valuenow")
+    expect(screen.queryByText(/^\d+%$/u)).not.toBeInTheDocument()
 
     finishExport?.(successfulExport)
 

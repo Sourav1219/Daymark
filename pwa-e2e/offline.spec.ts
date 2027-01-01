@@ -1,3 +1,4 @@
+import { addTask, openOfflineStorage } from "../e2e/helpers/home-tasks"
 import { expect, test } from "@playwright/test"
 import { completeEmailVerification } from "../e2e/helpers/complete-email-verification"
 
@@ -32,17 +33,8 @@ test("installs the worker, queues offline creation, recovers, and clears private
   await completeEmailVerification(page)
   await expect(page).toHaveURL(/\/today$/u)
 
-  await page.goto("/quests")
-  await page.getByLabel("Task title").fill("Online cached task")
-  await page.getByRole("button", { name: "Create Task", exact: true }).click()
-  await page.getByRole("link", { name: "Continue" }).click()
-  await expect(page).toHaveURL(/\/today\?task=/u)
-  await page.goto("/quests?view=all")
-  await expect(
-    page.getByRole("article", { name: "Online cached task", exact: true }),
-  ).toBeVisible()
-
-  await page.goto("/settings")
+  await addTask(page, "Online cached task")
+  await openOfflineStorage(page)
   await page
     .getByLabel("Create offline passcode")
     .filter({ visible: true })
@@ -59,17 +51,16 @@ test("installs the worker, queues offline creation, recovers, and clears private
     await navigator.serviceWorker.ready
     return true
   })
-  if (
-    !(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
-  ) {
+  if (!(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))))
     await page.reload()
-  }
   await expect
     .poll(() =>
       page.evaluate(() => Boolean(navigator.serviceWorker.controller)),
     )
     .toBe(true)
-
+  await expect(
+    page.getByRole("button", { name: /^Offline storage/ }),
+  ).toHaveAttribute("aria-expanded", "true")
   await page
     .getByLabel("Offline passcode", { exact: true })
     .fill(offlinePasscode)
@@ -80,9 +71,8 @@ test("installs the worker, queues offline creation, recovers, and clears private
   await page.getByRole("link", { name: "Profile", exact: true }).click()
   await expect(page).toHaveURL(/\/profile$/u)
   // Use client navigation so the unlocked key stays in memory.
-  await page.keyboard.press("g")
-  await page.keyboard.press("q")
-  await expect(page).toHaveURL(/\/quests\?view=all$/u)
+  await page.getByRole("link", { name: "Home", exact: true }).click()
+  await expect(page).toHaveURL(/\/today$/u)
   await expect(
     page.getByRole("article", { name: "Online cached task", exact: true }),
   ).toBeVisible()
@@ -115,12 +105,10 @@ test("installs the worker, queues offline creation, recovers, and clears private
 
   await context.setOffline(true)
   await expect(page.getByText(/Offline — recent tasks/u)).toBeVisible()
-  await page
-    .getByRole("button", { name: "Complete Online cached task" })
-    .click()
+  await page.getByRole("button", { name: "Clear Online cached task" }).click()
   await expect(
     page.getByRole("article", { name: "Online cached task", exact: true }),
-  ).toHaveCount(0)
+  ).toHaveAttribute("data-status", "completed")
   await page.getByRole("button", { name: "New task", exact: true }).click()
   const sheet = page.getByRole("dialog", { name: "New task" })
   await sheet.getByLabel("Task title").fill("Queued offline task")
@@ -169,16 +157,17 @@ test("installs the worker, queues offline creation, recovers, and clears private
 
   await context.setOffline(false)
   await expect(
-    page.getByRole("heading", { name: "All tasks", exact: true }),
+    page.getByRole("link", { name: "Home", exact: true }),
   ).toBeVisible()
   await page.getByLabel("Offline data passcode").fill(offlinePasscode)
   await page.getByRole("button", { name: "Unlock offline data" }).click()
   await expect(
     page.getByRole("article", { name: "Queued offline task", exact: true }),
   ).toBeVisible({ timeout: 20_000 })
+  // Home retains the completed task under Done once replay succeeds.
   await expect(
     page.getByRole("article", { name: "Online cached task", exact: true }),
-  ).toHaveCount(0)
+  ).toHaveAttribute("data-status", "completed")
   await expect(page.getByText(/change queued/u)).toHaveCount(0)
 
   await page.getByRole("link", { name: "Profile" }).click()

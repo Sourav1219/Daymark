@@ -22,6 +22,7 @@ export type CompletedTaskNotice = Readonly<{
   title: string
   timezone?: string | undefined
   version: number
+  baseXp?: number
   xpEarned: number
 }>
 
@@ -47,7 +48,15 @@ export function TaskCompletedPopup({
   const undone = phase === "undone"
   const failed = phase === "error"
   const target = document.getElementById("app-device-viewport") ?? document.body
-  const reward = task.xpEarned > 0 ? <strong>+{task.xpEarned} XP</strong> : null
+  const reward =
+    task.xpEarned > 0 ? (
+      <strong>
+        +{task.xpEarned} XP
+        {task.baseXp && task.xpEarned < task.baseXp ? (
+          <small className={styles.rate}>{task.baseXp} base XP</small>
+        ) : null}
+      </strong>
+    ) : null
 
   useEffect(() => {
     if (pending || failed) return
@@ -68,7 +77,9 @@ export function TaskCompletedPopup({
           {undone ? (
             <RotateCcw aria-hidden />
           ) : (
-            !failed && <Check className={styles.tick} aria-hidden />
+            !failed && (
+              <Check className={`${styles.tick} task-check-draw`} aria-hidden />
+            )
           )}
           <span>
             {failed ? (

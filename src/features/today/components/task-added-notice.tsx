@@ -16,6 +16,7 @@ import styles from "./task-added-notice.module.css"
 export type SavedTask = CreatedQuest & { origin: DOMRectReadOnly }
 
 export type AddedTask = SavedTask & {
+  change?: "updated"
   phase: "waiting" | "landed" | "notice"
 }
 
@@ -61,6 +62,7 @@ export function TaskAddedNotice({
   sheetOpen: boolean
 }) {
   const router = useRouter()
+  const updated = task.change === "updated"
   const requested = useRef(false)
   const stage = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -117,7 +119,9 @@ export function TaskAddedNotice({
     }
 
     function locate() {
-      if (!main || window.location.pathname !== "/today") {
+      // Edits can move a task to a different day. Keep the reader on the
+      // current day and let deliver() land only if the row is visible.
+      if (updated || !main || window.location.pathname !== "/today") {
         ready = true
         deliver()
         return
@@ -172,12 +176,12 @@ export function TaskAddedNotice({
       cancelAnimationFrame(frame)
       observer?.disconnect()
     }
-  }, [task, onReveal, router, sheetOpen])
+  }, [task, updated, onReveal, router, sheetOpen])
 
   return createPortal(
     <div className={styles.delivery} data-delivery={task.phase}>
       <span role="status" className="sr-only">
-        {!sheetOpen && `“${task.title}” added`}
+        {!sheetOpen && `“${task.title}” ${updated ? "updated" : "added"}`}
       </span>
       <div aria-hidden="true" ref={stage} className={styles.stage}>
         <div className={styles.flight}>
@@ -196,7 +200,9 @@ export function TaskAddedNotice({
               </div>
               <i className={styles.ring} />
             </div>
-            <span className={styles.button}>Create Task</span>
+            <span className={styles.button}>
+              {updated ? "Save changes" : "Create Task"}
+            </span>
             <span className={styles.paws}>
               <span className={styles.paw} />
             </span>
@@ -213,7 +219,9 @@ export function TaskAddedNotice({
             <PawPrint size="60%" fill="currentColor" strokeWidth={1.4} />
           </span>
         </span>
-        <span className={styles.caption}>Task added</span>
+        <span className={styles.caption}>
+          {updated ? "Task updated" : "Task added"}
+        </span>
       </div>
     </div>,
     document.getElementById("app-device-viewport") ?? document.body,

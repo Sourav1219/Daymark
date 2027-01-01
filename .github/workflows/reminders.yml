@@ -1,0 +1,28 @@
+name: Process due reminders
+
+on:
+  schedule:
+    # Offset from the top of the hour. The daily Vercel job remains a fallback.
+    - cron: "3-58/5 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: scheduled-reminders
+  cancel-in-progress: false
+
+jobs:
+  reminders:
+    if: github.repository == 'Sourav1219/Daymark' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run the reminder worker
+        env:
+          REMINDER_TOKEN: ${{ secrets.CRON_SECRET_REMINDERS }}
+        run: |
+          test -n "$REMINDER_TOKEN"
+          curl --silent --show-error --fail --max-time 70 \
+            --request POST --header "Authorization: Bearer $REMINDER_TOKEN" \
+            https://traketo.com/api/cron/reminders |
+            jq -e '.failed == 0 and .pushFailures == 0 and .remainingDue == 0'

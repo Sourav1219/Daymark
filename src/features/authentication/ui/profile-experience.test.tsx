@@ -245,14 +245,14 @@ describe("ProfileExperience", () => {
     ).toBeInTheDocument()
     expect(screen.getAllByRole("listitem")).toHaveLength(2)
   })
-  it("opens notifications and links to reminder scheduling", async () => {
+  it("opens notifications without offering retired scheduling tools", async () => {
     const user = userEvent.setup()
     renderProfile()
     await user.click(screen.getByRole("button", { name: /Notifications/ }))
     const dialog = screen.getByRole("dialog", { name: "Notifications" })
     expect(
-      within(dialog).getByRole("link", { name: "Manage task reminders" }),
-    ).toHaveAttribute("href", "/settings#task-reminders")
+      within(dialog).queryByRole("link", { name: "Manage task reminders" }),
+    ).not.toBeInTheDocument()
     expect(
       await within(dialog).findByText(/Unavailable here/),
     ).toBeInTheDocument()

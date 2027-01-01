@@ -1,3 +1,4 @@
+import { addTask } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 
 import { expect, test } from "@playwright/test"
@@ -22,17 +23,9 @@ test("shows a newly created flexible task on the current Home day", async ({
 
   await page.goto("/today?date=2026-08-13")
   await page.goto("/quests")
-
-  const form = page.locator("form", {
-    has: page.getByRole("button", { name: "Create Task" }),
-  })
-  await form.getByLabel("Task title").fill(title)
-  await form.getByRole("button", { name: "Create Task" }).click()
-  await page.getByRole("link", { name: "Continue" }).click()
-
-  await expect(page).toHaveURL(/\/today\?task=[0-9a-f-]+$/u)
-  await expect(page.getByRole("article", { name: title })).toBeVisible()
-  await expect(page.getByRole("article", { name: title })).toBeFocused()
+  await expect(page).toHaveURL(/\/today$/u)
+  await page.waitForLoadState("networkidle")
+  await addTask(page, title)
 
   const toggle = page.getByRole("button", { name: "Search and filter tasks" })
   await toggle.click()

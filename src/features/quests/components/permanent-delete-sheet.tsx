@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState, useTransition, type ReactElement } from "react"
+import { flushSync } from "react-dom"
 import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
@@ -35,40 +36,114 @@ function deletionTime(value: string, now: string, timezone: string) {
   return today ? `Deleted at ${label}` : `Deleted ${label}`
 }
 
-// Keep the existing row in the transition until the sheet and row exit together.
-async function exitDeletedRow(id: string) {
-  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
-  const row = document.querySelector<HTMLElement>(
-    `[data-quest-order-id="${id}"]`,
+const shredDuration = 460
+const shredSweep = 170
+
+function shredCard(card: HTMLElement, layer: HTMLElement, delay: number) {
+  const face = card.cloneNode(true) as HTMLElement
+  face.removeAttribute("aria-labelledby")
+  face.removeAttribute("data-quest-id")
+  face.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"))
+
+  // Clip each copy to one strip. Alternating drops give the cut a ragged edge.
+  const drops = [34, 52, 40, 62, 46, 36, 56, 42, 60, 38, 50, 44]
+  const width = 100 / drops.length
+  for (const [index, drop] of drops.entries()) {
+    const strip = face.cloneNode(true) as HTMLElement
+    const left = index * width
+    const tilt = index % 2 ? 4 : -4
+    strip.style.clipPath = `inset(0 ${100 - left - width}% 0 ${left}%)`
+    strip.style.transformOrigin = `${left + width / 2}% 50%`
+    layer.append(strip)
+    strip.animate(
+      [
+        { transform: "none", opacity: 1 },
+        { transform: "translateY(-3px) scaleX(.93)", opacity: 1, offset: 0.23 },
+        {
+          transform: `translateY(${drop * 0.4}px) rotate(${tilt}deg) scaleX(.8)`,
+          opacity: 0.88,
+          offset: 0.62,
+        },
+        {
+          transform: `translateY(${drop}px) rotate(${tilt * 2}deg) scale(.6,.8)`,
+          opacity: 0,
+        },
+      ],
+      {
+        delay: delay + (index * shredSweep) / (drops.length - 1),
+        duration: shredDuration,
+        easing: "ease-in",
+        fill: "both",
+      },
+    )
+  }
+}
+
+async function exitTrash(id?: string) {
+  if (
+    document.hidden ||
+    !Element.prototype.animate ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   )
-  if (!row?.animate || !row.parentElement) return
-  const gap = parseFloat(getComputedStyle(row.parentElement).rowGap) || 0
-  const height = row.offsetHeight
-  const animation = row.animate(
-    [
+    return
+  const list = document.querySelector<HTMLElement>(".trash-page .trash-groups")
+  if (!list) return
+  const row = id
+    ? list.querySelector<HTMLElement>(`[data-quest-order-id="${id}"]`)
+    : list
+  if (!row?.parentElement) return
+
+  const viewport = document
+    .getElementById("main-content")
+    ?.getBoundingClientRect()
+  const cards = Array.from(
+    row.querySelectorAll<HTMLElement>(".trash-row"),
+  ).filter((card) => {
+    const rect = card.getBoundingClientRect()
+    return (
+      rect.width &&
+      rect.bottom > (viewport?.top ?? 0) &&
+      rect.top < (viewport?.bottom ?? window.innerHeight)
+    )
+  })
+  if (!cards.length) return
+
+  const stagger = Math.min(75, 240 / Math.max(1, cards.length - 1))
+  const end = shredDuration + shredSweep + stagger * (cards.length - 1)
+  const layers: HTMLElement[] = []
+  row.inert = true
+  try {
+    for (const [index, card] of cards.entries()) {
+      const layer = document.createElement("div")
+      layer.className = "trash-shreds"
+      layer.inert = true
+      layer.setAttribute("aria-hidden", "true")
+      card.after(layer)
+      layers.push(layer)
+      shredCard(card, layer, stagger * index)
+    }
+
+    const gap = parseFloat(getComputedStyle(row.parentElement).rowGap) || 0
+    const collapse = id ? { height: "0px", marginBottom: -gap + "px" } : {}
+    const exit = row.animate(
+      [
+        { opacity: 1, height: row.offsetHeight + "px", marginBottom: "0px" },
+        { opacity: 0, ...collapse },
+      ],
       {
-        height: height + "px",
-        opacity: 1,
-        transform: "none",
-        marginBottom: "0px",
+        delay: end - 110,
+        duration: 210,
+        easing: "ease-in-out",
+        fill: "forwards",
       },
-      {
-        height: height + "px",
-        opacity: 0,
-        transform: "scale(.965)",
-        marginBottom: "0px",
-        offset: 0.45,
-      },
-      {
-        height: "0px",
-        opacity: 0,
-        transform: "scale(.965)",
-        marginBottom: -gap + "px",
-      },
-    ],
-    { duration: 340, easing: "ease-in-out", fill: "forwards" },
-  )
-  await animation.finished.catch(() => {})
+    )
+    await exit.finished.catch(() => {})
+    // The server refresh can reuse the list if new tasks arrived during the exit.
+    window.setTimeout(() => exit.cancel(), 300)
+  } finally {
+    layers.forEach((layer) => layer.remove())
+    row.inert = false
+  }
 }
 
 type Snapshot = Readonly<{ count: number; revision: string }>
@@ -129,7 +204,9 @@ export function PermanentDeleteSheet(props: Readonly<SheetProps>) {
             }
             return
           }
-          setOpen(false)
+          // Close the sheet while the action transition still holds the old list.
+          flushSync(() => setOpen(false))
+          await exitTrash()
           leaveThen(() => router.replace("/trash"))
           return
         }
@@ -142,8 +219,8 @@ export function PermanentDeleteSheet(props: Readonly<SheetProps>) {
           setError(result.error.message)
           return
         }
-        setOpen(false)
-        await exitDeletedRow(quest.id)
+        flushSync(() => setOpen(false))
+        await exitTrash(quest.id)
         onDeleted({ id: result.data.id, kind: "permanent", title: quest.title })
         leaveThen(() => router.refresh())
       } catch {

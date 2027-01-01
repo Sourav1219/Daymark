@@ -296,7 +296,7 @@ export function StreakCelebrationPopup({
           )}
           {task && !undone && (
             <div className={styles.summary}>
-              <Check size={24} strokeWidth={3} />
+              <Check className="task-check-draw" size={24} strokeWidth={3} />
               <strong>{task.title}</strong>
               {task.xpEarned > 0 && <b>+{task.xpEarned} XP</b>}
             </div>

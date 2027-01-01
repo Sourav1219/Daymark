@@ -1,3 +1,4 @@
+import { openOfflineStorage } from "./helpers/home-tasks"
 import { randomUUID } from "node:crypto"
 import { expect, test, type Locator } from "@playwright/test"
 import { completeEmailVerification } from "./helpers/complete-email-verification"
@@ -33,7 +34,10 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await page.locator("#privacyNoticeAcknowledged").check()
   await page.getByRole("button", { name: "Create account" }).click()
   await completeEmailVerification(page)
-  await page.emulateMedia({ colorScheme: "dark" })
+  await page.emulateMedia({
+    colorScheme: "dark",
+    reducedMotion: "no-preference",
+  })
   await expect(page.locator("html")).toHaveClass(/\bdark\b/)
   await page.getByRole("button", { name: "New task", exact: true }).click()
   const dialog = page.getByRole("dialog")
@@ -63,6 +67,12 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
   await dialog.getByRole("button", { name: "Save changes" }).click()
   await expect(dialog).toHaveCount(0)
+  const updateNotice = page.locator("[data-delivery]")
+  await expect(
+    updateNotice.getByText("Task updated", { exact: true }),
+  ).toBeVisible()
+  await expect(updateNotice.locator("[data-task-fox]")).toBeVisible()
+  await expect(page).toHaveURL(/\/today$/u)
   await expect(task).toHaveCount(0)
   await page.getByRole("link", { name: "Next day" }).click()
   await task.getByRole("button", { name: "Edit task Playing" }).click()
@@ -118,7 +128,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await expect(updated.getByText("Add date")).toBeVisible()
   await expect(task).toHaveCount(0)
 
-  await page.goto("/settings")
+  await openOfflineStorage(page)
   await page.getByLabel("Create offline passcode").fill("offline-test-passcode")
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded" }),
@@ -133,6 +143,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await dialog.getByLabel("Task title").fill("Tennis practice")
   await dialog.getByRole("button", { name: "Save changes" }).click()
   await expect(page.getByText(/1 change queued/u)).toBeVisible()
+  await expect(updateNotice).toHaveCount(0)
   await expect(
     page.getByRole("article", { name: "Tennis practice" }),
   ).toBeVisible()

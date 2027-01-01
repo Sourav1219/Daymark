@@ -19,9 +19,9 @@ describe("CommandMenu", () => {
     expect(screen.getByRole("dialog", { name: "Command menu" })).toBeVisible()
     expect(screen.getByLabelText("Search commands")).toHaveFocus()
 
-    await user.type(screen.getByLabelText("Search commands"), "lists")
-    await user.click(screen.getByRole("button", { name: /Go to Lists/u }))
-    expect(push).toHaveBeenCalledWith("/gates")
+    await user.type(screen.getByLabelText("Search commands"), "progress")
+    await user.click(screen.getByRole("button", { name: /Go to Progress/u }))
+    expect(push).toHaveBeenCalledWith("/progress")
     expect(
       screen.getByRole("button", { name: "Open command menu" }),
     ).toHaveFocus()
@@ -46,11 +46,11 @@ describe("CommandMenu", () => {
     expect(push).toHaveBeenCalledWith("/today")
   })
 
-  it("navigates to /settings when pressing g then s", async () => {
+  it("navigates to /profile when pressing g then s", async () => {
     const user = userEvent.setup()
     render(<CommandMenu />)
 
     await user.keyboard("gs")
-    expect(push).toHaveBeenCalledWith("/settings")
+    expect(push).toHaveBeenCalledWith("/profile")
   })
 })

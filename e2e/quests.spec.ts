@@ -145,12 +145,21 @@ test("creates, edits and completes a task, then deletes and restores another", a
     name: "Restore for today",
   })
   await expect(restoreTimeline).toBeVisible()
-  // Restoring is today-only: no day switch, just From and To boxes.
+  // Restore is today-only. Near midnight the default is Anytime today.
   await expect(restoreTimeline.getByRole("group", { name: "Day" })).toHaveCount(
     0,
   )
-  await expect(restoreTimeline.getByLabel("Start time · IST")).toBeVisible()
-  await expect(restoreTimeline.getByLabel("Due time · IST")).toBeVisible()
+  const anytime = restoreTimeline.getByRole("button", { name: "Anytime today" })
+  const timed = restoreTimeline.getByRole("button", { name: "Pick a time" })
+  const flexible = (await anytime.getAttribute("aria-pressed")) === "true"
+  if (await timed.isEnabled()) {
+    if (flexible) await timed.click()
+    await expect(restoreTimeline.getByLabel("Start time · IST")).toBeVisible()
+    await expect(restoreTimeline.getByLabel("Due time · IST")).toBeVisible()
+    if (flexible) await anytime.click()
+  } else {
+    await expect(anytime).toHaveAttribute("aria-pressed", "true")
+  }
   await restoreTimeline.getByRole("button", { name: "Restore to Home" }).click()
   await expect(page).toHaveURL(/\/today$/u)
   await expect(page.getByRole("article", { name: recoveryTitle })).toBeVisible()

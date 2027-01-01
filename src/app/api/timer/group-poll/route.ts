@@ -55,10 +55,9 @@ export async function GET(request: Request) {
   )
 
   if (!snapshot) {
-    return NextResponse.json(
-      { message: "Room not found." },
-      { headers: responseHeaders, status: 404 },
-    )
+    // A participant can leave while an update is in flight. Return no
+    // room data and let the client stop listening for this membership.
+    return new Response(null, { headers: responseHeaders, status: 204 })
   }
 
   return NextResponse.json(snapshot, { headers: responseHeaders })

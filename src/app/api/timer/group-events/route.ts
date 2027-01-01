@@ -51,10 +51,9 @@ export async function GET(request: Request) {
     parsed.data.roomId,
   )
   if (!room) {
-    return NextResponse.json(
-      { message: "Room not found." },
-      { headers: noStoreHeaders, status: 404 },
-    )
+    // A participant can leave while an update is in flight. Return no
+    // room data and let the client stop listening for this membership.
+    return new Response(null, { headers: noStoreHeaders, status: 204 })
   }
 
   return (

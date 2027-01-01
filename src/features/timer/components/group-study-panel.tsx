@@ -246,7 +246,7 @@ export function GroupStudyPanel({
           { credentials: "same-origin" },
         )
         if (stopped) return
-        if (response.status === 404) {
+        if (response.status === 204 || response.status === 404) {
           stopped = true
           router.refresh()
           return

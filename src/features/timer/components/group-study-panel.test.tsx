@@ -175,6 +175,19 @@ describe("GroupStudyPanel realtime fallback", () => {
     expect(groupPollCalls()).toHaveLength(3)
   })
 
+  it("refreshes once and stops polling when membership ends", async () => {
+    renderPanel()
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 204 }))
+    const events = EventSourceStub.instances[0]!
+    await act(async () => {
+      events.readyState = EventSourceStub.CLOSED
+      events.onerror?.(new Event("error"))
+      await vi.advanceTimersByTimeAsync(30_000)
+    })
+    expect(groupPollCalls()).toHaveLength(1)
+    expect(mocks.refresh).toHaveBeenCalledOnce()
+  })
+
   it("falls back after three seconds when realtime never opens", async () => {
     renderPanel()
 

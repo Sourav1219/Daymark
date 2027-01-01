@@ -144,7 +144,7 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
     const password = "ValidPassword1234!"
 
     // Create and verify account
-    await page.goto("/sign-up")
+    await page.goto("/sign-up", { waitUntil: "networkidle" })
     await page.getByLabel("Name").fill("Login Tester")
     await page.getByLabel("Email").fill(email)
     await page.getByLabel("Password", { exact: true }).fill(password)

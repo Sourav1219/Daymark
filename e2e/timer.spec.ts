@@ -97,9 +97,7 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
   await expect(
     page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible()
-  await expect(
-    page.getByRole("dialog", { name: "Timer started!" }),
-  ).toHaveCount(0)
+  await expect(page.getByText("Focus started", { exact: true })).toBeVisible()
   await expect(
     page.getByText("Deep work", { exact: true }).first(),
   ).toBeVisible()
@@ -119,9 +117,7 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
   await expect(
     page.getByRole("button", { name: "Resume", exact: true }),
   ).toBeVisible()
-  await expect(page.getByRole("dialog", { name: "Timer paused!" })).toHaveCount(
-    0,
-  )
+  await expect(page.getByText("Timer paused", { exact: true })).toBeVisible()
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible()
   const pausedAt = clockSeconds(await timer.textContent())
   await page.waitForTimeout(1_250)
@@ -129,6 +125,7 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
 
   await page.getByRole("button", { name: "Resume" }).click()
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible()
+  await expect(page.getByText("Timer resumed", { exact: true })).toBeVisible()
   await expect
     .poll(async () => clockSeconds(await timer.textContent()))
     .toBeGreaterThan(pausedAt)
@@ -141,11 +138,7 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
   ).toBeVisible()
 
   await page.getByRole("button", { name: "Finish" }).click()
-  await expect(
-    page.getByRole("dialog", { name: "Session complete!" }),
-  ).toBeVisible()
-  await expect(page.getByText("Session saved to Timer history")).toHaveCount(0)
-  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByText(/^Session saved · /u)).toBeVisible()
   await expect(
     page.getByRole("button", { name: "Start stopwatch", exact: true }),
   ).toBeVisible()
@@ -174,9 +167,7 @@ test("runs, pauses, resumes, edits, isolates history, and pauses on close", asyn
   await expect(
     page.getByRole("button", { name: "Pause", exact: true }),
   ).toBeVisible()
-  await expect(
-    page.getByRole("dialog", { name: "Timer started!" }),
-  ).toHaveCount(0)
+  await expect(page.getByText("Focus started", { exact: true })).toBeVisible()
   await expect(
     page.getByText("Close boundary", { exact: true }).first(),
   ).toBeVisible()

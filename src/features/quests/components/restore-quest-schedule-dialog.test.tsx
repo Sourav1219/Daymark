@@ -80,6 +80,16 @@ describe("Reschedule sheet: day, From, To", () => {
     expect(screen.getByText("1 hr · times in UTC")).toBeVisible()
   })
 
+  it("inserts the colon while a four-digit time is entered", () => {
+    openSheet()
+    const start = screen.getByLabelText("Start time · UTC")
+    fireEvent.focus(start)
+    fireEvent.change(start, { target: { value: "1243" } })
+    expect(start).toHaveValue("12:43")
+    fireEvent.blur(start)
+    expect(screen.getByLabelText("Due time · UTC")).toHaveValue("1:43")
+  })
+
   it("says so when To is before From, and waits", () => {
     openSheet()
     type("Start time · UTC", "4:26pm")
@@ -89,6 +99,26 @@ describe("Reschedule sheet: day, From, To", () => {
     expect(
       screen.getByRole("button", { name: "Reschedule task" }),
     ).toBeDisabled()
+  })
+
+  it("uses an exact picked time and keeps the original duration", () => {
+    openSheet()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Choose start time · UTC" }),
+    )
+    fireEvent.change(
+      screen.getByLabelText("Choose start time · UTC exact value"),
+      {
+        target: { value: "23:47" },
+      },
+    )
+    fireEvent.click(screen.getByRole("button", { name: "Use time" }))
+
+    expect(screen.getByLabelText("Start time · UTC")).toHaveValue("11:47")
+    expect(screen.getByLabelText("Due time · UTC")).toHaveValue("12:47")
+    expect(
+      screen.getByText("1 hr · ends next day · times in UTC"),
+    ).toBeVisible()
   })
 
   it("says so when a time has already passed today", () => {

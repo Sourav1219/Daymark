@@ -51,6 +51,7 @@ export function QuestTimePicker({
   ariaDescribedby,
   ariaInvalid,
   ariaLabel,
+  compact = false,
   disabled,
   id,
   maxTime,
@@ -64,6 +65,8 @@ export function QuestTimePicker({
   ariaDescribedby?: string | undefined
   ariaInvalid?: boolean | undefined
   ariaLabel: string
+  /** Clock-only trigger beside the shared schedule range inputs. */
+  compact?: boolean
   disabled: boolean
   id: string
   /** Latest selectable time on the chosen local day. */
@@ -92,7 +95,8 @@ export function QuestTimePicker({
       (!minTime || option.value >= minTime) &&
       (!maxTime || option.value <= maxTime),
   )
-  const portal = portalContainer ?? pickerPortal()
+  const [triggerPortal, setTriggerPortal] = useState<HTMLElement | null>(null)
+  const portal = portalContainer ?? triggerPortal ?? pickerPortal()
 
   function updateExactTime(next: string) {
     // Native time inputs temporarily emit an empty value while a person edits
@@ -100,6 +104,7 @@ export function QuestTimePicker({
     // does not replace it with its 09:00/17:00 fallback mid-entry.
     setDraft(next)
     if (
+      !compact &&
       exactTimePattern.test(next) &&
       (!minTime || next >= minTime) &&
       (!maxTime || next <= maxTime)
@@ -125,6 +130,15 @@ export function QuestTimePicker({
     <Dialog
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
+          if (compact) {
+            setTriggerPortal(
+              trigger.current?.closest<HTMLElement>(
+                '[data-slot="alert-dialog-content"]',
+              ) ??
+                trigger.current?.closest<HTMLElement>(".device-frame") ??
+                null,
+            )
+          }
           const initialDraft =
             value && minTime && value < minTime
               ? minTime
@@ -145,8 +159,8 @@ export function QuestTimePicker({
           aria-invalid={ariaInvalid}
           aria-label={ariaLabel}
           className={cn(
-            "quest-time-trigger",
-            !value && "quest-time-trigger--empty",
+            compact ? "schedule-time-picker-button" : "quest-time-trigger",
+            !compact && !value && "quest-time-trigger--empty",
           )}
           disabled={disabled}
           id={id}
@@ -154,11 +168,15 @@ export function QuestTimePicker({
           variant="outline"
         >
           <Clock3 aria-hidden="true" className="shrink-0" />
-          <span>{value || "Set time"}</span>
-          <ChevronDown
-            aria-hidden="true"
-            className="quest-time-trigger__chevron shrink-0"
-          />
+          {!compact && (
+            <>
+              <span>{value || "Set time"}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="quest-time-trigger__chevron shrink-0"
+              />
+            </>
+          )}
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -166,7 +184,7 @@ export function QuestTimePicker({
         onOpenAutoFocus={(event) => {
           if (dialogRef.current)
             openFromTrigger(dialogRef.current, trigger.current)
-          if (!isIPhoneDevice()) return
+          if (!compact && !isIPhoneDevice()) return
 
           event.preventDefault()
           dialogRef.current?.focus({ preventScroll: true })
@@ -178,7 +196,9 @@ export function QuestTimePicker({
         <div className="quest-time-popover__header">
           <Clock3 aria-hidden="true" />
           <div>
-            <DialogTitle>Choose an exact time</DialogTitle>
+            <DialogTitle>
+              {compact ? ariaLabel : "Choose an exact time"}
+            </DialogTitle>
             <DialogDescription>
               {showShortcuts
                 ? "Enter any minute, or use a 15-minute shortcut."

@@ -203,10 +203,7 @@ test("keeps every Group Study participant independent", async ({ browser }) => {
       .getByRole("dialog", { name: /^Leave /u })
       .getByRole("button", { name: "Leave room" })
       .click()
-    await expect(
-      first.getByRole("dialog", { name: "Session complete!" }),
-    ).toBeVisible()
-    await first.getByRole("button", { name: "Continue" }).click()
+    await expect(first.getByText(/^Left room\./u)).toBeVisible()
 
     await expect(second.getByText("Live · just you")).toBeVisible({
       timeout: 7_000,
@@ -225,10 +222,7 @@ test("keeps every Group Study participant independent", async ({ browser }) => {
       .getByRole("dialog", { name: /^Leave /u })
       .getByRole("button", { name: "Leave room" })
       .click()
-    await expect(
-      second.getByRole("dialog", { name: "Session complete!" }),
-    ).toBeVisible()
-    await second.getByRole("button", { name: "Continue" }).click()
+    await expect(second.getByText(/^Left room\./u)).toBeVisible()
     await expect(
       second.getByRole("button", { name: /^Study together/u }),
     ).toBeVisible()

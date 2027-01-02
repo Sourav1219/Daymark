@@ -75,8 +75,8 @@ import {
   type GroupStudyNoticeState,
 } from "@/features/timer/components/group-study-notice"
 import {
-  TimerSessionPopup,
-  type TimerSessionCelebration,
+  TimerSessionPill,
+  type TimerSessionNotice,
 } from "@/features/timer/components/timer-session-popup"
 import { calculateTimerElapsedMs } from "@/features/timer/domain/timer"
 import type {
@@ -233,8 +233,9 @@ export function TimerRoute({
   const [subject, setSubject] = useState("")
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingSubject, setEditingSubject] = useState("")
-  const [celebration, setCelebration] =
-    useState<TimerSessionCelebration | null>(null)
+  const [sessionNotice, setSessionNotice] = useState<TimerSessionNotice | null>(
+    null,
+  )
   const [roomNotice, setRoomNotice] = useState<{
     key: number
     value: GroupStudyNoticeState
@@ -425,16 +426,17 @@ export function TimerRoute({
     serverOffset,
   ])
 
-  const dismissCelebration = useCallback(() => setCelebration(null), [])
+  const dismissSessionNotice = useCallback(() => setSessionNotice(null), [])
   function handleResult(
     result: MutationResult,
-    successMessage?: string,
   ): result is SuccessfulMutationResult {
     if (!result.ok) {
-      toast.error(result.error.message)
+      toast.error(result.error.message, {
+        duration: Infinity,
+        closeButton: true,
+      })
       return false
     }
-    if (successMessage) toast.success(successMessage)
     setNow(wallClockNow())
     router.refresh()
     return true
@@ -496,9 +498,10 @@ export function TimerRoute({
   }
 
   function startNewTimer(overrideSubject?: string) {
+    const chosenSubject = (overrideSubject ?? subject).trim()
+    if (!chosenSubject) return
+
     triggerHaptic("heavy")
-    const chosenSubject =
-      (overrideSubject ?? subject).trim() || activePreset.defaultSubject
     const minutes = isCountdown ? lengthMinutes : 0
     const permission = minutes > 0 ? requestNotificationPermission() : undefined
     startTransition(async () => {
@@ -513,11 +516,15 @@ export function TimerRoute({
       setSessionLength(result.data.id, minutes)
       setSessionMinutes(minutes)
       setSubject("")
+      setSessionNotice({
+        kind: "started",
+        label: mode === "short-break" ? "Break started" : "Focus started",
+      })
       chimePlayedRef.current = false
     })
   }
 
-  function stopActiveTimer(suppressCelebration: boolean) {
+  function stopActiveTimer(suppressNotice: boolean) {
     if (!activeSession) return
     setFocusOpen(false)
     triggerHaptic("success")
@@ -531,10 +538,10 @@ export function TimerRoute({
       cancelCompletionNotification()
       clearSessionMode(activeSession.id)
       chimePlayedRef.current = false
-      if (!suppressCelebration) {
-        setCelebration({
+      if (!suppressNotice) {
+        setSessionNotice({
           durationMs: result.data.accumulatedMs,
-          subject: result.data.subject,
+          kind: "saved",
         })
       }
     })
@@ -560,7 +567,10 @@ export function TimerRoute({
         sessionId: activeSession.id,
       })
       if (!stopResult.ok) {
-        toast.error(stopResult.error.message)
+        toast.error(stopResult.error.message, {
+          duration: Infinity,
+          closeButton: true,
+        })
         return
       }
       trackRunningTimer(null)
@@ -571,12 +581,11 @@ export function TimerRoute({
         subject: "Short break & stretch",
         settings: { mode: "short-break", durationMinutes: breakMinutes },
       })
-      if (
-        handleResult(
-          startResult,
-          `Focus block saved! Starting ${breakMinutes}m break.`,
-        )
-      ) {
+      if (handleResult(startResult)) {
+        setSessionNotice({
+          kind: "break",
+          durationMs: stopResult.data.accumulatedMs,
+        })
         trackRunningTimer(startResult.data.id)
         setSessionMode(startResult.data.id, "short-break")
         setSessionLength(startResult.data.id, breakMinutes)
@@ -601,6 +610,7 @@ export function TimerRoute({
       if (!handleResult(result)) return
       trackRunningTimer(null)
       cancelCompletionNotification()
+      setSessionNotice({ kind: "paused" })
     })
   }
 
@@ -613,6 +623,7 @@ export function TimerRoute({
         sessionId: activeSession.id,
       })
       if (handleResult(result)) {
+        setSessionNotice({ kind: "resumed" })
         trackRunningTimer(result.data.id)
         scheduleCompletionNotification(result.data, mode, lengthMinutes)
       }
@@ -626,8 +637,10 @@ export function TimerRoute({
         sessionId: session.id,
         subject: editingSubject,
       })
-      if (result.ok) setEditingId(null)
-      handleResult(result, "Subject updated")
+      if (handleResult(result)) {
+        setEditingId(null)
+        setSessionNotice({ kind: "subject-updated" })
+      }
     })
   }
 
@@ -732,10 +745,11 @@ export function TimerRoute({
 
   return (
     <div className="tp" data-ready={browser}>
-      {celebration ? (
-        <TimerSessionPopup
-          celebration={celebration}
-          onDismiss={dismissCelebration}
+      {sessionNotice && !focusShown ? (
+        <TimerSessionPill
+          key={sessionNotice.kind}
+          notice={sessionNotice}
+          onDismiss={dismissSessionNotice}
         />
       ) : null}
       {roomNotice ? (
@@ -984,7 +998,10 @@ export function TimerRoute({
                   id="timer-subject"
                   maxLength={160}
                   onChange={(event) => setSubject(event.target.value)}
+                  pattern={".*\\S.*"}
                   placeholder="What will you focus on?"
+                  required
+                  title="Enter what you’ll focus on."
                   value={subject}
                 />
               </div>
@@ -1118,6 +1135,14 @@ export function TimerRoute({
             portalContainer={document.getElementById("app-device-viewport")}
           >
             <DialogTitle className="sr-only">Focus view</DialogTitle>
+            {sessionNotice ? (
+              <TimerSessionPill
+                inFocusView
+                key={sessionNotice.kind}
+                notice={sessionNotice}
+                onDismiss={dismissSessionNotice}
+              />
+            ) : null}
             <DialogDescription className="sr-only">
               Just the timer. The screen stays on while it runs.
             </DialogDescription>

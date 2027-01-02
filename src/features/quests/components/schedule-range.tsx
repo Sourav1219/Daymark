@@ -13,6 +13,7 @@ import {
   formatZonedLocalInput,
   parseZonedLocalDateTime,
 } from "@/features/reminders/domain/timezone"
+import { QuestTimePicker } from "./quest-time-picker"
 
 /**
  * The Day + From → To scheduling shared by the reschedule sheet and the
@@ -256,9 +257,11 @@ export function TimeBox({
             if (draft !== null) onCommit(draft)
             setDraft(null)
           }}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            const text = event.target.value
+            setDraft(text.replace(/^(\d{2})(\d{2})$/u, "$1:$2"))
+          }}
           onFocus={(event) => {
-            setDraft(shown?.text ?? "")
             event.currentTarget.select()
           }}
           onKeyDown={(event) => {
@@ -270,6 +273,17 @@ export function TimeBox({
           placeholder="--:--"
           type="text"
           value={draft ?? shown?.text ?? ""}
+        />
+        <QuestTimePicker
+          ariaLabel={`Choose ${ariaLabel.charAt(0).toLowerCase()}${ariaLabel.slice(1)}`}
+          compact
+          disabled={false}
+          id={`${id}-picker`}
+          onChange={(time) => {
+            const { pm, text } = twelveHour(time)
+            onCommit(`${text}${pm ? "pm" : "am"}`)
+          }}
+          value={value}
         />
         {nextDay ? (
           <span className="restore-schedule-dialog__next-day" title="Next day">

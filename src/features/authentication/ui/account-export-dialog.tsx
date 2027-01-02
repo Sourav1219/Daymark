@@ -3,12 +3,14 @@
 import { type ReactElement, useEffect, useRef, useState } from "react"
 import {
   Check,
+  ChevronDown,
   Download,
   FileJson,
   FileText,
   LockKeyhole,
   PackageCheck,
   ShieldCheck,
+  X,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -63,24 +65,75 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
   const [includePdf, setIncludePdf] = useState(false)
   const [result, setResult] = useState<ExportResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [jsonRequested, setJsonRequested] = useState(false)
+  const [jsonFlash, setJsonFlash] = useState(false)
+  const [pdfFlash, setPdfFlash] = useState(false)
   const [isContentScrolling, setIsContentScrolling] = useState(false)
   const scrollHideTimer = useRef<number | null>(null)
+  const jsonFlashTimer = useRef<number | null>(null)
+  const pdfFlashTimer = useRef<number | null>(null)
 
   useEffect(
     () => () => {
       if (scrollHideTimer.current !== null) {
         window.clearTimeout(scrollHideTimer.current)
       }
+      if (jsonFlashTimer.current !== null) {
+        window.clearTimeout(jsonFlashTimer.current)
+      }
+      if (pdfFlashTimer.current !== null) {
+        window.clearTimeout(pdfFlashTimer.current)
+      }
     },
     [],
   )
 
+  function clearFlashTimers() {
+    if (jsonFlashTimer.current !== null) {
+      window.clearTimeout(jsonFlashTimer.current)
+      jsonFlashTimer.current = null
+    }
+    if (pdfFlashTimer.current !== null) {
+      window.clearTimeout(pdfFlashTimer.current)
+      pdfFlashTimer.current = null
+    }
+  }
+
   function reset() {
+    clearFlashTimers()
     setPhase("confirm")
     setIncludePdf(false)
     setResult(null)
     setError(null)
+    setJsonRequested(false)
+    setJsonFlash(false)
+    setPdfFlash(false)
     setIsContentScrolling(false)
+  }
+
+  function handleDownloadJson(scope: string) {
+    downloadJson(scope)
+    setJsonRequested(true)
+    setJsonFlash(true)
+    if (jsonFlashTimer.current !== null) {
+      window.clearTimeout(jsonFlashTimer.current)
+    }
+    jsonFlashTimer.current = window.setTimeout(() => {
+      setJsonFlash(false)
+      jsonFlashTimer.current = null
+    }, 2_600)
+  }
+
+  function handleDownloadPdf(file: NonNullable<ExportResult["pdf"]>) {
+    downloadBase64File(file)
+    setPdfFlash(true)
+    if (pdfFlashTimer.current !== null) {
+      window.clearTimeout(pdfFlashTimer.current)
+    }
+    pdfFlashTimer.current = window.setTimeout(() => {
+      setPdfFlash(false)
+      pdfFlashTimer.current = null
+    }, 2_600)
   }
 
   function changeOpen(nextOpen: boolean) {
@@ -133,7 +186,7 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
 
       <DialogContent
         aria-describedby="account-export-description"
-        className="account-export-dialog"
+        className={`account-export-dialog account-export-dialog--${phase}`}
         onEscapeKeyDown={(event) => {
           if (phase === "exporting") event.preventDefault()
         }}
@@ -145,6 +198,24 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
       >
         {phase === "confirm" ? (
           <>
+            <header className="account-export-dialog__header">
+              <span
+                aria-hidden="true"
+                className="account-export-dialog__handle"
+              />
+              <DialogTitle>Export your data</DialogTitle>
+              <DialogDescription id="account-export-description">
+                Download a copy of your Traketo data.
+              </DialogDescription>
+              <button
+                aria-label="Close export"
+                className="account-export-dialog__close"
+                onClick={() => changeOpen(false)}
+                type="button"
+              >
+                <X aria-hidden="true" />
+              </button>
+            </header>
             <div
               className={`account-export-dialog__scroll-shell${
                 isContentScrolling ? " is-scrolling" : ""
@@ -163,37 +234,6 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                   )
                 }}
               >
-                <div className="account-export-dialog__hero">
-                  <span className="account-export-dialog__hero-icon">
-                    <PackageCheck aria-hidden="true" />
-                  </span>
-                  <div>
-                    <span className="account-export-dialog__eyebrow">
-                      Private account archive
-                    </span>
-                    <DialogTitle>Prepare your data export?</DialogTitle>
-                    <DialogDescription id="account-export-description">
-                      Review what will be included, choose a format, then
-                      confirm once to build the archive.
-                    </DialogDescription>
-                  </div>
-                </div>
-
-                <section
-                  aria-labelledby="account-export-includes"
-                  className="account-export-dialog__section"
-                >
-                  <h4 id="account-export-includes">Included in your export</h4>
-                  <ul className="account-export-dialog__included-list">
-                    {accountExportIncludedSections.map((item) => (
-                      <li key={item}>
-                        <Check aria-hidden="true" />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-
                 <fieldset className="account-export-dialog__formats">
                   <legend>Download format</legend>
                   <div className="account-export-dialog__format account-export-dialog__format--required">
@@ -202,9 +242,11 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                     </span>
                     <div>
                       <strong>JSON archive</strong>
-                      <small>Complete, structured, and machine-readable</small>
+                      <small>Complete account data</small>
                     </div>
-                    <em>Included</em>
+                    <span className="account-export-dialog__included-label">
+                      Included
+                    </span>
                   </div>
                   <label className="account-export-dialog__format">
                     <input
@@ -217,11 +259,26 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                     </span>
                     <div>
                       <strong>PDF summary</strong>
-                      <small>Optional readable companion document</small>
+                      <small>Easy-to-read overview</small>
                     </div>
                     <i aria-hidden="true" />
                   </label>
                 </fieldset>
+
+                <details className="account-export-dialog__section">
+                  <summary>
+                    What’s included
+                    <ChevronDown aria-hidden="true" />
+                  </summary>
+                  <ul className="account-export-dialog__included-list">
+                    {accountExportIncludedSections.map((item) => (
+                      <li key={item}>
+                        <Check aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
 
                 <details className="account-export-dialog__exclusions">
                   <summary>
@@ -250,13 +307,6 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
             </div>
 
             <div className="account-export-dialog__actions">
-              <Button
-                onClick={() => changeOpen(false)}
-                type="button"
-                variant="outline"
-              >
-                Cancel
-              </Button>
               <Button onClick={startExport} type="button">
                 <LockKeyhole aria-hidden="true" />
                 Prepare export
@@ -353,7 +403,9 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                     <strong>JSON archive</strong>
                     <small>Complete structured account data</small>
                   </div>
-                  <em>Ready</em>
+                  <em data-status={jsonRequested ? "started" : "ready"}>
+                    {jsonRequested ? "Started" : "Ready"}
+                  </em>
                 </div>
                 {result.pdf ? (
                   <div className="account-export-dialog__ready-file">
@@ -365,14 +417,23 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                       <small>Readable companion document</small>
                     </div>
                     <button
-                      onClick={() => downloadBase64File(result.pdf!)}
+                      data-status={pdfFlash ? "started" : "idle"}
+                      onClick={() => handleDownloadPdf(result.pdf!)}
                       type="button"
                     >
-                      Download PDF
+                      {pdfFlash ? "Started" : "Download PDF"}
                     </button>
                   </div>
                 ) : null}
               </div>
+
+              <p aria-live="polite" className="sr-only" role="status">
+                {jsonFlash
+                  ? "JSON archive download started."
+                  : pdfFlash
+                    ? "PDF summary download started."
+                    : ""}
+              </p>
 
               <p className="account-export-dialog__privacy-note">
                 <LockKeyhole aria-hidden="true" />
@@ -389,11 +450,16 @@ export function AccountExportDialog({ trigger }: { trigger?: ReactElement }) {
                 Done
               </Button>
               <Button
-                onClick={() => downloadJson(result.json.scope)}
+                data-status={jsonFlash ? "started" : "idle"}
+                onClick={() => handleDownloadJson(result.json.scope)}
                 type="button"
               >
-                <Download aria-hidden="true" />
-                Download JSON
+                {jsonFlash ? (
+                  <Check aria-hidden="true" />
+                ) : (
+                  <Download aria-hidden="true" />
+                )}
+                {jsonFlash ? "Download started" : "Download JSON"}
               </Button>
             </div>
           </>

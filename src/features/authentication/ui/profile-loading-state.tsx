@@ -134,7 +134,7 @@ export function ProfileLoadingState() {
   )
 }
 
-/** Data & consent while it loads: its header and two groups. */
+/** Data & consent while it loads. */
 export function ProfileDataLoadingState() {
   return (
     <div
@@ -149,14 +149,18 @@ export function ProfileDataLoadingState() {
         </span>
         <h1>Data &amp; consent</h1>
       </header>
-      {["Preferences", "Account data"].map((title, index) => (
+      {[
+        { title: "Preferences", height: "9rem" },
+        { title: "Account data", height: "5rem" },
+        { title: "Reset or delete", height: "9rem" },
+      ].map(({ title, height }) => (
         <section aria-hidden="true" className="pf-group" key={title}>
           <h2>{title}</h2>
           <span
             className="pf-card skeleton-fill"
             style={{
               display: "block",
-              height: index === 0 ? "9rem" : "13.5rem",
+              height,
             }}
           />
         </section>

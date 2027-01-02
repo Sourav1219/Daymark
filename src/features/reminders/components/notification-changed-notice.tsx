@@ -8,6 +8,8 @@ import styles from "./notification-changed-notice.module.css"
 
 export type NotificationChangeMode = "enabled" | "disabled" | "failed"
 
+const SHEET_GAP_PX = 20
+
 export function NotificationChangedNotice({
   mode,
   onDismiss,
@@ -25,8 +27,10 @@ export function NotificationChangedNotice({
       ? "Notifications could not be enabled. Please try again."
       : "Browser notifications disabled."
 
-  // Float cleanly above the open Notifications sheet so neither the switch
-  // nor the preview card is covered; fall back above the tab bar if closed.
+  // Float cleanly above the open Notifications sheet and track its height
+  // with ResizeObserver (the toggle detail text grows from 1 line "Updating…"
+  // back to 2 lines right as the notice mounts, which used to make it touch
+  // the sheet edge).
   useLayoutEffect(() => {
     const update = () => {
       const sheet = document.querySelector<HTMLElement>(".pf-sheet")
@@ -35,15 +39,33 @@ export function NotificationChangedNotice({
         const frameBottom =
           frame?.getBoundingClientRect().bottom ?? window.innerHeight
         const sheetTop = sheet.getBoundingClientRect().top
-        setBottomOffset(Math.max(98, Math.round(frameBottom - sheetTop + 18)))
+        setBottomOffset(
+          Math.max(98, Math.round(frameBottom - sheetTop + SHEET_GAP_PX)),
+        )
       } else {
         setBottomOffset(null)
       }
     }
     update()
+
+    const sheet = document.querySelector<HTMLElement>(".pf-sheet")
+    const observer =
+      sheet && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(update)
+        : null
+    if (sheet && observer) observer.observe(sheet)
+
+    // Re-measure once the sheet slide/reflow settles on initial open.
+    const raf = window.requestAnimationFrame(update)
+    const settleTimer = window.setTimeout(update, 360)
     window.addEventListener("resize", update)
-    return () => window.removeEventListener("resize", update)
-  }, [])
+    return () => {
+      observer?.disconnect()
+      window.cancelAnimationFrame(raf)
+      window.clearTimeout(settleTimer)
+      window.removeEventListener("resize", update)
+    }
+  }, [mode])
 
   useEffect(() => {
     const timer = window.setTimeout(onDismiss, durationMs)
@@ -66,7 +88,7 @@ export function NotificationChangedNotice({
         ["--pn-notice-ms" as string]: `${durationMs}ms`,
       }}
     >
-      <div role="status" aria-live="polite">
+      <div role="status" aria-live="polite" className={styles.content}>
         <span className="sr-only">{announcement}</span>
         <span aria-hidden="true" className={styles.icon}>
           {isEnabled ? <BellRing /> : isFailed ? <AlertCircle /> : <BellOff />}
@@ -81,11 +103,16 @@ export function NotificationChangedNotice({
             </>
           )}
         </span>
-        <strong aria-hidden="true">
+        <strong aria-hidden="true" className={styles.badge}>
           {isEnabled ? "On" : isFailed ? "Retry" : "Off"}
         </strong>
       </div>
-      <button type="button" aria-label="Dismiss" onClick={onDismiss}>
+      <button
+        type="button"
+        className={styles.dismiss}
+        aria-label="Dismiss"
+        onClick={onDismiss}
+      >
         <X aria-hidden="true" />
       </button>
       <span aria-hidden="true" className={styles.progress} />

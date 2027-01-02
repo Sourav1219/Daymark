@@ -64,7 +64,7 @@ describe("AccountExportDialog", () => {
     await user.click(screen.getByRole("button", { name: "Request export" }))
 
     expect(
-      screen.getByRole("heading", { name: "Prepare your data export?" }),
+      screen.getByRole("heading", { name: "Export your data" }),
     ).toBeInTheDocument()
     expect(screen.getByText("Authentication secrets")).toBeInTheDocument()
     expect(mocks.exportAccountDataAction).not.toHaveBeenCalled()
@@ -107,5 +107,30 @@ describe("AccountExportDialog", () => {
     expect(mocks.exportAccountDataAction).toHaveBeenCalledWith({
       includePdf: true,
     })
+  })
+
+  it("shows in-place started feedback when Download JSON is clicked", async () => {
+    const submitSpy = vi
+      .spyOn(HTMLFormElement.prototype, "submit")
+      .mockImplementation(() => undefined)
+    mocks.exportAccountDataAction.mockResolvedValue(successfulExport)
+    const user = userEvent.setup()
+    render(<AccountExportDialog />)
+
+    await user.click(screen.getByRole("button", { name: "Request export" }))
+    await user.click(screen.getByRole("button", { name: "Prepare export" }))
+    await user.click(
+      await screen.findByRole("button", { name: "Download JSON" }),
+    )
+
+    expect(submitSpy).toHaveBeenCalledOnce()
+    expect(screen.getByText("Started")).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "Download started" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "JSON archive download started.",
+    )
+    submitSpy.mockRestore()
   })
 })

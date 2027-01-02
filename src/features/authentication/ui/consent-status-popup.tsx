@@ -2,7 +2,16 @@
 
 import { useEffect } from "react"
 import { createPortal } from "react-dom"
-import { Bell, Check, HardDrive, Mail, Minus } from "lucide-react"
+import {
+  BellOff,
+  BellRing,
+  HardDrive,
+  MailCheck,
+  MailMinus,
+  X,
+} from "lucide-react"
+
+import styles from "./consent-status-popup.module.css"
 
 export type ConsentStatusKind = "email" | "offline" | "push"
 
@@ -12,7 +21,7 @@ const popupCopy = {
   push: "Web push",
 } as const
 
-const popupDurationMs = 2_400
+const noticeDurationMs = 3_000
 
 export function ConsentStatusPopup({
   enabled,
@@ -23,36 +32,65 @@ export function ConsentStatusPopup({
   kind: ConsentStatusKind
   onDismiss: () => void
 }>) {
-  const ItemIcon = kind === "email" ? Mail : kind === "push" ? Bell : HardDrive
-  const StatusIcon = enabled ? Check : Minus
-  const status = enabled ? "Enabled" : "Withdrawn"
+  const ItemIcon =
+    kind === "email"
+      ? enabled
+        ? MailCheck
+        : MailMinus
+      : kind === "push"
+        ? enabled
+          ? BellRing
+          : BellOff
+        : HardDrive
+  const label = popupCopy[kind]
+  const ariaStatus = enabled ? "Enabled" : "Withdrawn"
+  const badge = enabled ? "On" : "Off"
 
   useEffect(() => {
-    const timeout = window.setTimeout(onDismiss, popupDurationMs)
+    const timeout = window.setTimeout(onDismiss, noticeDurationMs)
     return () => window.clearTimeout(timeout)
   }, [onDismiss])
 
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.getElementById("app-device-viewport") ?? document.body)
+      : null
+  if (!portalTarget) return null
+
   return createPortal(
-    <div aria-live="polite" className="consent-status-popup__layer">
-      <section
-        aria-label={`${popupCopy[kind]} ${status}`}
-        className="consent-status-popup"
-        data-kind={kind}
-        data-status={enabled ? "enabled" : "withdrawn"}
+    <div
+      className={styles.notice}
+      data-consent-notice=""
+      data-kind={kind}
+      data-status={enabled ? "enabled" : "withdrawn"}
+      style={{ ["--cs-notice-ms" as string]: `${noticeDurationMs}ms` }}
+    >
+      <div
+        aria-label={`${label} ${ariaStatus}`}
+        aria-live="polite"
+        className={styles.content}
         role="status"
       >
-        <span aria-hidden="true" className="consent-status-popup__halo" />
-        <span aria-hidden="true" className="consent-status-popup__icon">
+        <span aria-hidden="true" className={styles.icon}>
           <ItemIcon />
-          <span>
-            <StatusIcon />
-          </span>
         </span>
-        <span className="consent-status-popup__label">{popupCopy[kind]}</span>
-        <strong>{status}</strong>
-        <span aria-hidden="true" className="consent-status-popup__timer" />
-      </section>
+        <span aria-hidden="true" className={styles.text}>
+          <b>{label}</b>
+        </span>
+        <strong aria-hidden="true" className={styles.badge}>
+          {badge}
+        </strong>
+      </div>
+      <button
+        type="button"
+        className={styles.dismiss}
+        aria-label="Dismiss"
+        onClick={onDismiss}
+      >
+        <X aria-hidden="true" />
+      </button>
+      <span aria-hidden="true" className={styles.progress} />
     </div>,
-    document.getElementById("app-device-viewport") ?? document.body,
+    portalTarget,
   )
 }

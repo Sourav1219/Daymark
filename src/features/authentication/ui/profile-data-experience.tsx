@@ -43,10 +43,13 @@ export function ProfileDataExperience({
       </section>
       <section aria-labelledby="pf-data-heading" className="pf-group">
         <h2 id="pf-data-heading">Account data</h2>
+        <div className="pf-card pf-data__export">
+          <DataCard compact />
+        </div>
+      </section>
+      <section aria-labelledby="pf-removal-heading" className="pf-group">
+        <h2 id="pf-removal-heading">Reset or delete</h2>
         <ul className="pf-card pf-list">
-          <li id="export-heading">
-            <DataCard compact />
-          </li>
           <li>
             <ResetAccountDataCard compact />
           </li>

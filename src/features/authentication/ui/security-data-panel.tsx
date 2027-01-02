@@ -4,6 +4,7 @@ import {
   useActionState,
   useCallback,
   useEffect,
+  useRef,
   useState,
   useTransition,
 } from "react"
@@ -11,30 +12,38 @@ import { createPortal } from "react-dom"
 import { notifyOtherTabs } from "@/features/offline/client/pending-logout"
 import { useOptionalOffline } from "@/features/offline/components/offline-provider"
 import { OfflineStorageControl } from "@/features/offline/components/offline-storage-control"
+import {
+  consumePendingOfflineNotice,
+  OfflineStorageNotice,
+  type OfflineStorageNoticeMode,
+} from "@/features/offline/components/offline-storage-notice"
 import { useRouter } from "next/navigation"
 import {
+  AlertCircle,
   Bell,
   ChevronRight,
   Clock,
   Download,
+  Eye,
+  EyeOff,
   Globe,
   HardDrive,
   LogOut,
   Mail,
   Monitor,
   MonitorSmartphone,
+  RotateCcw,
   SlidersHorizontal,
   Smartphone,
   Tablet,
   Trash2,
-  RotateCcw,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ConfirmationDialog } from "@/components/system/confirmation-dialog"
 import { MutationSubmitButton } from "@/components/system/mutation-submit-button"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   deleteAccountAction,
@@ -48,6 +57,7 @@ import {
 import { ACTIVE_SESSIONS_CHANGED_EVENT } from "@/features/authentication/client/session-events"
 import { ConsentStatusPopup } from "@/features/authentication/ui/consent-status-popup"
 import { AccountExportDialog } from "@/features/authentication/ui/account-export-dialog"
+import resetSheetStyles from "@/features/authentication/ui/reset-account-sheet.module.css"
 import {
   clearPrivateOfflineData,
   parkOfflineChanges,
@@ -260,7 +270,33 @@ export function ConsentControlsCard({
   const [consentOffline, setConsentOffline] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [statusPopup, setStatusPopup] = useState<ConsentChange | null>(null)
+  const offlineNoticeSeq = useRef(0)
+  const [offlineNotice, setOfflineNotice] = useState<{
+    id: number
+    mode: OfflineStorageNoticeMode
+  } | null>(null)
   const pushAvailable = Boolean(pushPublicKey)
+
+  const showOfflineNotice = useCallback((mode: OfflineStorageNoticeMode) => {
+    setStatusPopup(null)
+    offlineNoticeSeq.current += 1
+    setOfflineNotice({ id: offlineNoticeSeq.current, mode })
+  }, [])
+
+  const showStatusPopup = useCallback((change: ConsentChange) => {
+    setOfflineNotice(null)
+    setStatusPopup(change)
+  }, [])
+
+  const dismissOfflineNotice = useCallback(() => setOfflineNotice(null), [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const pending = consumePendingOfflineNotice()
+      if (pending) showOfflineNotice(pending)
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [showOfflineNotice])
 
   useEffect(() => {
     let cancelled = false
@@ -316,7 +352,7 @@ export function ConsentControlsCard({
         setEmailConsent(result.data)
       } else if (kind === "push") {
         if (!pushPublicKey || !supportsPushNotifications()) {
-          setStatusPopup({ enabled: false, kind: "push" })
+          showStatusPopup({ enabled: false, kind: "push" })
           return
         }
 
@@ -326,15 +362,15 @@ export function ConsentControlsCard({
               ? await Notification.requestPermission()
               : Notification.permission
           if (permission !== "granted") {
-            setStatusPopup({ enabled: false, kind: "push" })
+            showStatusPopup({ enabled: false, kind: "push" })
             return
           }
           if (!(await enablePushNotifications(pushPublicKey))) {
-            setStatusPopup({ enabled: false, kind: "push" })
+            showStatusPopup({ enabled: false, kind: "push" })
             return
           }
         } else if (!(await disablePushNotifications())) {
-          setStatusPopup({ enabled: true, kind: "push" })
+          showStatusPopup({ enabled: true, kind: "push" })
           return
         }
         setConsentPush(enabled)
@@ -343,9 +379,9 @@ export function ConsentControlsCard({
         setConsentOffline(false)
         setShowPasscode(false)
       }
-      setStatusPopup(change)
+      showStatusPopup(change)
     } catch {
-      setStatusPopup({
+      showStatusPopup({
         enabled:
           kind === "email"
             ? emailConsent.enabled
@@ -367,6 +403,12 @@ export function ConsentControlsCard({
       key={`${statusPopup.kind}-${statusPopup.enabled}`}
       kind={statusPopup.kind}
       onDismiss={dismissStatusPopup}
+    />
+  ) : offlineNotice ? (
+    <OfflineStorageNotice
+      key={offlineNotice.id}
+      mode={offlineNotice.mode}
+      onDismiss={dismissOfflineNotice}
     />
   ) : null
   if (compact)
@@ -423,6 +465,7 @@ export function ConsentControlsCard({
               {showPasscode && (
                 <OfflineStorageControl
                   onCleared={() => setConsentOffline(false)}
+                  onNotice={showOfflineNotice}
                 />
               )}
             </div>
@@ -601,6 +644,7 @@ export function ConsentControlsCard({
                 setConsentOffline(false)
                 setShowPasscode(false)
               }}
+              onNotice={showOfflineNotice}
             />
           )}
         </div>
@@ -1154,6 +1198,8 @@ export function ResetAccountDataDialog({
   onReset: () => Promise<void> | void
 }>) {
   const [state, action, pending] = useActionState(resetAccountDataAction, null)
+  const [confirmation, setConfirmation] = useState("")
+  const confirmed = confirmation.trim().toUpperCase() === "RESET"
 
   useEffect(() => {
     if (state?.ok) void onReset()
@@ -1181,68 +1227,97 @@ export function ResetAccountDataDialog({
     <div
       aria-labelledby="reset-account-data-dialog-title"
       aria-modal="true"
-      className="account-delete-dialog__overlay"
+      className={resetSheetStyles.overlay}
       onMouseDown={(event) => {
         if (!pending && event.target === event.currentTarget) onClose()
       }}
       role="dialog"
     >
-      <div className="account-delete-dialog account-reset-dialog">
-        <header className="account-delete-dialog__header">
-          <span className="account-delete-dialog__icon">
-            <RotateCcw aria-hidden="true" />
-          </span>
-          <div>
-            <span>Irreversible fresh start</span>
-            <h3 id="reset-account-data-dialog-title">
-              Reset tasks and progress?
-            </h3>
-            <p>
-              This permanently removes all personal quests, completed history,
-              timer sessions, attachments, and XP. Your account and settings
-              stay intact.
-            </p>
-          </div>
+      <div className={resetSheetStyles.sheet}>
+        <div aria-hidden="true" className={resetSheetStyles.grip} />
+        <header className={resetSheetStyles.head}>
+          <h3
+            className={resetSheetStyles.title}
+            id="reset-account-data-dialog-title"
+          >
+            Reset tasks and progress?
+          </h3>
+          <button
+            aria-label="Close"
+            autoFocus
+            className={resetSheetStyles.close}
+            disabled={pending}
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" />
+          </button>
         </header>
-        <form action={action} className="account-delete-dialog__form">
-          <div className="account-delete-dialog__field">
-            <Label htmlFor="reset-account-data-confirm">
-              Type <strong>RESET</strong> to confirm
-            </Label>
-            <Input
-              autoComplete="off"
-              autoFocus
-              id="reset-account-data-confirm"
-              name="confirmation"
-              placeholder="RESET"
-              required
-              type="text"
-            />
-            {state && !state.ok ? (
-              <p className="account-delete-dialog__error" role="alert">
-                {state.error.fieldErrors?.confirmation?.[0] ??
-                  state.error.message}
+        <div className={resetSheetStyles.body}>
+          <div className={resetSheetStyles.card}>
+            <span aria-hidden="true" className={resetSheetStyles.icon}>
+              <RotateCcw />
+            </span>
+            <div className={resetSheetStyles.copy}>
+              <span className={resetSheetStyles.copyTitle}>
+                What will be deleted
+              </span>
+              <p className={resetSheetStyles.description}>
+                This permanently clears your personal tasks, reminders, focus
+                history, attachments, study rooms, and points.
               </p>
-            ) : null}
+              <p className={resetSheetStyles.description}>
+                Your account and settings stay intact.
+              </p>
+            </div>
           </div>
-          <div className="account-delete-dialog__actions">
-            <Button
-              className="account-delete-dialog__cancel"
-              disabled={pending}
-              onClick={onClose}
-              type="button"
-              variant="outline"
-            >
-              Cancel
-            </Button>
-            <MutationSubmitButton
-              className="account-delete-dialog__submit"
-              disabled={pending}
-              idleLabel="Reset everything"
-              pendingLabel="Resetting data"
-            />
-          </div>
-        </form>
+          <form action={action} className={resetSheetStyles.form}>
+            <div className={resetSheetStyles.field}>
+              <div className={resetSheetStyles.fieldHead}>
+                <Label htmlFor="reset-account-data-confirm">
+                  Type <strong>RESET</strong> to confirm
+                </Label>
+              </div>
+              <input
+                autoComplete="off"
+                className={resetSheetStyles.input}
+                disabled={pending}
+                id="reset-account-data-confirm"
+                name="confirmation"
+                onChange={(event) => setConfirmation(event.target.value)}
+                placeholder="RESET"
+                required
+                type="text"
+                value={confirmation}
+              />
+              {state && !state.ok ? (
+                <p className={resetSheetStyles.error} role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  <span>
+                    {state.error.fieldErrors?.confirmation?.[0] ??
+                      state.error.message}
+                  </span>
+                </p>
+              ) : null}
+            </div>
+            <div className={resetSheetStyles.actions}>
+              <button
+                className={resetSheetStyles.cancel}
+                disabled={pending}
+                onClick={onClose}
+                type="button"
+              >
+                Cancel
+              </button>
+              <MutationSubmitButton
+                className={resetSheetStyles.submit}
+                disabled={pending || !confirmed}
+                idleLabel="Reset tasks & progress"
+                pendingLabel="Resetting data"
+              />
+            </div>
+          </form>
+        </div>
       </div>
     </div>,
     portalContainer,
@@ -1377,6 +1452,13 @@ function DeleteAccountDialogInner({
   state: DeleteAccountState
   action: (formData: FormData) => void
 }>) {
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [confirmation, setConfirmation] = useState("")
+  const confirmed = hasPassword
+    ? password.length > 0
+    : confirmation.trim().toUpperCase() === "DELETE"
+
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       // Block Escape while the deletion request is in-flight.
@@ -1390,87 +1472,144 @@ function DeleteAccountDialogInner({
     <div
       aria-labelledby="delete-account-dialog-title"
       aria-modal="true"
-      className="account-delete-dialog__overlay"
+      className={resetSheetStyles.overlay}
       onMouseDown={(event) => {
         // Prevent dismissing while the deletion is in-flight.
         if (!pending && event.target === event.currentTarget) onClose()
       }}
       role="dialog"
     >
-      <div className="account-delete-dialog">
-        <header className="account-delete-dialog__header">
-          <span className="account-delete-dialog__icon">
-            <Trash2 aria-hidden="true" />
-          </span>
-          <div>
-            <span>Permanent deletion</span>
-            <h3 id="delete-account-dialog-title">Delete your account?</h3>
-            <p>
-              Your profile, workspace, tasks, history, and attachments will be
-              removed.
-            </p>
-          </div>
+      <div className={resetSheetStyles.sheet} data-tone="danger">
+        <div aria-hidden="true" className={resetSheetStyles.grip} />
+        <header className={resetSheetStyles.head}>
+          <h3
+            className={resetSheetStyles.title}
+            id="delete-account-dialog-title"
+          >
+            Delete your account?
+          </h3>
+          <button
+            aria-label="Close"
+            autoFocus
+            className={resetSheetStyles.close}
+            disabled={pending}
+            onClick={onClose}
+            type="button"
+          >
+            <X aria-hidden="true" />
+          </button>
         </header>
-        <form action={action} className="account-delete-dialog__form">
-          <div className="account-delete-dialog__field">
-            {hasPassword ? (
-              <>
-                <Label htmlFor="delete-account-password">Password</Label>
-                <Input
-                  autoComplete="current-password"
-                  autoFocus
-                  id="delete-account-password"
-                  name="password"
-                  required
-                  type="password"
-                />
-                {state && !state.ok ? (
-                  <p className="account-delete-dialog__error" role="alert">
-                    {state.error.fieldErrors?.password?.[0] ??
-                      state.error.message}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <>
-                <Label htmlFor="delete-account-confirm">
-                  Type <strong>DELETE</strong> to confirm
-                </Label>
-                <Input
-                  autoComplete="off"
-                  autoFocus
-                  id="delete-account-confirm"
-                  name="confirmation"
-                  placeholder="DELETE"
-                  required
-                  type="text"
-                />
-                {state && !state.ok ? (
-                  <p className="account-delete-dialog__error" role="alert">
-                    {state.error.fieldErrors?.confirmation?.[0] ??
-                      state.error.message}
-                  </p>
-                ) : null}
-              </>
-            )}
+        <div className={resetSheetStyles.body}>
+          <div className={resetSheetStyles.card}>
+            <span aria-hidden="true" className={resetSheetStyles.icon}>
+              <Trash2 />
+            </span>
+            <div className={resetSheetStyles.copy}>
+              <span className={resetSheetStyles.copyTitle}>
+                Permanent deletion
+              </span>
+              <p className={resetSheetStyles.description}>
+                Your account and workspaces you own will be deleted, including
+                their tasks and files. You’ll lose access to workspaces you
+                belong to. This can’t be undone.
+              </p>
+            </div>
           </div>
-          <div className="account-delete-dialog__actions">
-            <Button
-              className="account-delete-dialog__cancel"
-              disabled={pending}
-              onClick={onClose}
-              type="button"
-              variant="outline"
-            >
-              Cancel
-            </Button>
-            <MutationSubmitButton
-              className="account-delete-dialog__submit"
-              idleLabel="Permanently delete"
-              pendingLabel="Deleting account"
-            />
-          </div>
-        </form>
+          <form action={action} className={resetSheetStyles.form}>
+            <div className={resetSheetStyles.field}>
+              {hasPassword ? (
+                <>
+                  <div className={resetSheetStyles.fieldHead}>
+                    <Label htmlFor="delete-account-password">Password</Label>
+                  </div>
+                  <div className={resetSheetStyles.inputWrap}>
+                    <input
+                      autoComplete="current-password"
+                      className={`${resetSheetStyles.input} ${resetSheetStyles.inputPassword}`}
+                      disabled={pending}
+                      id="delete-account-password"
+                      name="password"
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      required
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                    />
+                    <button
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className={resetSheetStyles.revealBtn}
+                      disabled={pending}
+                      onClick={() => setShowPassword((value) => !value)}
+                      type="button"
+                    >
+                      {showPassword ? (
+                        <EyeOff aria-hidden="true" />
+                      ) : (
+                        <Eye aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {state && !state.ok ? (
+                    <p className={resetSheetStyles.error} role="alert">
+                      <AlertCircle aria-hidden="true" />
+                      <span>
+                        {state.error.fieldErrors?.password?.[0] ??
+                          state.error.message}
+                      </span>
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <div className={resetSheetStyles.fieldHead}>
+                    <Label htmlFor="delete-account-confirm">
+                      Type <strong>DELETE</strong> to confirm
+                    </Label>
+                  </div>
+                  <input
+                    autoComplete="off"
+                    className={resetSheetStyles.input}
+                    disabled={pending}
+                    id="delete-account-confirm"
+                    name="confirmation"
+                    onChange={(event) => setConfirmation(event.target.value)}
+                    placeholder="DELETE"
+                    required
+                    type="text"
+                    value={confirmation}
+                  />
+                  {state && !state.ok ? (
+                    <p className={resetSheetStyles.error} role="alert">
+                      <AlertCircle aria-hidden="true" />
+                      <span>
+                        {state.error.fieldErrors?.confirmation?.[0] ??
+                          state.error.message}
+                      </span>
+                    </p>
+                  ) : null}
+                </>
+              )}
+            </div>
+            <div className={resetSheetStyles.actions}>
+              <button
+                className={resetSheetStyles.cancel}
+                disabled={pending}
+                onClick={onClose}
+                type="button"
+              >
+                Cancel
+              </button>
+              <MutationSubmitButton
+                className={resetSheetStyles.submit}
+                disabled={pending || !confirmed}
+                idleLabel="Delete account permanently"
+                pendingLabel="Deleting account"
+              />
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   )

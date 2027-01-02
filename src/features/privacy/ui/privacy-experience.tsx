@@ -170,10 +170,11 @@ const policySections: PolicySectionData[] = [
             It expires after 180 days so Traketo does not ask on every visit.
           </li>
           <li>
-            <strong>Optional interface preferences:</strong> only after you
-            choose “Allow Cookies,” local storage remembers your appearance
-            setting, dismissed tips and deadline alerts you have marked as read.
-            Choosing “Decline” removes these saved preferences.
+            <strong>Optional interface preferences:</strong> if you allow
+            optional preferences, this browser can remember your appearance
+            setting, whether you’ve seen the intro, dismissed tips, and deadline
+            alerts you’ve marked as read. Choosing “Essential only” removes
+            these saved preferences from this browser.
           </li>
           <li>
             <strong>Requested in-session features:</strong> temporary session
@@ -184,8 +185,9 @@ const policySections: PolicySectionData[] = [
             <strong>Encrypted offline data:</strong> offline task snapshots and
             queued changes use IndexedDB only as part of the separately opt-in
             offline feature. Your device passcode encrypts both. Snapshots
-            expire after seven days. Queued changes stay until synced or cleared
-            in Settings.
+            expire after seven days. Queued changes stay until synced or
+            cleared. To clear them from this device, go to Profile, open Data &
+            consent, and select Offline storage.
           </li>
         </ul>
         <p>
@@ -755,8 +757,9 @@ export function PrivacyExperience({
                       <div className="privacy-inventory-detail-box">
                         <strong>Security Control</strong>
                         <p>
-                          Encrypted with device-level passphrase. Never exported
-                          or aggregated for advertising.
+                          This browser stores encrypted snapshots and pending
+                          changes for offline use. Your device passcode protects
+                          those local copies.
                         </p>
                       </div>
                     </div>

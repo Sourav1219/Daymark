@@ -377,13 +377,17 @@ test.describe("Phase 4 — Authentication, Session & Access Control Audit", () =
 
     // Try wrong password
     await page.getByLabel("Password", { exact: true }).fill("WrongPassword123!")
-    await page.getByRole("button", { name: "Permanently delete" }).click()
+    await page
+      .getByRole("button", { name: "Delete account permanently" })
+      .click()
 
     await expect(page.getByText(/That password is not correct/iu)).toBeVisible()
 
     // Enter correct password and confirm deletion
     await page.getByLabel("Password", { exact: true }).fill(password)
-    await page.getByRole("button", { name: "Permanently delete" }).click()
+    await page
+      .getByRole("button", { name: "Delete account permanently" })
+      .click()
 
     await page.waitForURL("**/sign-out?reason=deleted", { timeout: 30_000 })
     await expect(

@@ -140,12 +140,13 @@ describe("SecurityDataPanel sessions", () => {
     expect(await screen.findByLabelText("Offline passcode")).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: /Download my data/ }))
     expect(
-      await screen.findByRole("dialog", { name: "Prepare your data export?" }),
+      await screen.findByRole("dialog", { name: "Export your data" }),
     ).toBeInTheDocument()
     await user.keyboard("{Escape}")
     await user.click(
       screen.getByRole("button", { name: /Reset tasks & progress/ }),
     )
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus()
     expect(screen.getByLabelText(/type reset to confirm/i)).toBeRequired()
     await user.keyboard("{Escape}")
     await user.click(screen.getByRole("button", { name: /Delete account/ }))
@@ -371,9 +372,10 @@ describe("SecurityDataPanel sessions", () => {
     expect(
       screen.getByRole("dialog", { name: "Reset tasks and progress?" }),
     ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus()
     expect(screen.getByLabelText(/type reset to confirm/i)).toBeRequired()
     expect(
-      screen.getByRole("button", { name: "Reset everything" }),
+      screen.getByRole("button", { name: "Reset tasks & progress" }),
     ).toBeInTheDocument()
   })
 
@@ -413,6 +415,10 @@ describe("SecurityDataPanel sessions", () => {
     expect(
       screen.getByRole("status", { name: "Email reminders Enabled" }),
     ).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(
+      screen.queryByRole("status", { name: "Email reminders Enabled" }),
+    ).not.toBeInTheDocument()
   })
 
   it("keeps the email switch unchanged when saving fails", async () => {
@@ -528,8 +534,11 @@ describe("SecurityDataPanel sessions", () => {
     const user = userEvent.setup()
     render(<DeleteAccountCard hasPassword={false} />)
     await user.click(screen.getByRole("button", { name: "Delete my account" }))
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus()
     await user.type(screen.getByLabelText(/type delete to confirm/i), "DELETE")
-    await user.click(screen.getByRole("button", { name: "Permanently delete" }))
+    await user.click(
+      screen.getByRole("button", { name: "Delete account permanently" }),
+    )
     await waitFor(() => expect(mocks.replace).toHaveBeenCalled())
     expect(mocks.clearPrivateOfflineData).toHaveBeenCalledOnce()
     expect(mocks.replace).toHaveBeenCalledWith("/sign-out?reason=deleted")

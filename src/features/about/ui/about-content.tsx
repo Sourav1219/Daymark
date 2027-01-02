@@ -31,7 +31,7 @@ const coreFeatures = [
   {
     icon: Repeat,
     title: "Reminders",
-    description: "Get alerts for recurring tasks.",
+    description: "Get reminders for upcoming tasks.",
   },
   {
     icon: UsersRound,

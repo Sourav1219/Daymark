@@ -137,7 +137,7 @@ export function TodayListsSkeleton({ rows = 2 }: Readonly<{ rows?: number }>) {
                                 </p>
                               </div>
                             </div>
-                            <span className="task-classification__trigger td-skel-chip">
+                            <span className="today-card__type td-skel-chip">
                               <Bar width="3.6rem" />
                             </span>
                           </div>

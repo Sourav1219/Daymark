@@ -35,7 +35,10 @@ test("creates a named custom task and limits Home filter facets", async ({
       await sql`insert into user_progression (workspace_id, user_id) values (${workspaceId}, ${userId})`
     })
 
-    await page.goto("/sign-in?mode=login")
+    await page.goto("/sign-in?mode=login", {
+      timeout: 45_000,
+      waitUntil: "networkidle",
+    })
     await page.getByLabel("Email", { exact: true }).fill(email)
     await page.getByLabel("Password", { exact: true }).fill(password)
     await page.getByRole("button", { name: "Sign in", exact: true }).click()
@@ -154,33 +157,22 @@ test("creates a named custom task and limits Home filter facets", async ({
       name: "Morning run",
       exact: true,
     })
-    await task.getByRole("button", { name: /^Edit Morning run:/u }).click()
-    const classificationPanel = task.getByLabel("Edit Morning run", {
-      exact: true,
-    })
-    await classificationPanel
-      .getByRole("button", { name: "Study", exact: true })
-      .click()
-    await expect(classificationPanel).toBeVisible()
-    const highPriority = classificationPanel.getByRole("button", {
-      name: "High",
-      exact: true,
-    })
-    await expect(classificationPanel.getByRole("status")).toHaveText(
-      "Your choice is saved.",
-      { timeout: 15_000 },
-    )
-    await expect(highPriority).toBeEnabled()
-    await highPriority.click()
-    await expect(classificationPanel).toBeVisible()
-    await expect(classificationPanel.getByRole("status")).toHaveText(
-      "Your choice is saved.",
-      { timeout: 15_000 },
-    )
-    await classificationPanel
-      .getByRole("button", { name: "Done editing" })
-      .click()
-    await expect(classificationPanel).toHaveCount(0)
+    await task.getByText("Fitness", { exact: true }).click()
+    const editor = page.getByRole("dialog", { name: "Edit task" })
+    await expect(editor).toHaveAttribute("data-step", "3")
+    const type = editor.getByRole("combobox", { name: "Type" })
+    await expect(type).toHaveValue("custom")
+    await expect(
+      editor.getByPlaceholder("Enter custom task type…"),
+    ).toHaveValue("Fitness")
+    await type.selectOption("study")
+    await editor
+      .getByRole("combobox", { name: "Priority" })
+      .selectOption("high")
+    await editor.getByRole("button", { name: "Save changes" }).click()
+    await expect(editor).toBeHidden()
+    await expect(task.getByText("Study", { exact: true })).toBeVisible()
+    await expect(task).toHaveAttribute("data-priority", "high")
   } finally {
     await database.begin(async (sql) => {
       await sql`delete from tasks where workspace_id = ${workspaceId}`

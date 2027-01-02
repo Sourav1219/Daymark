@@ -4,6 +4,12 @@ import { test, expect } from "@playwright/test"
 import postgres from "postgres"
 import { hashPassword } from "better-auth/crypto"
 
+// The missed fixture must be at least an hour old and still fall on today.
+const hour = new Date().getUTCHours()
+const timezone =
+  hour < 6 ? "Asia/Kolkata" : hour >= 18 ? "America/New_York" : "UTC"
+test.use({ timezoneId: timezone })
+
 test("Home classification, independent history pages, and recovery", async ({
   page,
 }) => {
@@ -24,7 +30,7 @@ test("Home classification, independent history pages, and recovery", async ({
       await sql`insert into accounts (account_id, provider_id, user_id, password) values (${userId}, 'credential', ${userId}, ${password})`
       await sql`insert into workspaces (id, owner_user_id, name, slug) values (${workspaceId}, ${userId}, 'Home Test Workspace', ${"personal-" + userId})`
       await sql`insert into workspace_members (workspace_id, user_id, role) values (${workspaceId}, ${userId}, 'owner')`
-      await sql`insert into user_settings (user_id) values (${userId})`
+      await sql`insert into user_settings (user_id, timezone, timezone_confirmed_at) values (${userId}, ${timezone}, now())`
       await sql`insert into user_progression (workspace_id, user_id) values (${workspaceId}, ${userId})`
     })
   } finally {
@@ -47,23 +53,18 @@ test("Home classification, independent history pages, and recovery", async ({
     name: "Reply to client email",
     exact: true,
   })
-  await expect(
-    work.getByRole("button", { name: "Edit Reply to client email: Work" }),
-  ).toBeVisible()
+  await expect(work.getByText("Work", { exact: true })).toBeVisible()
   await work
-    .getByRole("button", { name: "Edit Reply to client email: Work" })
+    .getByRole("button", { name: "Edit task Reply to client email" })
     .click()
-  await work.getByRole("button", { name: "Study", exact: true }).click()
-  await expect(
-    work.getByRole("button", { name: "Study", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true")
-  await expect(
-    work.getByRole("button", { name: "Edit Reply to client email: Study" }),
-  ).toBeVisible()
+  const editor = page.getByRole("dialog", { name: "Edit task" })
+  await expect(editor).toHaveAttribute("data-step", "3")
+  await editor.getByRole("combobox", { name: "Type" }).selectOption("study")
+  await editor.getByRole("button", { name: "Save changes" }).click()
+  await expect(editor).toBeHidden()
+  await expect(work.getByText("Study", { exact: true })).toBeVisible()
   await page.reload()
-  await expect(
-    work.getByRole("button", { name: "Edit Reply to client email: Study" }),
-  ).toBeVisible()
+  await expect(work.getByText("Study", { exact: true })).toBeVisible()
 
   const db = postgres(process.env.DATABASE_URL!, { prepare: false, max: 1 })
   try {
@@ -176,9 +177,43 @@ test("Home classification, independent history pages, and recovery", async ({
       name: "Earlier unresolved miss",
       exact: true,
     })
+    await page.setViewportSize({ width: 320, height: 438 })
     await missed
       .getByRole("button", { name: "Reschedule", exact: true })
       .click()
+    const reschedule = page.getByRole("alertdialog", {
+      name: "Reschedule task",
+    })
+    const priority = reschedule.getByRole("combobox", { name: "Priority" })
+    const submit = reschedule.getByRole("button", {
+      name: "Reschedule task",
+      exact: true,
+    })
+    const fields = reschedule.locator(".restore-schedule-dialog__fields")
+    await expect(priority).toBeHidden()
+    const options = reschedule
+      .locator("summary")
+      .filter({ hasText: "More options" })
+    await expect(reschedule).toHaveAttribute("data-step", "3")
+    await options.scrollIntoViewIfNeeded()
+    const before = await fields.evaluate((node) => node.scrollTop)
+    const footerBottom = (await submit.boundingBox())!
+    await options.click()
+    await expect(priority).toBeVisible()
+    await expect
+      .poll(() => fields.evaluate((node) => node.scrollTop))
+      .toBeGreaterThan(before)
+    await expect
+      .poll(async () => {
+        const bounds = await priority.boundingBox()
+        const button = await submit.boundingBox()
+        return bounds && button && bounds.y + bounds.height <= button.y
+      })
+      .toBe(true)
+    expect((await submit.boundingBox())?.y).toBeCloseTo(footerBottom.y, 0)
+    await priority.selectOption("high")
+    await options.click()
+    await page.setViewportSize({ width: 390, height: 844 })
     // In the final hour the suggested date rolls to tomorrow. Keep this
     // journey on today's list by explicitly selecting the flexible option.
     await page.getByRole("button", { name: "Anytime", exact: true }).click()
@@ -192,6 +227,8 @@ test("Home classification, independent history pages, and recovery", async ({
         exact: true,
       }),
     ).toBeAttached()
+
+    await expect(missed).toHaveAttribute("data-priority", "high")
 
     await page.goto("/trash")
     const deleted = page.getByRole("article", {

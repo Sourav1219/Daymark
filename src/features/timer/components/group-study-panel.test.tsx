@@ -16,6 +16,26 @@ const actions = vi.hoisted(() => ({
     data: { roomId: "r" },
     ok: true,
   })),
+  createGroupStudyAction: vi.fn(async () => ({
+    data: {
+      joinCode: "K7M4QX2P",
+      roomId: "r1",
+      status: "joined",
+      subject: "Physics revision",
+      timerSessionId: "t1",
+      timerVersion: 1,
+    },
+    ok: true,
+  })),
+  endGroupStudySessionAction: vi.fn(async () => ({
+    data: {
+      hostElapsedMs: 2_580_000,
+      participantCount: 2,
+      roomId: "01991f54-a6d7-7000-8000-000000000001",
+      roomName: "Focus room",
+    },
+    ok: true,
+  })),
   joinGroupStudyAction: vi.fn(async () => ({
     data: { status: "joined", subject: "Review" },
     ok: true,
@@ -198,7 +218,7 @@ describe("GroupStudyPanel realtime fallback", () => {
     expect(groupPollCalls()).toHaveLength(1)
   })
 
-  it("toggles privacy mode to mask subjects as 'Focusing' and shows celebration popup", async () => {
+  it("toggles privacy mode to mask subjects as 'Focusing' and shows compact pill notice", async () => {
     const {
       getAllByRole,
       getAllByText,
@@ -226,22 +246,18 @@ describe("GroupStudyPanel realtime fallback", () => {
     // Masked mode shows "Focusing" instead of the private subject
     expect(queryAllByText("Review")).toHaveLength(0)
 
-    // Animated celebration popup is visible in the middle of the screen
-    const popupDialog = getByRole("dialog")
-    expect(popupDialog).toBeDefined()
-    expect(getByText("Privacy mode on!")).toBeDefined()
-    expect(
-      getByText(
-        "All room and participant subjects are now masked as “Focusing”.",
-      ),
-    ).toBeDefined()
-
-    // Dismiss the enabled popup
-    const gotItButton = getByRole("button", { name: /Got it/i })
-    await act(async () => {
-      gotItButton.click()
-    })
+    // Non-blocking compact pill replaces the giant blocking modal
     expect(queryByRole("dialog")).toBeNull()
+    expect(getByRole("status")).toHaveTextContent(
+      "Privacy mode on. Subjects are masked as Focusing.",
+    )
+    expect(getByText("Hidden")).toBeDefined()
+
+    // Dismiss the enabled pill
+    await act(async () => {
+      getByRole("button", { name: "Dismiss" }).click()
+    })
+    expect(queryByRole("status")).toBeNull()
 
     // Click toggle again to disable privacy mode
     const disableButtons = getAllByRole("button", {
@@ -256,19 +272,17 @@ describe("GroupStudyPanel realtime fallback", () => {
     // Original subjects restored
     expect(getAllByText("Review").length).toBe(2)
 
-    // Animated celebration popup is visible for disabled state
-    expect(getByRole("dialog")).toBeDefined()
-    expect(getByText("Subjects visible!")).toBeDefined()
-    expect(
-      getByText("Room and participant study subjects are now visible."),
-    ).toBeDefined()
-
-    // Dismiss the disabled popup
-    const dismissDisabledButton = getByRole("button", { name: /Got it/i })
-    await act(async () => {
-      dismissDisabledButton.click()
-    })
+    // Non-blocking pill for disabled state
     expect(queryByRole("dialog")).toBeNull()
+    expect(getByRole("status")).toHaveTextContent(
+      "Privacy mode off. Study subjects are visible.",
+    )
+    expect(getByText("Visible")).toBeDefined()
+
+    await act(async () => {
+      getByRole("button", { name: "Dismiss" }).click()
+    })
+    expect(queryByRole("status")).toBeNull()
   })
 })
 
@@ -357,6 +371,22 @@ describe("GroupStudyPanel, outside a room", () => {
       requestId: "01991f54-a6d7-7000-8000-0000000000aa",
     })
   })
+
+  it("shows a compact created pill after starting a room", async () => {
+    lobby({ suggestions: ["Physics revision"] })
+    fireEvent.click(screen.getByRole("button", { name: /^Study together/u }))
+    const sheet = await screen.findByRole("dialog", { name: "Study together" })
+    fireEvent.change(within(sheet).getByLabelText("What you'll study"), {
+      target: { value: "Physics revision" },
+    })
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "Start room" }))
+    })
+    expect(actions.createGroupStudyAction).toHaveBeenCalled()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Room created. Code K7M4QX2P.",
+    )
+  })
 })
 
 describe("GroupStudyPanel, in a room", () => {
@@ -413,6 +443,58 @@ describe("GroupStudyPanel, in a room", () => {
     expect(onLeave).not.toHaveBeenCalled()
     fireEvent.click(within(sheet).getByRole("button", { name: "Leave room" }))
     expect(onLeave).toHaveBeenCalledOnce()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Left room. 43m saved to today.",
+    )
+  })
+
+  it("lets the host end the room for everyone and hides End room from non-hosts", async () => {
+    const onRoomEnded = vi.fn()
+    const { rerender } = render(
+      <div id="app-device-viewport">
+        <GroupStudyPanel
+          hasActiveTimer
+          nowMs={Date.parse("2026-09-09T10:43:00.000Z")}
+          onLeave={vi.fn()}
+          onRoomEnded={onRoomEnded}
+          pendingJoinRequest={null}
+          sharedHistory={[]}
+          sharedSession={sharedSession}
+          timezone="UTC"
+        />
+      </div>,
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "End room" }))
+    const sheet = await screen.findByRole("dialog", {
+      name: "End Focus room?",
+    })
+    expect(sheet).toHaveTextContent("The room closes for everyone.")
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "End room" }))
+    })
+    expect(actions.endGroupStudySessionAction).toHaveBeenCalledWith({
+      roomId: sharedSession.id,
+    })
+    expect(onRoomEnded).toHaveBeenCalledOnce()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Room ended for everyone. 43m saved to today.",
+    )
+
+    rerender(
+      <div id="app-device-viewport">
+        <GroupStudyPanel
+          hasActiveTimer
+          nowMs={Date.parse("2026-09-09T10:43:00.000Z")}
+          onLeave={vi.fn()}
+          pendingJoinRequest={null}
+          sharedHistory={[]}
+          sharedSession={{ ...sharedSession, isHost: false }}
+          timezone="UTC"
+        />
+      </div>,
+    )
+    expect(screen.queryByRole("button", { name: "End room" })).toBeNull()
   })
 
   it("gives the host a person's options from the bottom", async () => {

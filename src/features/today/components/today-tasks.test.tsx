@@ -21,7 +21,6 @@ vi.mock("next/navigation", () => ({
 }))
 
 vi.mock("@/features/quests/application/actions", () => ({
-  classifyQuestAction: vi.fn(),
   completeQuestAction: vi.fn(),
   editQuestAction: vi.fn(),
   rescheduleMissedQuestAction: vi.fn(),
@@ -445,117 +444,7 @@ describe("TodayTasks completed section", () => {
     expect(reopenedCard).toHaveAttribute("data-status", "open")
   })
 
-  it("keeps classification open after changing task type", async () => {
-    const { classifyQuestAction } =
-      await import("@/features/quests/application/actions")
-    vi.mocked(classifyQuestAction).mockResolvedValueOnce({
-      data: { id: "open-1", version: 2 },
-      ok: true,
-    })
-
-    render(
-      <TodayTasks
-        empty={false}
-        sections={[
-          {
-            cards: [
-              {
-                id: "open-1",
-                priority: "high",
-                status: "open",
-                steps: 0,
-                timeLabel: "10:00",
-                title: "Active task",
-                version: 1,
-              },
-            ],
-            title: "My tasks",
-          },
-        ]}
-      />,
-    )
-
-    const trigger = screen.getByRole("button", {
-      name: /Edit Active task:/i,
-    })
-    expect(trigger).toBeVisible()
-
-    // Open classification panel
-    fireEvent.click(trigger)
-    expect(screen.getByLabelText("Edit Active task")).toBeVisible()
-
-    // Select Work type - save without closing the panel
-    const workBtn = screen.getByRole("button", { name: /Work/i })
-    fireEvent.click(workBtn)
-
-    expect(classifyQuestAction).toHaveBeenCalledWith({
-      customType: null,
-      expectedVersion: 1,
-      questId: "open-1",
-      taskType: "work",
-    })
-
-    expect(screen.getByLabelText("Edit Active task")).toBeVisible()
-
-    await screen.findByText("Your choice is saved.")
-    fireEvent.click(screen.getByRole("button", { name: "Done editing" }))
-    expect(screen.queryByLabelText("Edit Active task")).not.toBeInTheDocument()
-    expect(screen.getByText("Task updated!")).toBeVisible()
-  })
-
-  it("keeps classification open after changing priority", async () => {
-    const { classifyQuestAction } =
-      await import("@/features/quests/application/actions")
-    vi.mocked(classifyQuestAction).mockResolvedValueOnce({
-      data: { id: "open-1", version: 2 },
-      ok: true,
-    })
-
-    render(
-      <TodayTasks
-        empty={false}
-        sections={[
-          {
-            cards: [
-              {
-                id: "open-1",
-                priority: "low",
-                status: "open",
-                steps: 0,
-                timeLabel: "10:00",
-                title: "Active task",
-                version: 1,
-              },
-            ],
-            title: "My tasks",
-          },
-        ]}
-      />,
-    )
-
-    const trigger = screen.getByRole("button", {
-      name: /Edit Active task:/i,
-    })
-    fireEvent.click(trigger)
-    expect(screen.getByLabelText("Edit Active task")).toBeVisible()
-
-    // Priority buttons should be present
-    const criticalBtn = screen.getByRole("button", { name: /^Critical$/i })
-    expect(criticalBtn).toBeVisible()
-
-    // Click Critical priority
-    fireEvent.click(criticalBtn)
-
-    expect(classifyQuestAction).toHaveBeenCalledWith({
-      expectedVersion: 1,
-      priority: "critical",
-      questId: "open-1",
-    })
-
-    expect(screen.getByLabelText("Edit Active task")).toBeVisible()
-  })
-
-  it("opens quick choices with a shortcut to the task schedule", () => {
+  it("uses one edit action for the title, schedule and classification", () => {
     // The card's deadline is a fixed 2026 date; keep it in the future.
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(new Date("2026-08-15T00:00:00.000Z"))
@@ -585,31 +474,28 @@ describe("TodayTasks completed section", () => {
       />,
     )
 
-    // Verify there is only one edit button for this task, not two
-    const editButtons = screen.getAllByRole("button", {
-      name: /Edit Unified edit test task/i,
-    })
-    expect(editButtons).toHaveLength(1)
-
-    // Schedule meta is displayed statically with icons
+    expect(
+      screen.getAllByRole("button", {
+        name: /Edit task Unified edit test task/i,
+      }),
+    ).toHaveLength(1)
     expect(screen.getByText("Tomorrow")).toBeVisible()
     expect(screen.getByText("09:00 – 17:00")).toBeVisible()
-
-    // Open the unified panel
-    fireEvent.click(editButtons[0]!)
-    const panel = screen.getByLabelText("Edit Unified edit test task")
-    expect(panel).toBeVisible()
-
-    // All three sections are present in one unified panel
-    expect(screen.getByText("Task type")).toBeVisible()
-    expect(screen.getByText("Priority")).toBeVisible()
-    expect(screen.getByText("Schedule")).toBeVisible()
-
-    expect(screen.queryByLabelText("Start date")).not.toBeInTheDocument()
-    expect(screen.queryByLabelText("Due date")).not.toBeInTheDocument()
+    fireEvent.click(screen.getByText("Unified edit test task"))
+    const editor = screen.getByRole("dialog", { name: "Edit task" })
+    expect(editor).toHaveAttribute("data-step", "2")
+    expect(screen.getByLabelText("Task title")).toHaveValue(
+      "Unified edit test task",
+    )
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeVisible()
+    expect(
+      screen.queryByRole("button", { name: "Done editing" }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }))
+    expect(editor).toHaveAttribute("data-step", "3")
   })
 
-  it("does not render classification trigger on completed tasks", () => {
+  it("does not render an edit action on completed tasks", () => {
     render(
       <TodayTasks
         empty={false}
@@ -634,7 +520,7 @@ describe("TodayTasks completed section", () => {
 
     expect(
       screen.queryByRole("button", {
-        name: /Edit Finished morning report:/i,
+        name: /Edit task Finished morning report/i,
       }),
     ).not.toBeInTheDocument()
   })
@@ -852,7 +738,7 @@ describe("TodayTasks completed section", () => {
     ).not.toBeInTheDocument()
   })
 
-  it("opens the same task editor from the quick panel and saves the new schedule", async () => {
+  it("saves schedule, priority and type together from the pencil", async () => {
     const { editQuestAction } =
       await import("@/features/quests/application/actions")
     vi.mocked(editQuestAction).mockResolvedValueOnce({
@@ -887,19 +773,23 @@ describe("TodayTasks completed section", () => {
       </div>,
     )
 
-    // Open classification/edit panel
-    fireEvent.click(screen.getByRole("button", { name: /Edit Edit me:/i }))
-    expect(screen.getByLabelText("Edit Edit me")).toBeVisible()
-
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }))
-    const editor = screen.getByRole("dialog", { name: "Edit task" })
-    expect(editor).toHaveAttribute("data-step", "2")
+    fireEvent.click(screen.getByRole("button", { name: "Edit task Edit me" }))
     expect(screen.getByLabelText("Task title")).toHaveValue("Edit me")
     fireEvent.click(screen.getByRole("button", { name: "Tomorrow" }))
+    fireEvent.change(screen.getByRole("combobox", { name: "Priority" }), {
+      target: { value: "critical" },
+    })
+    fireEvent.change(screen.getByRole("combobox", { name: "Type" }), {
+      target: { value: "study" },
+    })
+    expect(editQuestAction).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
     })
     const form = vi.mocked(editQuestAction).mock.calls[0]?.[1]
+    expect(editQuestAction).toHaveBeenCalledOnce()
+    expect(form?.get("taskType")).toBe("study")
+    expect(form?.get("priority")).toBe("critical")
     expect(form?.get("questId")).toBe("open-edit")
     expect(form?.get("expectedVersion")).toBe("1")
     expect(form?.get("dueAt")).toBeTruthy()

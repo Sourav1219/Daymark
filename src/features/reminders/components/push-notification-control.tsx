@@ -11,6 +11,7 @@ import {
   getActivePushSubscription,
   supportsPushNotifications,
 } from "@/features/reminders/components/automatic-push-enrollment"
+import type { NotificationChangeMode } from "./notification-changed-notice"
 
 type PushStatus =
   | "blocked"
@@ -20,9 +21,21 @@ type PushStatus =
   | "enabled"
   | "unavailable"
 
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+}
+
 export function PushNotificationControl({
   publicKey,
-}: Readonly<{ publicKey: string | null }>) {
+  onChanged,
+}: Readonly<{
+  publicKey: string | null
+  onChanged?: ((mode: NotificationChangeMode) => void) | undefined
+}>) {
   const [status, setStatus] = useState<PushStatus>("checking")
   const [busy, setBusy] = useState(false)
 
@@ -76,15 +89,27 @@ export function PushNotificationControl({
 
       const enabled = await enablePushNotifications(publicKey)
       if (!enabled) {
-        toast.error("Notifications could not be enabled. Please try again.")
+        if (onChanged && !prefersReducedMotion()) {
+          onChanged("failed")
+        } else {
+          toast.error("Notifications could not be enabled. Please try again.")
+        }
         await refreshStatus()
         return
       }
 
       setStatus("enabled")
-      toast.success("Browser notifications enabled")
+      if (onChanged && !prefersReducedMotion()) {
+        onChanged("enabled")
+      } else {
+        toast.success("Browser notifications enabled")
+      }
     } catch {
-      toast.error("Notifications could not be enabled. Please try again.")
+      if (onChanged && !prefersReducedMotion()) {
+        onChanged("failed")
+      } else {
+        toast.error("Notifications could not be enabled. Please try again.")
+      }
       await refreshStatus()
     } finally {
       revision.current++
@@ -103,7 +128,11 @@ export function PushNotificationControl({
       }
 
       setStatus(Notification.permission === "denied" ? "blocked" : "disabled")
-      toast.success("Browser notifications disabled")
+      if (onChanged && !prefersReducedMotion()) {
+        onChanged("disabled")
+      } else {
+        toast.success("Browser notifications disabled")
+      }
     } catch {
       toast.error("Notifications could not be disabled. Please try again.")
     } finally {

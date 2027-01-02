@@ -17,6 +17,7 @@ import {
   modernTimezone,
   timezoneOffsetLabel,
 } from "@/features/reminders/domain/timezone"
+import type { TimezoneChangeNotice } from "./timezone-changed-notice"
 
 function display(zone: string) {
   return modernTimezone(zone).replaceAll("_", " ")
@@ -34,7 +35,7 @@ function Preview({ zone, now }: { zone: string; now: Date }) {
     })
     .split(/\s+/u)
   return (
-    <>
+    <span className="tz-preview" key={zone}>
       <span className="tz-globe">
         <Globe size={21} />
       </span>
@@ -55,7 +56,7 @@ function Preview({ zone, now }: { zone: string; now: Date }) {
           })}
         </small>
       </span>
-    </>
+    </span>
   )
 }
 function ZonePicker({
@@ -204,7 +205,7 @@ export function TimezoneSettings({
   manual: boolean
   timezone: string
   version: number
-  onSaved: () => void
+  onSaved: (change?: TimezoneChangeNotice) => void
 }>) {
   const router = useRouter()
   const [busy, startSave] = useTransition()
@@ -250,10 +251,23 @@ export function TimezoneSettings({
         setError(result?.error.message ?? "Unable to save the time zone.")
         return
       }
-      toast.success(
-        fixed ? "Time zone saved." : "Time zone now follows this device.",
-      )
-      onSaved()
+      const change: TimezoneChangeNotice = {
+        fromTimezone: timezone,
+        mode: fixed ? "manual" : "device",
+        toTimezone: zone,
+      }
+      const reduced =
+        typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      if (reduced) {
+        toast.success(
+          fixed ? "Time zone saved." : "Time zone now follows this device.",
+        )
+        onSaved()
+      } else {
+        onSaved(change)
+      }
       router.refresh()
     })
   }

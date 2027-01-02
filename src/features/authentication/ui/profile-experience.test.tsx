@@ -53,7 +53,34 @@ vi.mock("@/features/privacy/ui/cookie-consent-provider", () => ({
 }))
 
 vi.mock("@/features/authentication/ui/security-data-panel", () => ({
-  SessionsCard: () => <div>Signed-in devices list</div>,
+  SessionsCard: ({
+    onRequestSignOutAll,
+  }: {
+    onRequestSignOutAll?: () => void
+  }) => (
+    <div>
+      Signed-in devices list
+      {onRequestSignOutAll ? (
+        <button type="button" onClick={onRequestSignOutAll}>
+          Sign out of all devices
+        </button>
+      ) : null}
+    </div>
+  ),
+  SignOutAllConfirmation: ({
+    onOpenChange,
+    open,
+  }: {
+    onOpenChange: (open: boolean) => void
+    open: boolean
+  }) =>
+    open ? (
+      <div role="alertdialog" aria-label="Sign out of all devices?">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          Cancel
+        </button>
+      </div>
+    ) : null,
 }))
 
 vi.mock("@/features/authentication/ui/profile-photo-editor", () => ({
@@ -297,8 +324,9 @@ describe("ProfileExperience", () => {
     expect(
       screen.queryByRole("dialog", { name: "Edit profile" }),
     ).not.toBeInTheDocument()
-    // The usual "updated" confirmation follows the sheet.
-    expect(screen.getByRole("dialog")).toHaveTextContent(/name/iu)
+    // The compact non-blocking confirmation pill follows the sheet.
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("status")).toHaveTextContent(/name updated/iu)
   })
 
   it("lists devices in a sheet, and opens cookie preferences", async () => {
@@ -325,6 +353,28 @@ describe("ProfileExperience", () => {
 
     await user.click(screen.getByRole("button", { name: "Sign out" }))
     expect(logout).toHaveBeenCalled()
+  })
+
+  it("closes Devices before opening Sign out of all devices? and cancels both", async () => {
+    const user = userEvent.setup()
+    renderProfile()
+
+    await user.click(screen.getByRole("button", { name: /Devices/u }))
+    const devicesSheet = screen.getByRole("dialog", { name: "Devices" })
+    await user.click(
+      within(devicesSheet).getByRole("button", {
+        name: "Sign out of all devices",
+      }),
+    )
+
+    expect(screen.queryByRole("dialog", { name: "Devices" })).toBeNull()
+    const confirm = screen.getByRole("alertdialog", {
+      name: "Sign out of all devices?",
+    })
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }))
+
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("replaces the legacy demo hunter placeholder", () => {

@@ -22,11 +22,9 @@ type NoticePhase = "created" | "error" | "undone"
 export function TaskCreatedPopup({
   onDismiss,
   task,
-  variant = "created",
 }: Readonly<{
   onDismiss: () => void
   task: CreatedTaskNotice
-  variant?: "created" | "updated"
 }>) {
   const router = useRouter()
   const homeHref = questHomeHref(task.id, task.date)
@@ -39,19 +37,17 @@ export function TaskCreatedPopup({
   }, [onDismiss, router])
 
   useEffect(() => {
-    if (variant === "created") {
-      router.refresh()
-      router.prefetch(homeHref)
-    }
-  }, [homeHref, router, variant])
+    router.refresh()
+    router.prefetch(homeHref)
+  }, [homeHref, router])
 
   useEffect(() => {
     const timeout = window.setTimeout(
       handleDismiss,
-      phase === "undone" ? 1_800 : variant === "updated" ? 4_000 : 8_000,
+      phase === "undone" ? 1_800 : 8_000,
     )
     return () => window.clearTimeout(timeout)
-  }, [handleDismiss, phase, task.id, variant])
+  }, [handleDismiss, phase, task.id])
 
   useEffect(() => {
     function dismissOnEscape(event: KeyboardEvent) {
@@ -63,7 +59,7 @@ export function TaskCreatedPopup({
   }, [handleDismiss, pending])
 
   const undoCreation = useCallback(() => {
-    if (pending || phase === "undone" || variant === "updated") return
+    if (pending || phase === "undone") return
 
     startTransition(async () => {
       const result = await softDeleteQuestAction({
@@ -78,9 +74,7 @@ export function TaskCreatedPopup({
         setPhase("error")
       }
     })
-  }, [pending, phase, router, task.id, task.version, variant])
-
-  const isUpdated = variant === "updated"
+  }, [pending, phase, router, task.id, task.version])
 
   return createPortal(
     <div className="task-created-popup__stage">
@@ -103,7 +97,7 @@ export function TaskCreatedPopup({
         <div aria-hidden="true" className="task-created-popup__visual">
           <span className="task-created-popup__ring task-created-popup__ring--outer" />
           <span className="task-created-popup__ring task-created-popup__ring--inner" />
-          {!isUpdated && phase === "created" ? (
+          {phase === "created" ? (
             <span className="task-created-popup__fox" data-task-fox="">
               <CompanionFigure reacting waving />
             </span>
@@ -116,28 +110,16 @@ export function TaskCreatedPopup({
         </div>
 
         <div className="task-created-popup__copy">
-          <span>
-            {phase === "undone"
-              ? "All fixed"
-              : isUpdated
-                ? "All set"
-                : "Nice move"}
-          </span>
+          <span>{phase === "undone" ? "All fixed" : "Nice move"}</span>
           <h2 id="task-created-popup-title">
-            {phase === "undone"
-              ? "Creation undone"
-              : isUpdated
-                ? "Task updated!"
-                : "Task created!"}
+            {phase === "undone" ? "Creation undone" : "Task created!"}
           </h2>
           <p>
             {phase === "undone"
               ? `“${task.title}” was removed.`
               : phase === "error"
                 ? "Undo did not work. Please try once more."
-                : isUpdated
-                  ? "Your changes are saved and updated on Home."
-                  : "Your new task is ready and waiting on Home."}
+                : "Your new task is ready and waiting on Home."}
           </p>
           {phase !== "undone" ? (
             <strong className="task-created-popup__task">{task.title}</strong>
@@ -145,7 +127,7 @@ export function TaskCreatedPopup({
         </div>
 
         <div className="task-created-popup__actions">
-          {phase !== "undone" && !isUpdated ? (
+          {phase !== "undone" ? (
             <button
               autoFocus
               className="task-created-popup__undo"
@@ -157,17 +139,7 @@ export function TaskCreatedPopup({
               {pending ? "Undoing…" : "Undo creation"}
             </button>
           ) : null}
-          {isUpdated ? (
-            <button
-              autoFocus
-              className="task-created-popup__continue"
-              onClick={onDismiss}
-              type="button"
-            >
-              Continue
-              <ArrowRight aria-hidden="true" />
-            </button>
-          ) : pending ? (
+          {pending ? (
             <button
               className="task-created-popup__continue"
               disabled
@@ -201,17 +173,5 @@ export function TaskCreatedPopup({
       </section>
     </div>,
     document.getElementById("app-device-viewport") ?? document.body,
-  )
-}
-
-export function TaskUpdatedPopup({
-  onDismiss,
-  task,
-}: Readonly<{
-  onDismiss: () => void
-  task: CreatedTaskNotice
-}>) {
-  return (
-    <TaskCreatedPopup onDismiss={onDismiss} task={task} variant="updated" />
   )
 }

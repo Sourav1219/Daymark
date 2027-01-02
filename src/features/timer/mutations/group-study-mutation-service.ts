@@ -26,8 +26,10 @@ import {
   findLatestJoinRequestForUser,
   groupStudyJoinCodeExists,
   lockActiveGroupStudyParticipantForModeration,
+  lockActiveGroupStudyParticipantsForRoom,
   lockGroupStudySessionRecord,
   markGroupStudyParticipantLeft,
+  rejectPendingJoinRequestsForRoom,
   transferGroupStudyHostRecord,
   updateGroupStudySessionRecord,
   updateGroupStudyJoinRequestStatus,
@@ -679,6 +681,92 @@ export async function leaveGroupStudyForTimer(
       workspaceId: room.workspaceId,
     })
   }
+}
+
+/**
+ * Ends an active room as the host: completes every active participant's timer,
+ * marks them left, rejects pending join requests, and closes the room atomically.
+ */
+export async function endGroupStudySession(
+  database: Database,
+  access: AccessContext,
+  roomId: string,
+  now = new Date(),
+) {
+  return database.transaction(async (transaction) => {
+    const room = await requireHostRoom(transaction, access, roomId)
+    const participants = await lockActiveGroupStudyParticipantsForRoom(
+      transaction,
+      room.workspaceId,
+      room.id,
+    )
+
+    let hostElapsedMs = 0
+    for (const participant of participants) {
+      const elapsedMs = calculateTimerElapsedMs({
+        accumulatedMs: participant.accumulatedMs,
+        lastStartedAt: participant.lastStartedAt,
+        nowMs: now.getTime(),
+        status: participant.status,
+      })
+      if (participant.userId === access.userId) hostElapsedMs = elapsedMs
+
+      const timer = await completeGroupStudyParticipantTimer(transaction, {
+        accumulatedMs: elapsedMs,
+        expectedVersion: participant.timerVersion,
+        now,
+        timerSessionId: participant.timerSessionId,
+        userId: participant.userId,
+        workspaceId: participant.timerWorkspaceId,
+      })
+      if (!timer) {
+        throw new TimerServiceError(
+          "CONFLICT",
+          "A participant's timer changed. Refresh and try again.",
+        )
+      }
+
+      const left = await markGroupStudyParticipantLeft(transaction, {
+        now,
+        participantId: participant.id,
+        userId: participant.userId,
+        workspaceId: room.workspaceId,
+      })
+      if (!left) {
+        throw new TimerServiceError(
+          "CONFLICT",
+          "Room membership changed. Refresh and try again.",
+        )
+      }
+
+      await createGroupStudyActivityRecord(transaction, {
+        action: "left",
+        groupSessionId: room.id,
+        now,
+        participantId: participant.id,
+        timerElapsedMs: elapsedMs,
+        userId: participant.userId,
+      })
+    }
+
+    await rejectPendingJoinRequestsForRoom(transaction, {
+      groupSessionId: room.id,
+      now,
+    })
+    await closeGroupStudySessionRecord(transaction, {
+      expectedVersion: room.version,
+      groupSessionId: room.id,
+      now,
+      workspaceId: room.workspaceId,
+    })
+
+    return {
+      hostElapsedMs,
+      participantCount: participants.length,
+      roomId: room.id,
+      roomName: room.name,
+    }
+  })
 }
 
 /** The person waiting withdraws their own request before the host answers. */

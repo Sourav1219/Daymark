@@ -1,30 +1,22 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { TriangleAlert } from "lucide-react"
+import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
+import { TriangleAlert, X } from "lucide-react"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import styles from "./confirmation-dialog.module.css"
 
 type ConfirmationDialogProps = Readonly<{
   cancelLabel?: string
   confirmLabel: string
   description: string
   onConfirm: () => void
+  onOpenChange?: ((open: boolean) => void) | undefined
+  open?: boolean | undefined
   title: string
-  /** A custom trigger element (e.g. an icon button); else a Button. */
-  trigger?: ReactNode
+  /** A custom trigger element (e.g. an icon button), `null` when controlled externally; else a Button. */
+  trigger?: ReactNode | null
   triggerLabel: string
   variant?: "default" | "destructive"
 }>
@@ -34,40 +26,75 @@ export function ConfirmationDialog({
   confirmLabel,
   description,
   onConfirm,
+  onOpenChange,
+  open,
   title,
   trigger,
   triggerLabel,
   variant = "default",
 }: ConfirmationDialogProps) {
+  const portalContainer =
+    typeof document !== "undefined"
+      ? (document.getElementById("app-device-viewport") ?? undefined)
+      : undefined
+
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        {trigger ?? (
-          <Button
-            variant={variant === "destructive" ? "destructive" : "outline"}
-          >
-            {triggerLabel}
-          </Button>
-        )}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia className="bg-warning/10 text-warning">
-            <TriangleAlert aria-hidden="true" />
-          </AlertDialogMedia>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={onConfirm}
-            variant={variant === "destructive" ? "destructive" : "default"}
-          >
-            {confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <AlertDialogPrimitive.Root
+      {...(open !== undefined ? { open } : {})}
+      {...(onOpenChange ? { onOpenChange } : {})}
+    >
+      {trigger === null ? null : (
+        <AlertDialogPrimitive.Trigger asChild>
+          {trigger ?? (
+            <Button
+              variant={variant === "destructive" ? "destructive" : "outline"}
+            >
+              {triggerLabel}
+            </Button>
+          )}
+        </AlertDialogPrimitive.Trigger>
+      )}
+      <AlertDialogPrimitive.Portal container={portalContainer}>
+        <AlertDialogPrimitive.Overlay className={styles.overlay} />
+        <AlertDialogPrimitive.Content
+          className={styles.sheet}
+          data-variant={variant}
+        >
+          <div aria-hidden="true" className={styles.grip} />
+          <div className={styles.head}>
+            <AlertDialogPrimitive.Title className={styles.title}>
+              {title}
+            </AlertDialogPrimitive.Title>
+            <AlertDialogPrimitive.Cancel
+              aria-label="Close"
+              className={styles.close}
+            >
+              <X aria-hidden="true" />
+            </AlertDialogPrimitive.Cancel>
+          </div>
+          <div className={styles.body}>
+            <div className={styles.card}>
+              <span aria-hidden="true" className={styles.icon}>
+                <TriangleAlert />
+              </span>
+              <AlertDialogPrimitive.Description className={styles.description}>
+                {description}
+              </AlertDialogPrimitive.Description>
+            </div>
+            <div className={styles.actions}>
+              <AlertDialogPrimitive.Cancel className={styles.cancel}>
+                {cancelLabel}
+              </AlertDialogPrimitive.Cancel>
+              <AlertDialogPrimitive.Action
+                className={styles.confirm}
+                onClick={onConfirm}
+              >
+                {confirmLabel}
+              </AlertDialogPrimitive.Action>
+            </div>
+          </div>
+        </AlertDialogPrimitive.Content>
+      </AlertDialogPrimitive.Portal>
+    </AlertDialogPrimitive.Root>
   )
 }

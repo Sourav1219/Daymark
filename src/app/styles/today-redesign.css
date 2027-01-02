@@ -1534,36 +1534,30 @@
   cursor: pointer;
 }
 
-.today-page button.today-card__title {
-  text-align: start;
-  overflow-wrap: anywhere;
-  color: var(--td-ink);
+.today-page .today-card[data-editable] .today-card__front {
+  grid-template-columns: minmax(0, 1fr) 2.75rem 2.75rem;
+  gap: 0;
 }
 
-.today-page .today-card__meta button.today-card__date {
-  color: var(--night-link, #2051ca);
-  background: var(--night-blue-tint, #e6eeff);
-  padding: 0 0.4rem;
-  border-radius: 10px;
-  min-height: 2rem;
+.today-page .today-card__edit {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--night-link, #4169b3);
   cursor: pointer;
 }
 
-.today-page
-  .today-card__body
-  :is(button.today-card__title, button.today-card__date):focus-visible {
+.today-page .today-card__edit:focus-visible {
   outline: 2px solid var(--night-link, var(--td-accent));
-  outline-offset: 2px;
 }
 
-/* At the narrowest phone widths the labels still fit on a single row. */
-@media (max-width: 355px) {
-  .today-page .today-card[data-editable] .today-card__body {
-    column-gap: 0.25rem;
-  }
-  .today-page .today-card[data-editable] .today-card__date svg {
-    display: none;
-  }
+.today-page .today-card__edit:active {
+  background: var(--night-blue-tint, #e6eeff);
 }
 
 .today-page .today-card:hover {
@@ -1633,14 +1627,6 @@
   order: 1;
 }
 
-.today-page
-  .today-card__body
-  > .task-classification:not(:has(.task-classification__panel)) {
-  width: auto;
-}
-
-/* Details read as plain muted text, not chips. */
-.today-page .task-classification__trigger,
 .today-page .today-card__priority,
 .today-page .today-card__details-trigger,
 .today-page .today-card__steps,
@@ -1660,38 +1646,6 @@
   box-shadow: none;
 }
 
-/* The type: a small dot in its colour, then the word. Still a button. */
-.today-page .task-classification__trigger {
-  --type-dot: #9a92d8;
-  cursor: pointer;
-}
-
-.today-page .task-classification__trigger::before {
-  width: 0.45rem;
-  height: 0.45rem;
-  flex: none;
-  border-radius: 50%;
-  background: var(--type-dot);
-  content: "";
-}
-
-.today-page .task-classification__trigger[data-type="work"] {
-  --type-dot: #7aa3cf;
-}
-
-.today-page .task-classification__trigger[data-type="study"] {
-  --type-dot: #7fb397;
-}
-
-.today-page .task-classification__trigger[data-type="custom"] {
-  --type-dot: #6fb0b5;
-}
-
-.today-page .task-classification__trigger svg {
-  display: none;
-}
-
-.today-page .task-classification__trigger:hover,
 .today-page .today-card__details-trigger:hover {
   color: var(--td-ink);
 }
@@ -1702,28 +1656,20 @@
   height: 0.85rem;
 }
 
-/* Priority only when it matters. */
 .today-page .today-card__priority {
-  display: none;
   text-transform: capitalize;
 }
 
-/* Keep urgent priorities distinct from the cool task type dots. */
-.today-page .today-card[data-priority="high"] .today-card__priority,
-.today-page .today-card[data-priority="critical"] .today-card__priority {
-  display: inline-flex;
-  padding: 0 0.4375rem;
-  border-radius: 7px;
-  background: var(--night-amber-tint, #ffedda);
-  color: var(--night-amber, #9c4909);
-  font-size: 0.75rem;
-  font-weight: 850;
-  line-height: 1.125rem;
+.today-page .today-card__priority::before {
+  content: "·";
+  color: var(--td-muted);
 }
 
-/* Critical: red, one step hotter than High's orange. */
+.today-page .today-card[data-priority="high"] .today-card__priority {
+  color: var(--night-amber, #9c4909);
+}
+
 .today-page .today-card[data-priority="critical"] .today-card__priority {
-  background: var(--night-red-tint, #ffe9ea);
   color: var(--night-red, #b4262e);
 }
 
@@ -1840,7 +1786,60 @@
   stroke-width: 3;
 }
 
-/* The type, read-only on done cards: a faded dot and word. */
+.today-page .today-card[data-editable] .today-card__type {
+  color: var(--td-muted);
+}
+
+.today-page .today-card__attributes {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.today-page .today-card__attributes .today-card__type {
+  min-width: 0;
+  order: 0;
+}
+
+.today-page .today-card__attributes .today-card__priority {
+  flex: none;
+  letter-spacing: normal;
+}
+
+.today-page .today-card__heading-actions:empty {
+  display: none;
+}
+
+@media (max-width: 359px) {
+  .today-timeline__row {
+    grid-template-columns: 2.35rem 1.15rem minmax(0, 1fr);
+  }
+  .today-page .today-timeline::before {
+    left: 2.9rem;
+  }
+  .today-page .today-card[data-editable] {
+    padding-inline: 0.6rem 0.125rem;
+  }
+  .today-page .today-card[data-editable] .today-card__body {
+    column-gap: 0.25rem;
+  }
+  .today-page
+    .today-card[data-editable]
+    :is(.today-card__type, .today-card__priority) {
+    font-size: 0.72rem;
+    letter-spacing: normal;
+    gap: 0.25rem;
+  }
+}
+
+.today-page .today-card__type > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .today-page .today-card__type {
   --type-dot: #9a92d8;
   display: inline-flex;
@@ -1854,6 +1853,7 @@
 }
 
 .today-page .today-card__type::before {
+  flex: none;
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
@@ -2967,20 +2967,4 @@
   50% {
     scale: 1.25;
   }
-}
-
-.today-page .today-card .task-classification__trigger {
-  min-height: 2rem;
-}
-@media (max-width: 355px) {
-  .today-page .today-card__meta button.today-card__date {
-    padding-inline: 0.25rem;
-  }
-}
-
-/* The open quick panel already includes its own Schedule action. */
-.today-page
-  .today-card__body:has(.task-classification__panel)
-  .today-card__meta {
-  display: none;
 }

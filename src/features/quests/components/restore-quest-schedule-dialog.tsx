@@ -1,13 +1,23 @@
 "use client"
 
-import { useEffect, useState, useTransition, type ReactNode } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+  type ReactNode,
+} from "react"
 import { useRouter } from "next/navigation"
 import {
   ArchiveRestore,
   CalendarClock,
   Check,
   Clock3,
+  Flag,
+  SlidersHorizontal,
   Undo2,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -50,6 +60,10 @@ import {
   parseZonedLocalDateTime,
   timezoneAbbreviation,
 } from "@/features/reminders/domain/timezone"
+import { fitTaskViewport } from "@/features/today/components/fit-task-viewport"
+import { useTaskSheetSteps } from "@/features/today/components/use-task-sheet-steps"
+import "@/app/styles/new-task-sheet.css"
+
 import { restoreToHomeMotion } from "@/features/today/components/restore-to-home-motion"
 import {
   BackInTrash,
@@ -323,7 +337,6 @@ export function RestoreQuestScheduleDialog({
   const lateForRestore = (atMs: number) =>
     sameDayOnly && minutesLeftToday(atMs, timezone) < restoreAnytimeUnderMinutes
   const [anytime, setAnytime] = useState(() => lateForRestore(nowMs))
-  const [detailsOpen, setDetailsOpen] = useState(false)
   const [priority, setPriority] = useState<QuestPriority>(
     details?.priority ?? "medium",
   )
@@ -336,10 +349,13 @@ export function RestoreQuestScheduleDialog({
       (taskType !== "" && taskType !== (details.taskType ?? ""))),
   )
   const [pickerPortal, setPickerPortal] = useState<HTMLElement | null>(null)
+  const pullUpRef = useRef<(() => void) | undefined>(undefined)
   const [isPending, startTransition] = useTransition()
   const { dismiss, leaveThen, sheetProps } = useSheetDismiss({
     disabled: isPending,
+    dragFrom: sameDayOnly ? undefined : ".restore-schedule-dialog__header",
     onClose: () => setOpen(false),
+    onPullUp: sameDayOnly ? undefined : () => pullUpRef.current?.(),
     open,
   })
   const mobileViewport =
@@ -495,6 +511,26 @@ export function RestoreQuestScheduleDialog({
     })
   }
 
+  const taskSummary = (
+    <>
+      <p className="restore-schedule-dialog__task">
+        <span
+          aria-hidden="true"
+          className="restore-schedule-dialog__task-mark"
+          data-mode={mode}
+        >
+          {sameDayOnly && <Undo2 size={19} />}
+        </span>
+        <span className="restore-schedule-dialog__task-name">{title}</span>
+      </p>
+      {original?.dueAt ? (
+        <p className="restore-schedule-dialog__was-due">
+          {wasDueLabel(original.dueAt, nowMs, timezone)}
+        </p>
+      ) : null}
+    </>
+  )
+
   return (
     <AlertDialog
       onOpenChange={(nextOpen) => {
@@ -516,11 +552,10 @@ export function RestoreQuestScheduleDialog({
             ),
           )
           setAnytime(lateForRestore(freshNow))
-          setDetailsOpen(false)
           setPriority(details?.priority ?? "medium")
           setTaskType(details?.taskType ?? "")
         }
-        setOpen(nextOpen)
+        if (nextOpen || !isPending) setOpen(nextOpen)
       }}
       open={open}
     >
@@ -545,112 +580,30 @@ export function RestoreQuestScheduleDialog({
             (mode === "reschedule" ? "Reschedule" : "Restore Task")}
         </Button>
       </AlertDialogTrigger>
-      <AlertDialogContent
-        className="restore-schedule-dialog"
-        data-mode={mode}
-        data-restoring={sameDayOnly && isPending}
-        disableDefaultOverlayBlur
-        onOverlayClick={() => {
-          if (!isPending) dismiss(pickerPortal)
-        }}
-        overlayClassName="restore-schedule-dialog__overlay"
-        placement="viewport"
-        portalContainer={mobileViewport}
-        ref={setPickerPortal}
-        {...sheetProps}
-      >
-        <AlertDialogHeader className="restore-schedule-dialog__header">
-          <AlertDialogTitle>
-            {sameDayOnly ? "Restore for today" : "Reschedule task"}
-          </AlertDialogTitle>
-          <p className="restore-schedule-dialog__task">
-            <span
-              aria-hidden="true"
-              className="restore-schedule-dialog__task-mark"
-              data-mode={mode}
-            >
-              {sameDayOnly && <Undo2 size={19} />}
-            </span>
-            <span className="restore-schedule-dialog__task-name">{title}</span>
-          </p>
-          {original?.dueAt ? (
-            <p className="restore-schedule-dialog__was-due">
-              {wasDueLabel(original.dueAt, nowMs, timezone)}
-            </p>
-          ) : null}
-          {details && !sameDayOnly ? (
-            <button
-              aria-controls={`restore-${input.questId}-details`}
-              aria-expanded={detailsOpen}
-              className="restore-schedule-dialog__edit"
-              onClick={() => setDetailsOpen((value) => !value)}
-              type="button"
-            >
-              {detailsOpen ? "Hide details" : "Edit task"}
-            </button>
-          ) : null}
-          <AlertDialogDescription className="sr-only">
-            {sameDayOnly
-              ? "Pick a time before midnight, or restore it as Anytime today."
-              : "Pick a new start and due time in the future."}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
+      {sameDayOnly ? (
+        <AlertDialogContent
+          className="restore-schedule-dialog"
+          data-mode={mode}
+          data-restoring={isPending}
+          disableDefaultOverlayBlur
+          onOverlayClick={() => {
+            if (!isPending) dismiss(pickerPortal)
+          }}
+          overlayClassName="restore-schedule-dialog__overlay"
+          placement="viewport"
+          portalContainer={mobileViewport}
+          ref={setPickerPortal}
+          {...sheetProps}
+        >
+          <AlertDialogHeader className="restore-schedule-dialog__header">
+            <AlertDialogTitle>Restore for today</AlertDialogTitle>
+            {taskSummary}
+            <AlertDialogDescription className="sr-only">
+              Pick a time before midnight, or restore it as Anytime today.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
 
-        <div className="restore-schedule-dialog__fields">
-          {details && !sameDayOnly && detailsOpen ? (
-            <div
-              className="quest-pair restore-schedule-dialog__details"
-              id={`restore-${input.questId}-details`}
-            >
-              <CompactSelect
-                display={
-                  <span data-priority={priority}>
-                    {priorityOptions.find((item) => item.value === priority)
-                      ?.label ?? "Medium"}
-                  </span>
-                }
-                id={`restore-${input.questId}-priority`}
-                label="Priority"
-                name="priority"
-                onChange={(value) => setPriority(value as QuestPriority)}
-                value={priority}
-              >
-                {priorityOptions.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </CompactSelect>
-              <CompactSelect
-                display={
-                  taskType ? (
-                    <span data-type={taskType}>
-                      {(taskType === "custom" && details.customType) ||
-                        typeLabels[taskType]}
-                    </span>
-                  ) : (
-                    <span data-empty="">No type</span>
-                  )
-                }
-                id={`restore-${input.questId}-type`}
-                label="Type"
-                name="taskType"
-                onChange={(value) => setTaskType(value as TaskType | "")}
-                value={taskType}
-              >
-                {taskType === "" ? <option value="">No type</option> : null}
-                <option value="personal">{typeLabels.personal}</option>
-                <option value="work">{typeLabels.work}</option>
-                <option value="study">{typeLabels.study}</option>
-                {details.taskType === "custom" ? (
-                  <option value="custom">
-                    {details.customType || typeLabels.custom}
-                  </option>
-                ) : null}
-              </CompactSelect>
-            </div>
-          ) : null}
-          {sameDayOnly ? (
+          <div className="restore-schedule-dialog__fields">
             <div
               aria-label="When"
               className="restore-schedule-dialog__days glide-track"
@@ -673,71 +626,185 @@ export function RestoreQuestScheduleDialog({
                 Anytime today
               </button>
             </div>
-          ) : (
-            <div
-              aria-label="Day"
-              className="restore-schedule-dialog__days glide-track"
-              data-count={offerAnytime ? 4 : 3}
-              role="group"
-            >
-              <button
-                aria-pressed={!anytime && day === fixedDate}
-                onClick={() => {
-                  setAnytime(false)
-                  chooseDay(fixedDate)
-                }}
-                type="button"
-              >
-                Today
-              </button>
-              <button
-                aria-pressed={!anytime && day === tomorrow}
-                onClick={() => {
-                  setAnytime(false)
-                  chooseDay(tomorrow)
-                }}
-                type="button"
-              >
-                Tomorrow
-              </button>
-              <span
-                className="restore-schedule-dialog__day-pick"
-                data-selected={
-                  !anytime && day !== fixedDate && day !== tomorrow
-                }
-              >
-                <QuestDatePicker
-                  ariaLabel={`Pick a date · ${zoneLabel}`}
-                  id={`restore-${input.questId}-date`}
-                  minDate={fixedDate}
-                  onChange={(date) => {
-                    setAnytime(false)
-                    chooseDay(date)
-                  }}
-                  placeholder={offerAnytime ? "Date" : "Pick date"}
-                  portalContainer={pickerHost}
-                  value={
-                    !anytime && day !== fixedDate && day !== tomorrow ? day : ""
+
+            {anytime ? (
+              <p aria-live="polite" className="restore-schedule-dialog__note">
+                No set time. Finish it by midnight, or it counts as missed.
+              </p>
+            ) : (
+              <>
+                <div className="restore-schedule-dialog__times">
+                  <TimeBox
+                    ariaLabel={`Start time · ${zoneLabel}`}
+                    caption="From"
+                    id={`restore-${input.questId}-start-time`}
+                    invalid={startInvalid || scheduleClosed}
+                    onCommit={commitStart}
+                    onMeridiem={flipStart}
+                    value={startParts.time}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="restore-schedule-dialog__arrow"
+                  >
+                    →
+                  </span>
+                  <TimeBox
+                    ariaLabel={`Due time · ${zoneLabel}`}
+                    caption="To"
+                    nextDay={dueNextDay}
+                    id={`restore-${input.questId}-due-time`}
+                    invalid={dueInvalid}
+                    onCommit={commitDue}
+                    onMeridiem={flipDue}
+                    value={dueParts.time}
+                  />
+                </div>
+
+                <p
+                  aria-live="polite"
+                  className="restore-schedule-dialog__note"
+                  data-error={
+                    invalidOrder ||
+                    elapsed ||
+                    outsideRestoreDay ||
+                    scheduleClosed
                   }
-                />
-              </span>
-              {offerAnytime ? (
-                <button
-                  aria-pressed={anytime}
-                  onClick={() => setAnytime(true)}
-                  type="button"
                 >
-                  Anytime
-                </button>
-              ) : null}
-            </div>
-          )}
+                  <Clock3 aria-hidden="true" size={15} />
+                  {scheduleClosed
+                    ? "No time left today. Restore it as Anytime today."
+                    : outsideRestoreDay
+                      ? "The restored task must start and finish today."
+                      : invalidOrder
+                        ? "To must be after From."
+                        : elapsed
+                          ? "Pick a time later than now."
+                          : [
+                              minutesLeftToday(nowMs, timezone) <
+                              restoreAnytimeUnderMinutes
+                                ? `Only ${minutesLeftToday(nowMs, timezone)} min left today`
+                                : null,
+                              durationLabel(
+                                timeline.startAt,
+                                timeline.dueAt,
+                                timezone,
+                              ),
+                              dueNextDay ? "ends next day" : null,
+                              `before midnight, ${zoneLabel}`,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                </p>
+              </>
+            )}
+          </div>
+
+          <AlertDialogFooter className="restore-schedule-dialog__footer">
+            <AlertDialogCancel
+              className="restore-schedule-dialog__cancel"
+              disabled={isPending}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              className="restore-schedule-dialog__submit"
+              disabled={invalid || isPending}
+              onClick={restoreWithTimeline}
+            >
+              <Undo2 aria-hidden="true" />
+              {isPending ? "Saving…" : "Restore to Home"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      ) : open ? (
+        <RescheduleSheetContent
+          details={details}
+          dismiss={dismiss}
+          footer={
+            <AlertDialogFooter className="restore-schedule-dialog__footer">
+              <Button
+                className="restore-schedule-dialog__submit"
+                disabled={invalid || isPending}
+                onClick={restoreWithTimeline}
+              >
+                <CalendarClock aria-hidden="true" />
+                {isPending ? "Saving…" : "Reschedule task"}
+              </Button>
+            </AlertDialogFooter>
+          }
+          isPending={isPending}
+          mobileViewport={mobileViewport}
+          onPortalRef={setPickerPortal}
+          pickerPortal={pickerPortal}
+          priority={priority}
+          pullUpRef={pullUpRef}
+          questId={input.questId}
+          setPriority={setPriority}
+          setTaskType={setTaskType}
+          sheetProps={sheetProps}
+          taskSummary={taskSummary}
+          taskType={taskType}
+        >
+          <div
+            aria-label="Day"
+            className="restore-schedule-dialog__days quest-when__days glide-track"
+            data-count={offerAnytime ? 4 : 3}
+            role="group"
+          >
+            <button
+              aria-pressed={!anytime && day === fixedDate}
+              onClick={() => {
+                setAnytime(false)
+                chooseDay(fixedDate)
+              }}
+              type="button"
+            >
+              Today
+            </button>
+            <button
+              aria-pressed={!anytime && day === tomorrow}
+              onClick={() => {
+                setAnytime(false)
+                chooseDay(tomorrow)
+              }}
+              type="button"
+            >
+              Tomorrow
+            </button>
+            <span
+              className="restore-schedule-dialog__day-pick"
+              data-selected={!anytime && day !== fixedDate && day !== tomorrow}
+            >
+              <QuestDatePicker
+                ariaLabel={`Pick a date · ${zoneLabel}`}
+                id={`restore-${input.questId}-date`}
+                minDate={fixedDate}
+                onChange={(date) => {
+                  setAnytime(false)
+                  chooseDay(date)
+                }}
+                placeholder={offerAnytime ? "Date" : "Pick date"}
+                portalContainer={pickerHost}
+                value={
+                  !anytime && day !== fixedDate && day !== tomorrow ? day : ""
+                }
+              />
+            </span>
+            {offerAnytime ? (
+              <button
+                aria-pressed={anytime}
+                onClick={() => setAnytime(true)}
+                type="button"
+              >
+                Anytime
+              </button>
+            ) : null}
+          </div>
 
           {anytime ? (
             <p aria-live="polite" className="restore-schedule-dialog__note">
-              {sameDayOnly
-                ? "No set time. Finish it by midnight, or it counts as missed."
-                : "No set time. It stays on your day until it's done."}
+              No set time. It stays on your day until it&apos;s done.
             </p>
           ) : (
             <>
@@ -746,7 +813,7 @@ export function RestoreQuestScheduleDialog({
                   ariaLabel={`Start time · ${zoneLabel}`}
                   caption="From"
                   id={`restore-${input.questId}-start-time`}
-                  invalid={startInvalid || scheduleClosed}
+                  invalid={startInvalid}
                   onCommit={commitStart}
                   onMeridiem={flipStart}
                   value={startParts.time}
@@ -772,67 +839,199 @@ export function RestoreQuestScheduleDialog({
               <p
                 aria-live="polite"
                 className="restore-schedule-dialog__note"
-                data-error={
-                  invalidOrder || elapsed || outsideRestoreDay || scheduleClosed
-                }
+                data-error={invalidOrder || elapsed}
               >
-                {sameDayOnly && <Clock3 aria-hidden="true" size={15} />}
-                {scheduleClosed
-                  ? "No time left today. Restore it as Anytime today."
-                  : outsideRestoreDay
-                    ? "The restored task must start and finish today."
-                    : invalidOrder
-                      ? "To must be after From."
-                      : elapsed
-                        ? "Pick a time later than now."
-                        : [
-                            sameDayOnly &&
-                            minutesLeftToday(nowMs, timezone) <
-                              restoreAnytimeUnderMinutes
-                              ? `Only ${minutesLeftToday(nowMs, timezone)} min left today`
-                              : null,
-                            durationLabel(
-                              timeline.startAt,
-                              timeline.dueAt,
-                              timezone,
-                            ),
-                            dueNextDay ? "ends next day" : null,
-                            sameDayOnly
-                              ? `before midnight, ${zoneLabel}`
-                              : `times in ${zoneLabel}`,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
+                {invalidOrder
+                  ? "To must be after From."
+                  : elapsed
+                    ? "Pick a time later than now."
+                    : [
+                        durationLabel(
+                          timeline.startAt,
+                          timeline.dueAt,
+                          timezone,
+                        ),
+                        dueNextDay ? "ends next day" : null,
+                        `times in ${zoneLabel}`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
               </p>
             </>
           )}
-        </div>
-
-        <AlertDialogFooter className="restore-schedule-dialog__footer">
-          <AlertDialogCancel
-            className="restore-schedule-dialog__cancel"
-            disabled={isPending}
-          >
-            Cancel
-          </AlertDialogCancel>
-          <Button
-            className="restore-schedule-dialog__submit"
-            disabled={invalid || isPending}
-            onClick={restoreWithTimeline}
-          >
-            {mode === "reschedule" ? (
-              <CalendarClock aria-hidden="true" />
-            ) : (
-              <Undo2 aria-hidden="true" />
-            )}
-            {isPending
-              ? "Saving…"
-              : mode === "reschedule"
-                ? "Reschedule task"
-                : "Restore to Home"}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+        </RescheduleSheetContent>
+      ) : null}
     </AlertDialog>
+  )
+}
+
+/** Mounted only while Reschedule is open so it shares Edit task's 2 -> 3
+ * opening workflow and resets cleanly on every open. */
+function RescheduleSheetContent({
+  children,
+  details,
+  dismiss,
+  footer,
+  isPending,
+  mobileViewport,
+  onPortalRef,
+  pickerPortal,
+  priority,
+  pullUpRef,
+  questId,
+  setPriority,
+  setTaskType,
+  sheetProps,
+  taskSummary,
+  taskType,
+}: Readonly<{
+  children: ReactNode
+  details?: RescheduleTaskDetails | undefined
+  dismiss: (sheet: HTMLElement | null) => void
+  footer: ReactNode
+  isPending: boolean
+  mobileViewport: HTMLElement | null
+  onPortalRef: (node: HTMLElement | null) => void
+  pickerPortal: HTMLElement | null
+  priority: QuestPriority
+  pullUpRef: { current: (() => void) | undefined }
+  questId: string
+  setPriority: (value: QuestPriority) => void
+  setTaskType: (value: TaskType | "") => void
+  sheetProps: Pick<
+    ComponentProps<typeof AlertDialogContent>,
+    "onPointerCancel" | "onPointerDown" | "onPointerMove" | "onPointerUp"
+  >
+  taskSummary: ReactNode
+  taskType: TaskType | ""
+}>) {
+  const { step, sheetRef, advance, onClick, onScroll } = useTaskSheetSteps(
+    2,
+    true,
+  )
+
+  useEffect(() => {
+    pullUpRef.current = step < 3 ? () => advance(3) : undefined
+    return () => {
+      pullUpRef.current = undefined
+    }
+  }, [advance, pullUpRef, step])
+
+  return (
+    <AlertDialogContent
+      className="restore-schedule-dialog today-sheet"
+      data-mode="reschedule"
+      data-restoring={false}
+      data-step={step}
+      disableDefaultOverlayBlur
+      onOverlayClick={() => {
+        if (!isPending) dismiss(pickerPortal)
+      }}
+      overlayClassName="restore-schedule-dialog__overlay today-sheet__overlay"
+      placement="viewport"
+      portalContainer={mobileViewport}
+      ref={(node) => {
+        sheetRef.current = node
+        onPortalRef(node)
+      }}
+      {...sheetProps}
+    >
+      <AlertDialogHeader className="restore-schedule-dialog__header">
+        <AlertDialogTitle>Reschedule task</AlertDialogTitle>
+        <AlertDialogDescription className="restore-schedule-dialog__subtitle">
+          Choose a day or keep it flexible.
+        </AlertDialogDescription>
+        <AlertDialogCancel asChild disabled={isPending}>
+          <button
+            aria-label="Close reschedule editor"
+            className="task-editor__close"
+            onClick={(event) => {
+              event.preventDefault()
+              dismiss(pickerPortal)
+            }}
+            type="button"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </AlertDialogCancel>
+      </AlertDialogHeader>
+
+      <div
+        className="restore-schedule-dialog__fields"
+        ref={fitTaskViewport}
+        onClick={onClick}
+        onScroll={onScroll}
+      >
+        <div className="reschedule-task-summary">{taskSummary}</div>
+        <span className="reschedule-when-label" aria-hidden="true">
+          When
+        </span>
+        {children}
+        {details && (
+          <div className="quest-create-card reschedule-options">
+            <details className="quest-fields__advanced">
+              <summary>
+                <span>More options</span>
+                <small>
+                  <SlidersHorizontal size={16} aria-hidden="true" /> Priority,
+                  type
+                </small>
+              </summary>
+              <div className="quest-pair quest-fields__advanced-body restore-schedule-dialog__details">
+                <CompactSelect
+                  display={
+                    <span data-priority={priority}>
+                      <Flag size={15} aria-hidden="true" />
+                      {priorityOptions.find((item) => item.value === priority)
+                        ?.label ?? "Medium"}
+                    </span>
+                  }
+                  id={`restore-${questId}-priority`}
+                  label="Priority"
+                  name="priority"
+                  onChange={(value) => setPriority(value as QuestPriority)}
+                  value={priority}
+                >
+                  {priorityOptions.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </CompactSelect>
+                <CompactSelect
+                  display={
+                    taskType ? (
+                      <span data-type={taskType}>
+                        {(taskType === "custom" && details.customType) ||
+                          typeLabels[taskType]}
+                      </span>
+                    ) : (
+                      <span data-empty="">No type</span>
+                    )
+                  }
+                  id={`restore-${questId}-type`}
+                  label="Type"
+                  name="taskType"
+                  onChange={(value) => setTaskType(value as TaskType | "")}
+                  value={taskType}
+                >
+                  {taskType === "" ? <option value="">No type</option> : null}
+                  <option value="personal">{typeLabels.personal}</option>
+                  <option value="work">{typeLabels.work}</option>
+                  <option value="study">{typeLabels.study}</option>
+                  {details.taskType === "custom" ? (
+                    <option value="custom">
+                      {details.customType || typeLabels.custom}
+                    </option>
+                  ) : null}
+                </CompactSelect>
+              </div>
+            </details>
+          </div>
+        )}
+      </div>
+
+      {footer}
+    </AlertDialogContent>
   )
 }

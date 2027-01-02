@@ -212,19 +212,21 @@ describe("Reschedule sheet: day, From, To", () => {
     )
   })
 
-  it("takes its history entry off again when closed with Cancel", async () => {
+  it("takes its history entry off again when closed with the close button", async () => {
     const sheetEntry = () =>
       (window.history.state as Record<string, unknown> | null)?.["traketoSheet"]
     openSheet()
     await waitFor(() => expect(sheetEntry()).toBeTruthy())
     const token = sheetEntry()
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close reschedule editor" }),
+    )
     await waitFor(() => expect(sheetEntry()).not.toBe(token))
   })
 })
 
-describe("Reschedule sheet: late at night, Anytime, Edit task", () => {
+describe("Reschedule sheet: late at night, Anytime, More options", () => {
   beforeEach(() => {
     vi.mocked(rescheduleMissedQuestAction).mockReset()
     vi.mocked(rescheduleMissedQuestAction).mockResolvedValue({
@@ -299,15 +301,18 @@ describe("Reschedule sheet: late at night, Anytime, Edit task", () => {
     expect(screen.queryByRole("button", { name: "Anytime" })).toBeNull()
   })
 
-  it("keeps priority and type out of the way until Edit task", async () => {
+  it("shows the schedule before the optional priority and type fields", async () => {
     vi.mocked(classifyQuestAction).mockResolvedValue({
       data: { version: 3 },
       ok: true,
     } as never)
     openWith()
 
-    expect(screen.queryByRole("combobox", { name: "Priority" })).toBeNull()
-    fireEvent.click(screen.getByRole("button", { name: "Edit task" }))
+    const options = screen.getByText("More options")
+    expect(screen.getByRole("alertdialog")).toHaveAttribute("data-step", "2")
+    expect(options.closest("details")).not.toHaveAttribute("open")
+    fireEvent.click(options)
+    expect(options.closest("details")).toHaveAttribute("open")
     fireEvent.change(screen.getByRole("combobox", { name: "Priority" }), {
       target: { value: "high" },
     })
@@ -326,9 +331,19 @@ describe("Reschedule sheet: late at night, Anytime, Edit task", () => {
     )
   })
 
+  it("dismisses the sheet without applying pending changes", async () => {
+    openWith()
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull()
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close reschedule editor" }),
+    )
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull())
+    expect(rescheduleMissedQuestAction).not.toHaveBeenCalled()
+  })
+
   it("leaves priority and type alone when they're not changed", async () => {
     openWith()
-    fireEvent.click(screen.getByRole("button", { name: "Edit task" }))
+    fireEvent.click(screen.getByText("More options"))
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Reschedule task" }))
     })

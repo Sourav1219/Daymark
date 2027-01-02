@@ -10,6 +10,7 @@ import type { TimerSettings } from "@/features/timer/domain/types"
 import {
   cancelJoinRequest,
   createGroupStudySession,
+  endGroupStudySession,
   joinGroupStudySession,
   moderateGroupStudyParticipant,
   regenerateGroupStudyJoinCode,
@@ -208,6 +209,20 @@ export async function regenerateGroupStudyJoinCodeAction(input: {
   const access = await requireRoomWorkspaceAccess(parsed.data.roomId)
   return runGroupStudyMutation(access.userId, "default", () =>
     regenerateGroupStudyJoinCode(getDatabase(), access, parsed.data.roomId),
+  )
+}
+
+export async function endGroupStudySessionAction(input: { roomId: string }) {
+  const parsed = groupStudyRoomControlSchema.safeParse(input)
+  if (!parsed.success) {
+    return validationFailure(
+      "The Group Study room is invalid.",
+      parsed.error.flatten().fieldErrors,
+    )
+  }
+  const access = await requireRoomWorkspaceAccess(parsed.data.roomId)
+  return runGroupStudyMutation(access.userId, "default", () =>
+    endGroupStudySession(getDatabase(), access, parsed.data.roomId),
   )
 }
 

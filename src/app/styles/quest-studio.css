@@ -1236,13 +1236,16 @@ Quest studio — creation-first workspace. The page borrows the
   color: var(--night-ink, #0b1530);
   font-family: var(--font-nunito), var(--font-sans);
   box-shadow: 0 -20px 40px -20px var(--night-shadow, rgba(11, 21, 48, 0.45));
-  translate: none !important;
-  transform: none !important;
-  /* Pulled down by a finger (see useSheetDismiss): the dialog pins
+  /* Pulled down by a finger (see useSheetDismiss): restore pins
      transform, so the drag moves the sheet by its bottom margin. */
   margin-bottom: calc(-1 * var(--sheet-drag, 0px));
   touch-action: none;
   animation: restore-sheet-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.restore-schedule-dialog:not([data-mode="reschedule"]) {
+  translate: none !important;
+  transform: none !important;
 }
 
 /* Any bottom sheet using useSheetDismiss (this one, New task). */
@@ -1478,31 +1481,6 @@ Quest studio — creation-first workspace. The page borrows the
 
 .restore-schedule-dialog__days[data-count="4"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-/* "Edit task": a quiet link under the task's name, for the rare change of
-   priority or type while rescheduling. */
-.restore-schedule-dialog__edit {
-  justify-self: start;
-  width: fit-content;
-  margin: 0.15rem 0 0 1.45rem;
-  padding: 0.15rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--night-link, #2f6bf6);
-  cursor: pointer;
-  font-family: var(--font-nunito), var(--font-sans);
-  font-size: 0.84rem;
-  font-weight: 800;
-  text-decoration: underline;
-  text-decoration-color: var(--night-link, rgba(47, 107, 246, 0.35));
-  text-underline-offset: 3px;
-}
-
-.restore-schedule-dialog__edit:focus-visible {
-  border-radius: 6px;
-  outline: 2px solid var(--night-link, rgba(47, 107, 246, 0.45));
-  outline-offset: 2px;
 }
 
 .restore-schedule-dialog__details {

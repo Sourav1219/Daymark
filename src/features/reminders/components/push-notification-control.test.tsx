@@ -36,7 +36,13 @@ describe("PushNotificationControl", () => {
 
   it("explains the benefit before requesting browser permission", async () => {
     const user = userEvent.setup()
-    render(<PushNotificationControl publicKey="test-public-key" />)
+    const onChanged = vi.fn()
+    render(
+      <PushNotificationControl
+        publicKey="test-public-key"
+        onChanged={onChanged}
+      />,
+    )
 
     const toggle = await screen.findByRole("switch", {
       name: "Browser notifications",
@@ -53,6 +59,7 @@ describe("PushNotificationControl", () => {
       "test-public-key",
     )
     expect(toggle).toBeChecked()
+    expect(onChanged).toHaveBeenCalledWith("enabled")
   })
   it("keeps notifications off if the browser prompt is dismissed", async () => {
     requestPermission.mockResolvedValueOnce("default")
@@ -85,12 +92,18 @@ describe("PushNotificationControl", () => {
   })
   it("offers an easy disable control for an active subscription", async () => {
     const user = userEvent.setup()
+    const onChanged = vi.fn()
     Object.defineProperty(Notification, "permission", {
       configurable: true,
       value: "granted",
     })
     mocks.getActivePushSubscription.mockResolvedValue({} as PushSubscription)
-    render(<PushNotificationControl publicKey="test-public-key" />)
+    render(
+      <PushNotificationControl
+        publicKey="test-public-key"
+        onChanged={onChanged}
+      />,
+    )
 
     await user.click(await screen.findByRole("switch", { checked: true }))
 
@@ -100,5 +113,31 @@ describe("PushNotificationControl", () => {
     expect(
       await screen.findByRole("switch", { checked: false }),
     ).toBeInTheDocument()
+    expect(onChanged).toHaveBeenCalledWith("disabled")
+  })
+
+  it("reports failed when enabling notifications returns false or throws", async () => {
+    const user = userEvent.setup()
+    const onChanged = vi.fn()
+    mocks.enablePushNotifications.mockResolvedValueOnce(false)
+    render(
+      <PushNotificationControl
+        publicKey="test-public-key"
+        onChanged={onChanged}
+      />,
+    )
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Browser notifications",
+    })
+    await user.click(toggle)
+    await waitFor(() => expect(onChanged).toHaveBeenCalledWith("failed"))
+    expect(toggle).not.toBeChecked()
+
+    mocks.enablePushNotifications.mockRejectedValueOnce(new Error("boom"))
+    await user.click(toggle)
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(2))
+    expect(onChanged).toHaveBeenLastCalledWith("failed")
+    expect(toggle).not.toBeChecked()
   })
 })

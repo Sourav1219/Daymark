@@ -650,6 +650,62 @@ export async function lockActiveGroupStudyParticipantForModeration(
   return record ?? null
 }
 
+export async function lockActiveGroupStudyParticipantsForRoom(
+  database: DatabaseExecutor,
+  workspaceId: string,
+  groupSessionId: string,
+) {
+  return database
+    .select({
+      accumulatedMs: timerSessions.accumulatedMs,
+      groupSessionId: groupStudyParticipants.groupSessionId,
+      id: groupStudyParticipants.id,
+      lastStartedAt: timerSessions.lastStartedAt,
+      status: timerSessions.status,
+      timerSessionId: timerSessions.id,
+      timerVersion: timerSessions.version,
+      timerWorkspaceId: timerSessions.workspaceId,
+      userId: groupStudyParticipants.userId,
+    })
+    .from(groupStudyParticipants)
+    .innerJoin(
+      timerSessions,
+      eq(timerSessions.id, groupStudyParticipants.timerSessionId),
+    )
+    .innerJoin(
+      groupStudySessions,
+      eq(groupStudySessions.id, groupStudyParticipants.groupSessionId),
+    )
+    .where(
+      and(
+        eq(groupStudyParticipants.groupSessionId, groupSessionId),
+        eq(groupStudySessions.workspaceId, workspaceId),
+        isNull(groupStudyParticipants.leftAt),
+        ne(timerSessions.status, "completed"),
+      ),
+    )
+    .orderBy(
+      asc(groupStudyParticipants.joinedAt),
+      asc(groupStudyParticipants.id),
+    )
+    .for("update")
+}
+
+export async function rejectPendingJoinRequestsForRoom(
+  database: DatabaseExecutor,
+  input: Readonly<{ groupSessionId: string; now: Date }>,
+) {
+  await database
+    .update(groupStudyJoinRequests)
+    .set({ status: "rejected", updatedAt: input.now })
+    .where(
+      and(
+        eq(groupStudyJoinRequests.groupSessionId, input.groupSessionId),
+        eq(groupStudyJoinRequests.status, "pending"),
+      ),
+    )
+}
+
 export async function completeGroupStudyParticipantTimer(
   database: DatabaseExecutor,
   input: Readonly<{

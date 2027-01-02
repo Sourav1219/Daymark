@@ -71,6 +71,10 @@ import {
 import { trackRunningTimer } from "@/features/timer/components/timer-lifecycle-boundary"
 import { GroupStudyPanel } from "@/features/timer/components/group-study-panel"
 import {
+  GroupStudyNotice,
+  type GroupStudyNoticeState,
+} from "@/features/timer/components/group-study-notice"
+import {
   TimerSessionPopup,
   type TimerSessionCelebration,
 } from "@/features/timer/components/timer-session-popup"
@@ -231,6 +235,14 @@ export function TimerRoute({
   const [editingSubject, setEditingSubject] = useState("")
   const [celebration, setCelebration] =
     useState<TimerSessionCelebration | null>(null)
+  const [roomNotice, setRoomNotice] = useState<{
+    key: number
+    value: GroupStudyNoticeState
+  } | null>(null)
+  const dismissRoomNotice = useCallback(() => setRoomNotice(null), [])
+  const showRoomNotice = useCallback((value: GroupStudyNoticeState) => {
+    setRoomNotice((prev) => ({ key: (prev?.key ?? 0) + 1, value }))
+  }, [])
   const [isPending, startTransition] = useTransition()
   const activeSession = initialDashboard.activeSession
   const sharedSession = initialDashboard.sharedSession
@@ -505,7 +517,7 @@ export function TimerRoute({
     })
   }
 
-  function finishTimer() {
+  function stopActiveTimer(suppressCelebration: boolean) {
     if (!activeSession) return
     setFocusOpen(false)
     triggerHaptic("success")
@@ -519,11 +531,24 @@ export function TimerRoute({
       cancelCompletionNotification()
       clearSessionMode(activeSession.id)
       chimePlayedRef.current = false
-      setCelebration({
-        durationMs: result.data.accumulatedMs,
-        subject: result.data.subject,
-      })
+      if (!suppressCelebration) {
+        setCelebration({
+          durationMs: result.data.accumulatedMs,
+          subject: result.data.subject,
+        })
+      }
     })
+  }
+
+  function finishTimer() {
+    stopActiveTimer(false)
+  }
+
+  function handleRoomEnded() {
+    trackRunningTimer(null)
+    cancelCompletionNotification()
+    if (activeSession) clearSessionMode(activeSession.id)
+    chimePlayedRef.current = false
   }
 
   function handleTakeBreak() {
@@ -683,7 +708,9 @@ export function TimerRoute({
     <GroupStudyPanel
       hasActiveTimer={Boolean(activeSession)}
       nowMs={now + serverOffset}
-      onLeave={inRoom ? finishTimer : undefined}
+      onLeave={inRoom ? () => stopActiveTimer(true) : undefined}
+      onNotice={showRoomNotice}
+      onRoomEnded={inRoom ? handleRoomEnded : undefined}
       pendingJoinRequest={initialDashboard.pendingJoinRequest}
       sharedHistory={initialDashboard.sharedHistory}
       sharedSession={sharedSession}
@@ -709,6 +736,13 @@ export function TimerRoute({
         <TimerSessionPopup
           celebration={celebration}
           onDismiss={dismissCelebration}
+        />
+      ) : null}
+      {roomNotice ? (
+        <GroupStudyNotice
+          key={roomNotice.key}
+          notice={roomNotice.value}
+          onDismiss={dismissRoomNotice}
         />
       ) : null}
       <span className="sr-only" role="status" aria-atomic="true">

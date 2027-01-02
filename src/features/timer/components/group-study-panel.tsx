@@ -1,6 +1,7 @@
 "use client"
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -22,6 +23,7 @@ import {
   MoreHorizontal,
   Play,
   Plus,
+  Power,
   RefreshCw,
   Share,
   SlidersHorizontal,
@@ -43,6 +45,7 @@ import { Input } from "@/components/ui/input"
 import {
   cancelJoinRequestAction,
   createGroupStudyAction,
+  endGroupStudySessionAction,
   joinGroupStudyAction,
   moderateGroupStudyParticipantAction,
   regenerateGroupStudyJoinCodeAction,
@@ -60,9 +63,9 @@ import type {
   GroupStudySessionView,
 } from "@/features/timer/domain/types"
 import {
-  GroupStudyPrivacyPopup,
-  type GroupStudyPrivacyNotice,
-} from "@/features/timer/components/group-study-privacy-popup"
+  GroupStudyNotice,
+  type GroupStudyNoticeState,
+} from "@/features/timer/components/group-study-notice"
 import { trackRunningTimer } from "./timer-lifecycle-boundary"
 import { useSheetDismiss } from "@/features/quests/components/use-sheet-dismiss"
 
@@ -144,6 +147,8 @@ export function GroupStudyPanel({
   hasActiveTimer,
   nowMs,
   onLeave,
+  onNotice,
+  onRoomEnded,
   pendingJoinRequest,
   sharedHistory,
   sharedSession,
@@ -155,6 +160,10 @@ export function GroupStudyPanel({
   nowMs: number
   /** Stops your timer, which takes you out of the room. */
   onLeave?: (() => void) | undefined
+  /** Lifts room pills above layout shifts when entering or leaving a room. */
+  onNotice?: ((notice: GroupStudyNoticeState) => void) | undefined
+  /** Clears local timer tracking when the host ends the room for everyone. */
+  onRoomEnded?: (() => void) | undefined
   pendingJoinRequest: GroupStudyJoinRequestView | null
   sharedHistory: readonly GroupStudyHistoryView[]
   sharedSession: GroupStudySessionView | null
@@ -177,8 +186,21 @@ export function GroupStudyPanel({
     getClientPrivacyMode,
     getServerPrivacyMode,
   )
-  const [privacyNotice, setPrivacyNotice] =
-    useState<GroupStudyPrivacyNotice | null>(null)
+  const [localNotice, setLocalNotice] = useState<{
+    key: number
+    value: GroupStudyNoticeState
+  } | null>(null)
+  const dismissNotice = useCallback(() => setLocalNotice(null), [])
+  const showNotice = useCallback(
+    (value: GroupStudyNoticeState) => {
+      if (onNotice) {
+        onNotice(value)
+      } else {
+        setLocalNotice((prev) => ({ key: (prev?.key ?? 0) + 1, value }))
+      }
+    },
+    [onNotice],
+  )
   const [isPending, startTransition] = useTransition()
   // Start and Join open in a sheet; an invite link (?join=CODE) opens Join
   // with the code filled in.
@@ -219,7 +241,7 @@ export function GroupStudyPanel({
   function togglePrivacyMode() {
     const next = !getClientPrivacyMode()
     setClientPrivacyMode(next)
-    setPrivacyNotice({ enabled: next })
+    showNotice({ kind: next ? "privacy-on" : "privacy-off" })
   }
 
   // Prefer the realtime stream and start bounded polling only when that stream
@@ -382,6 +404,7 @@ export function GroupStudyPanel({
   }, [sharedSession])
 
   function createRoom() {
+    const submittedRoomName = roomName.trim()
     startTransition(async () => {
       const result = await createGroupStudyAction({
         name: roomName,
@@ -396,6 +419,11 @@ export function GroupStudyPanel({
       setRoomName(defaultRoomName)
       setSubject("")
       setSheet(null)
+      showNotice({
+        joinCode: result.data.joinCode,
+        kind: "created",
+        roomName: submittedRoomName || undefined,
+      })
       router.refresh()
     })
   }
@@ -456,12 +484,14 @@ export function GroupStudyPanel({
         timezone={timezone}
       />
     ) : null
-  const privacyPopup = privacyNotice ? (
-    <GroupStudyPrivacyPopup
-      notice={privacyNotice}
-      onDismiss={() => setPrivacyNotice(null)}
-    />
-  ) : null
+  const roomNotice =
+    !onNotice && localNotice ? (
+      <GroupStudyNotice
+        key={localNotice.key}
+        notice={localNotice.value}
+        onDismiss={dismissNotice}
+      />
+    ) : null
 
   if (sharedSession) {
     return (
@@ -480,11 +510,31 @@ export function GroupStudyPanel({
           session={sharedSession}
           timezone={timezone}
         />
-        {onLeave ? (
-          <LeaveRoom nowMs={nowMs} onLeave={onLeave} session={sharedSession} />
+        {onLeave || sharedSession.isHost ? (
+          <LeaveRoom
+            nowMs={nowMs}
+            onEnded={(participantCount, elapsedMs) => {
+              onRoomEnded?.()
+              showNotice({
+                kind: "ended",
+                participantCount,
+                savedLabel:
+                  elapsedMs > 0 ? formatCompactDuration(elapsedMs) : null,
+              })
+            }}
+            onLeave={
+              onLeave
+                ? (savedLabel) => {
+                    showNotice({ kind: "left", savedLabel })
+                    onLeave()
+                  }
+                : undefined
+            }
+            session={sharedSession}
+          />
         ) : null}
         {roomsToday}
-        {privacyPopup}
+        {roomNotice}
       </section>
     )
   }
@@ -497,6 +547,7 @@ export function GroupStudyPanel({
         </h2>
         <WaitingForHost request={pendingJoinRequest} />
         {roomsToday}
+        {roomNotice}
       </section>
     )
   }
@@ -519,6 +570,7 @@ export function GroupStudyPanel({
         <ChevronRight aria-hidden="true" className="gs-entry__chevron" />
       </button>
       {roomsToday}
+      {roomNotice}
       <GsSheet
         description="Start a room, or join one with its code."
         initialFocus={
@@ -1496,36 +1548,68 @@ function ManageRoom({
   )
 }
 
-/** Leaving stops your timer, so it asks first and says what is kept. */
+/** Leaving stops your timer; the host can also end the room for everyone. */
 function LeaveRoom({
   nowMs,
+  onEnded,
   onLeave,
   session,
 }: Readonly<{
   nowMs: number
-  onLeave: () => void
+  onEnded: (participantCount: number, hostElapsedMs: number) => void
+  onLeave?: ((savedLabel: string | null) => void) | undefined
   session: GroupStudySessionView
 }>) {
-  const [open, setOpen] = useState(false)
+  const router = useRouter()
+  const [open, setOpen] = useState<"end" | "leave" | null>(null)
+  const [isPending, startTransition] = useTransition()
   const you = session.participants.find((p) => p.isCurrentUser)
   const saved = you
     ? formatCompactDuration(participantElapsed(you, nowMs))
     : null
 
+  function confirmEndRoom() {
+    startTransition(async () => {
+      const result = await endGroupStudySessionAction({ roomId: session.id })
+      if (!result.ok) {
+        toast.error(result.error.message)
+        return
+      }
+      setOpen(null)
+      onEnded(result.data.participantCount, result.data.hostElapsedMs)
+      router.refresh()
+    })
+  }
+
   return (
     <>
-      <button
-        aria-haspopup="dialog"
-        className="gs-leave"
-        onClick={() => setOpen(true)}
-        type="button"
-      >
-        <LogOut aria-hidden="true" /> Leave room
-      </button>
+      <div className="gs-room-exit">
+        {onLeave ? (
+          <button
+            aria-haspopup="dialog"
+            className={`gs-leave${session.isHost ? " gs-leave--muted" : ""}`}
+            onClick={() => setOpen("leave")}
+            type="button"
+          >
+            <LogOut aria-hidden="true" /> Leave room
+          </button>
+        ) : null}
+        {session.isHost ? (
+          <button
+            aria-haspopup="dialog"
+            className="gs-leave"
+            disabled={isPending}
+            onClick={() => setOpen("end")}
+            type="button"
+          >
+            <Power aria-hidden="true" /> End room
+          </button>
+        ) : null}
+      </div>
       <GsSheet
         description="Your timer stops and your time is saved."
-        onClose={() => setOpen(false)}
-        open={open}
+        onClose={() => setOpen(null)}
+        open={open === "leave"}
         title={`Leave ${session.name}?`}
       >
         <div className="gs-form">
@@ -1542,7 +1626,7 @@ function LeaveRoom({
           <div className="gs-leave__actions">
             <Button
               className="gs-btn gs-btn--secondary"
-              onClick={() => setOpen(false)}
+              onClick={() => setOpen(null)}
               type="button"
               variant="outline"
             >
@@ -1551,8 +1635,8 @@ function LeaveRoom({
             <Button
               className="gs-btn gs-btn--danger"
               onClick={() => {
-                setOpen(false)
-                onLeave()
+                setOpen(null)
+                onLeave?.(saved)
               }}
               type="button"
             >
@@ -1561,6 +1645,46 @@ function LeaveRoom({
           </div>
         </div>
       </GsSheet>
+      {session.isHost ? (
+        <GsSheet
+          description="Closes the room for everyone and saves all focus time."
+          onClose={() => setOpen(null)}
+          open={open === "end"}
+          title={`End ${session.name}?`}
+        >
+          <div className="gs-form">
+            <p className="gs-leave__copy">
+              Everyone&apos;s timer stops
+              {saved ? (
+                <>
+                  {" "}
+                  and your <b>{saved}</b> is saved to today
+                </>
+              ) : null}
+              . The room closes for everyone.
+            </p>
+            <div className="gs-leave__actions">
+              <Button
+                className="gs-btn gs-btn--secondary"
+                disabled={isPending}
+                onClick={() => setOpen(null)}
+                type="button"
+                variant="outline"
+              >
+                Keep open
+              </Button>
+              <Button
+                className="gs-btn gs-btn--danger"
+                disabled={isPending}
+                onClick={confirmEndRoom}
+                type="button"
+              >
+                <Power aria-hidden="true" /> End room
+              </Button>
+            </div>
+          </div>
+        </GsSheet>
+      ) : null}
     </>
   )
 }

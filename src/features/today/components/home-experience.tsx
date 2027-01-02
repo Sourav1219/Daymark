@@ -28,14 +28,11 @@ import type { ReminderInboxData } from "@/features/reminders/domain/types"
 import {
   resolveClassification,
   typeLabels,
-  type TaskClassification,
 } from "@/features/quests/domain/classification"
 import {
-  loadHomeFacets,
   loadHomePage,
   loadHomePages,
 } from "@/features/today/application/home-actions"
-import type { QuestPriority } from "@/features/quests/domain/types"
 import type {
   HomeBucket,
   HomeFacets,
@@ -182,6 +179,15 @@ export function HomeExperience(
   )
   const [pages, setPages] = useState(props.initialPages)
   const [facets, setFacets] = useState(props.facets)
+  const customTypes = useMemo(
+    () =>
+      facets.types.flatMap((facet) =>
+        facet.taskType === "custom" && facet.customType
+          ? [facet.customType]
+          : [],
+      ),
+    [facets],
+  )
   const [lastInitialPages, setLastInitialPages] = useState(props.initialPages)
   if (lastInitialPages !== props.initialPages) {
     setLastInitialPages(props.initialPages)
@@ -371,33 +377,6 @@ export function HomeExperience(
         setLoadingBucket(null)
       }
     })
-  }
-
-  function classified(
-    id: string,
-    value: TaskClassification,
-    version: number,
-    priority?: QuestPriority,
-  ) {
-    if (!offline?.isOffline)
-      void loadHomeFacets()
-        .then(setFacets)
-        .catch(() => {})
-    setPages((current) =>
-      current.map((page) => ({
-        ...page,
-        cards: page.cards.map((card) =>
-          card.id === id
-            ? {
-                ...card,
-                ...value,
-                ...(priority ? { priority } : {}),
-                version,
-              }
-            : card,
-        ),
-      })),
-    )
   }
 
   const searchQuery = filters.search?.trim() ?? ""
@@ -756,10 +735,10 @@ export function HomeExperience(
                 ) : null}
                 <TodayTasks
                   bucket={page.bucket}
+                  customTypes={customTypes}
                   empty={false}
                   focusedQuestId={props.focusedQuestId}
                   historical={historical}
-                  onClassified={classified}
                   onCreateTask={() => newTask?.open()}
                   referenceNow={props.referenceNow}
                   selectedDate={props.selectedDate}

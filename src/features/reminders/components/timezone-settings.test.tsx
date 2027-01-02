@@ -31,13 +31,14 @@ describe("TimezoneSettings", () => {
 
   it("saves a hand-picked timezone with the current version", async () => {
     const user = userEvent.setup()
+    const onSaved = vi.fn()
     mocks.updateTimezoneAction.mockResolvedValue({
       data: { timezone: "Europe/London", version: 3 },
       ok: true,
     })
     render(
       <TimezoneSettings
-        onSaved={vi.fn()}
+        onSaved={onSaved}
         manual={false}
         timezone="UTC"
         version={2}
@@ -63,17 +64,23 @@ describe("TimezoneSettings", () => {
     expect(formData.get("timezone")).toBe("Europe/London")
     expect(formData.get("expectedVersion")).toBe("2")
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
+    expect(onSaved).toHaveBeenCalledWith({
+      fromTimezone: "UTC",
+      mode: "manual",
+      toTimezone: "Europe/London",
+    })
   })
 
   it("hands a manual choice back to the device timezone", async () => {
     const user = userEvent.setup()
+    const onSaved = vi.fn()
     mocks.confirmOnboardingTimezoneAction.mockResolvedValue({
       data: { version: 4 },
       ok: true,
     })
     render(
       <TimezoneSettings
-        onSaved={vi.fn()}
+        onSaved={onSaved}
         manual
         timezone="Europe/London"
         version={3}
@@ -91,6 +98,11 @@ describe("TimezoneSettings", () => {
       timezone: "Asia/Kolkata",
     })
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
+    expect(onSaved).toHaveBeenCalledWith({
+      fromTimezone: "Europe/London",
+      mode: "device",
+      toTimezone: "Asia/Kolkata",
+    })
   })
 
   it("disables saving when returning to the current mode", async () => {

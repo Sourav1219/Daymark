@@ -63,7 +63,7 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await expect
     .poll(async () => (await task.boundingBox())?.height)
     .toBeLessThan(86)
-  await task.getByText("Add date").click()
+  await task.getByText("Playing", { exact: true }).click()
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
   await dialog.getByRole("button", { name: "Save changes" }).click()
   await expect(dialog).toHaveCount(0)
@@ -77,11 +77,11 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   await page.getByRole("link", { name: "Next day" }).click()
   await task.getByRole("button", { name: "Edit task Playing" }).click()
   await expect(dialog.getByLabel("Task title")).toHaveValue("Playing")
-  await expect(dialog).toHaveAttribute("data-step", "2")
   await expect(
     dialog.getByRole("button", { name: "Tomorrow", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await expect(dialog).toHaveAttribute("data-step", "3")
   await expect
     .poll(() => sheetLayout(dialog))
     .toEqual({
@@ -97,25 +97,53 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
     name: "Play tennis",
     exact: true,
   })
-  await expect(updated.getByText("Add date")).toBeVisible()
-  await page.setViewportSize({ width: 320, height: 640 })
-  await updated.getByRole("button", { name: /^Edit Play tennis:/ }).click()
-  const done = updated.getByRole("button", { name: "Done editing" })
-  await expect
-    .poll(() =>
-      done.evaluate((button) => {
-        const bar = document.querySelector(".app-tabbar")!
-        return (
-          button.getBoundingClientRect().bottom <=
-          bar.getBoundingClientRect().top
-        )
-      }),
-    )
-    .toBe(true)
-  await updated.getByRole("button", { name: "Schedule", exact: true }).click()
-  await expect(dialog).toHaveAttribute("data-step", "2")
-  await expect(dialog.getByRole("combobox", { name: "Priority" })).toBeHidden()
+  await expect(
+    updated.getByRole("button", { name: "Edit task Play tennis" }),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 820 })
+  await updated.getByRole("button", { name: "Edit task Play tennis" }).click()
+  await expect(dialog.getByRole("button", { name: "Anytime" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
   await dialog.getByRole("button", { name: "Tomorrow", exact: true }).click()
+  await expect(dialog).toHaveAttribute("data-step", "3")
+  const moreOptions = dialog
+    .locator("summary")
+    .filter({ hasText: "More options" })
+  const repeat = dialog.getByRole("combobox", { name: "Repeat" })
+  const save = dialog.getByRole("button", { name: "Save changes" })
+  await expect(repeat).toBeHidden()
+  await expect
+    .poll(async () => {
+      const options = await moreOptions.boundingBox()
+      const button = await save.boundingBox()
+      return button && options
+        ? button.y - options.y - options.height
+        : Infinity
+    })
+    .toBeLessThan(28)
+
+  await page.setViewportSize({ width: 320, height: 505 })
+  await moreOptions.scrollIntoViewIfNeeded()
+  const body = dialog.locator(".today-sheet__body")
+  const before = await body.evaluate((node) => node.scrollTop)
+  await moreOptions.click()
+  await expect(repeat).toBeVisible()
+  await expect
+    .poll(() => body.evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(before)
+  await expect
+    .poll(async () => {
+      const field = await repeat.boundingBox()
+      const button = await save.boundingBox()
+      return field && button ? button.y - field.y - field.height : -Infinity
+    })
+    .toBeGreaterThanOrEqual(0)
+
+  await dialog
+    .getByRole("combobox", { name: "Priority" })
+    .selectOption("critical")
   await expect(
     dialog.getByRole("button", { name: "Edit all details" }),
   ).toHaveCount(0)
@@ -125,7 +153,10 @@ test("edit an Anytime task from Home, schedule it and move it back", async ({
   ).toHaveAttribute("aria-pressed", "true")
   await dialog.getByRole("button", { name: "Close editor" }).click()
   await expect(dialog).toHaveCount(0)
-  await expect(updated.getByText("Add date")).toBeVisible()
+  await expect(
+    updated.getByRole("button", { name: "Edit task Play tennis" }),
+  ).toBeVisible()
+  await expect(updated).toHaveAttribute("data-priority", "medium")
   await expect(task).toHaveCount(0)
 
   await openOfflineStorage(page)

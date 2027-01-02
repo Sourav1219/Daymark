@@ -83,5 +83,8 @@ describe("ProfilePhotoEditor", () => {
     expect(deleteProfilePhotoAction).toHaveBeenCalledOnce()
     expect(onUpdated).toHaveBeenCalledWith(null)
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Profile photo removed.",
+    )
   })
 })

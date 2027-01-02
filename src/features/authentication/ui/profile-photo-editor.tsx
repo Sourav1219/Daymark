@@ -6,6 +6,7 @@ import { createPortal } from "react-dom"
 import {
   Camera,
   Check,
+  FlipHorizontal2,
   ImagePlus,
   LoaderCircle,
   RotateCcw,
@@ -30,16 +31,21 @@ import {
 
 type ImageMetrics = Readonly<{ height: number; width: number }>
 type Offset = Readonly<{ x: number; y: number }>
-type PhotoFeedback = "updated" | "updating" | null
+type PhotoFeedback = "removed" | "updated" | "updating" | null
 
 const initialOffset: Offset = { x: 0, y: 0 }
 const maximumZoom = 3
 const minimumSourceSide = 128
+const previewSize = 38
 
 function rotatedDimensions(metrics: ImageMetrics, rotation: number) {
   return Math.abs(rotation % 180) === 90
     ? { height: metrics.width, width: metrics.height }
     : metrics
+}
+
+function clampZoom(value: number) {
+  return Math.max(1, Math.min(maximumZoom, value))
 }
 
 function clampOffset(
@@ -62,6 +68,13 @@ function clampOffset(
   }
 }
 
+function pointerDistance(
+  a: Readonly<{ x: number; y: number }>,
+  b: Readonly<{ x: number; y: number }>,
+) {
+  return Math.hypot(a.x - b.x, a.y - b.y)
+}
+
 function canvasBlob(
   canvas: HTMLCanvasElement,
   quality: number,
@@ -74,6 +87,7 @@ async function makeCroppedPhoto(
   metrics: ImageMetrics,
   offset: Offset,
   rotation: number,
+  flipped: boolean,
   viewport: number,
   zoom: number,
 ) {
@@ -85,7 +99,9 @@ async function makeCroppedPhoto(
   const rotatedContext = rotated.getContext("2d")
   if (!rotatedContext) throw new Error("Image editing is unavailable.")
 
+  // Match preview transform order: scaleX(flipped) * rotate(theta).
   rotatedContext.translate(oriented.width / 2, oriented.height / 2)
+  if (flipped) rotatedContext.scale(-1, 1)
   rotatedContext.rotate((normalizedRotation * Math.PI) / 180)
   rotatedContext.drawImage(
     image,
@@ -142,7 +158,10 @@ export function ProfilePhotoEditor({
   const [offset, setOffset] = useState<Offset>(initialOffset)
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
-  const [viewport, setViewport] = useState(260)
+  const [flipped, setFlipped] = useState(false)
+  const [viewport, setViewport] = useState(256)
+  const [dragging, setDragging] = useState(false)
+  const [dropActive, setDropActive] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<PhotoFeedback>(null)
   const [pending, startTransition] = useTransition()
@@ -151,6 +170,11 @@ export function ProfilePhotoEditor({
   const imageRef = useRef<HTMLImageElement>(null)
   const objectUrlRef = useRef<string | null>(null)
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>())
+  const pinchStartRef = useRef<Readonly<{
+    distance: number
+    zoom: number
+  }> | null>(null)
   const dragRef = useRef<Readonly<{
     offset: Offset
     pointerId: number
@@ -163,12 +187,29 @@ export function ProfilePhotoEditor({
     objectUrlRef.current = null
     setSourceUrl(null)
     setMetrics(null)
+    setFlipped(false)
+    setRotation(0)
+    setZoom(1)
+    setOffset(initialOffset)
+  }, [])
+
+  const showFeedback = useCallback((next: Exclude<PhotoFeedback, null>) => {
+    setFeedback(next)
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
+    if (next !== "updating") {
+      feedbackTimerRef.current = setTimeout(() => setFeedback(null), 3_000)
+    }
   }, [])
 
   const close = useCallback(() => {
     if (pending) return
     releaseSource()
     setError(null)
+    setDragging(false)
+    setDropActive(false)
+    pointersRef.current.clear()
+    pinchStartRef.current = null
+    dragRef.current = null
     setOpen(false)
   }, [pending, releaseSource])
 
@@ -185,7 +226,9 @@ export function ProfilePhotoEditor({
     const crop = cropRef.current
     if (!crop) return
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) setViewport(entry.contentRect.width)
+      if (entry && entry.contentRect.width > 0) {
+        setViewport(entry.contentRect.width)
+      }
     })
     observer.observe(crop)
     return () => observer.disconnect()
@@ -209,6 +252,7 @@ export function ProfilePhotoEditor({
     (file: File | undefined) => {
       if (!file) return
       setError(null)
+      setDropActive(false)
       if (
         !allowedProfilePhotoSourceTypes.includes(
           file.type as (typeof allowedProfilePhotoSourceTypes)[number],
@@ -250,6 +294,7 @@ export function ProfilePhotoEditor({
         setOffset(initialOffset)
         setZoom(1)
         setRotation(0)
+        setFlipped(false)
       }
       probe.onerror = () => {
         URL.revokeObjectURL(nextUrl)
@@ -266,10 +311,17 @@ export function ProfilePhotoEditor({
     setOffset(initialOffset)
   }, [])
 
+  const resetAdjustments = useCallback(() => {
+    setOffset(initialOffset)
+    setZoom(1)
+    setRotation(0)
+    setFlipped(false)
+  }, [])
+
   const save = useCallback(() => {
     if (!imageRef.current || !metrics) return
     setError(null)
-    setFeedback("updating")
+    showFeedback("updating")
     startTransition(async () => {
       try {
         const blob = await makeCroppedPhoto(
@@ -277,6 +329,7 @@ export function ProfilePhotoEditor({
           metrics,
           clampOffset(offset, metrics, rotation, viewport, zoom),
           rotation,
+          flipped,
           viewport,
           zoom,
         )
@@ -292,9 +345,7 @@ export function ProfilePhotoEditor({
           return
         }
         onUpdated(result.data.photoUrl)
-        setFeedback("updated")
-        if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current)
-        feedbackTimerRef.current = setTimeout(() => setFeedback(null), 1400)
+        showFeedback("updated")
         close()
       } catch (caught) {
         setFeedback(null)
@@ -305,7 +356,17 @@ export function ProfilePhotoEditor({
         )
       }
     })
-  }, [close, metrics, offset, onUpdated, rotation, viewport, zoom])
+  }, [
+    close,
+    flipped,
+    metrics,
+    offset,
+    onUpdated,
+    rotation,
+    showFeedback,
+    viewport,
+    zoom,
+  ])
 
   const remove = useCallback(() => {
     startTransition(async () => {
@@ -315,9 +376,10 @@ export function ProfilePhotoEditor({
         return
       }
       onUpdated(null)
+      showFeedback("removed")
       close()
     })
-  }, [close, onUpdated])
+  }, [close, onUpdated, showFeedback])
 
   const oriented = metrics ? rotatedDimensions(metrics, rotation) : null
   const baseScale =
@@ -327,6 +389,18 @@ export function ProfilePhotoEditor({
   const effectiveOffset = metrics
     ? clampOffset(offset, metrics, rotation, viewport, zoom)
     : initialOffset
+  const previewRatio = viewport > 0 ? previewSize / viewport : 38 / 256
+  const isModified =
+    zoom !== 1 ||
+    rotation !== 0 ||
+    flipped ||
+    effectiveOffset.x !== 0 ||
+    effectiveOffset.y !== 0
+
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.getElementById("app-device-viewport") ?? document.body)
+      : null
 
   return (
     <>
@@ -340,25 +414,58 @@ export function ProfilePhotoEditor({
       >
         <Camera aria-hidden="true" />
       </button>
-      {feedback ? (
+
+      {feedback === "updating" ? (
         <span
           aria-live="polite"
-          className={`profile-photo-feedback profile-photo-feedback--${feedback}`}
+          className="profile-photo-feedback profile-photo-feedback--updating"
           role="status"
         >
-          {feedback === "updating" ? (
-            <LoaderCircle aria-hidden="true" />
-          ) : (
-            <Check aria-hidden="true" />
-          )}
-          <span className="sr-only">
-            {feedback === "updating"
-              ? "Updating profile photo"
-              : "Profile photo updated"}
-          </span>
+          <LoaderCircle aria-hidden="true" />
+          <span className="sr-only">Updating profile photo</span>
         </span>
       ) : null}
-      {open
+
+      {(feedback === "updated" || feedback === "removed") && portalTarget
+        ? createPortal(
+            <div
+              className="profile-photo-notice"
+              data-kind={feedback}
+              data-profile-photo-notice=""
+            >
+              <div role="status" aria-live="polite">
+                <span className="sr-only">
+                  {feedback === "updated"
+                    ? "Profile photo updated."
+                    : "Profile photo removed."}
+                </span>
+                <span aria-hidden="true" className="profile-photo-notice__icon">
+                  {feedback === "updated" ? <Check /> : <Trash2 />}
+                </span>
+                <span aria-hidden="true" className="profile-photo-notice__text">
+                  <b>Photo</b> {feedback === "updated" ? "updated" : "removed"}
+                </span>
+                {feedback === "updated" ? (
+                  <strong aria-hidden="true">Saved</strong>
+                ) : null}
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setFeedback(null)}
+              >
+                <X aria-hidden="true" />
+              </button>
+              <span
+                aria-hidden="true"
+                className="profile-photo-notice__progress"
+              />
+            </div>,
+            portalTarget,
+          )
+        : null}
+
+      {open && portalTarget
         ? createPortal(
             <div
               aria-labelledby="profile-photo-dialog-title"
@@ -370,42 +477,185 @@ export function ProfilePhotoEditor({
               role="dialog"
             >
               <section className="profile-photo-dialog">
+                <div
+                  aria-hidden="true"
+                  className="profile-photo-dialog__grip"
+                />
                 <header className="profile-photo-dialog__header">
                   <div>
-                    <small>Profile photo</small>
                     <h3 id="profile-photo-dialog-title">Frame it your way</h3>
-                    <p>Move, zoom, and rotate before saving.</p>
+                    <p>
+                      {sourceUrl
+                        ? "Drag, pinch, or double-tap to frame."
+                        : "Move, zoom, and rotate before saving."}
+                    </p>
                   </div>
-                  <Button
-                    aria-label="Close profile photo editor"
-                    disabled={pending}
-                    onClick={close}
-                    size="icon"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <X aria-hidden="true" />
-                  </Button>
+                  <div className="profile-photo-dialog__head-actions">
+                    {sourceUrl && metrics ? (
+                      <span
+                        aria-hidden="true"
+                        className="profile-photo-mini-preview"
+                        title="Actual avatar size"
+                      >
+                        <span
+                          style={{
+                            transform: `translate(${effectiveOffset.x * previewRatio}px, ${effectiveOffset.y * previewRatio}px)`,
+                          }}
+                        >
+                          <Image
+                            alt=""
+                            draggable={false}
+                            height={metrics.height}
+                            src={sourceUrl}
+                            style={{
+                              height: metrics.height * baseScale * previewRatio,
+                              transform: `scale(${flipped ? -zoom : zoom}, ${zoom}) rotate(${rotation}deg)`,
+                              width: metrics.width * baseScale * previewRatio,
+                            }}
+                            unoptimized
+                            width={metrics.width}
+                          />
+                        </span>
+                      </span>
+                    ) : null}
+                    <button
+                      aria-label="Close profile photo editor"
+                      className="profile-photo-dialog__close"
+                      disabled={pending}
+                      onClick={close}
+                      type="button"
+                    >
+                      <X aria-hidden="true" />
+                    </button>
+                  </div>
                 </header>
 
                 {sourceUrl && metrics ? (
                   <>
                     <div
-                      aria-label="Photo crop area. Drag the image to reposition it."
+                      aria-label="Photo crop area. Drag or use arrow keys to reposition, plus or minus to zoom."
                       className="profile-photo-crop"
-                      onPointerCancel={() => {
-                        dragRef.current = null
+                      data-active={dragging || undefined}
+                      onDoubleClick={() => {
+                        setZoom((current) => (current < 1.5 ? 1.75 : 1))
+                      }}
+                      onKeyDown={(event) => {
+                        const step = event.shiftKey ? 18 : 6
+                        if (event.key === "ArrowLeft") {
+                          event.preventDefault()
+                          setOffset((o) =>
+                            clampOffset(
+                              { x: o.x - step, y: o.y },
+                              metrics,
+                              rotation,
+                              viewport,
+                              zoom,
+                            ),
+                          )
+                        } else if (event.key === "ArrowRight") {
+                          event.preventDefault()
+                          setOffset((o) =>
+                            clampOffset(
+                              { x: o.x + step, y: o.y },
+                              metrics,
+                              rotation,
+                              viewport,
+                              zoom,
+                            ),
+                          )
+                        } else if (event.key === "ArrowUp") {
+                          event.preventDefault()
+                          setOffset((o) =>
+                            clampOffset(
+                              { x: o.x, y: o.y - step },
+                              metrics,
+                              rotation,
+                              viewport,
+                              zoom,
+                            ),
+                          )
+                        } else if (event.key === "ArrowDown") {
+                          event.preventDefault()
+                          setOffset((o) =>
+                            clampOffset(
+                              { x: o.x, y: o.y + step },
+                              metrics,
+                              rotation,
+                              viewport,
+                              zoom,
+                            ),
+                          )
+                        } else if (event.key === "+" || event.key === "=") {
+                          event.preventDefault()
+                          setZoom((z) => clampZoom(z + 0.15))
+                        } else if (event.key === "-") {
+                          event.preventDefault()
+                          setZoom((z) => clampZoom(z - 0.15))
+                        } else if (event.key.toLowerCase() === "r") {
+                          event.preventDefault()
+                          rotate(90)
+                        } else if (event.key.toLowerCase() === "f") {
+                          event.preventDefault()
+                          setFlipped((v) => !v)
+                        }
+                      }}
+                      onPointerCancel={(event) => {
+                        pointersRef.current.delete(event.pointerId)
+                        if (pointersRef.current.size < 2) {
+                          pinchStartRef.current = null
+                        }
+                        if (dragRef.current?.pointerId === event.pointerId) {
+                          dragRef.current = null
+                        }
+                        if (pointersRef.current.size === 0) setDragging(false)
                       }}
                       onPointerDown={(event) => {
-                        dragRef.current = {
-                          offset: effectiveOffset,
-                          pointerId: event.pointerId,
+                        event.currentTarget.setPointerCapture(event.pointerId)
+                        pointersRef.current.set(event.pointerId, {
                           x: event.clientX,
                           y: event.clientY,
+                        })
+                        setDragging(true)
+                        if (pointersRef.current.size === 2) {
+                          const [a, b] = [...pointersRef.current.values()]
+                          if (a && b) {
+                            pinchStartRef.current = {
+                              distance: Math.max(1, pointerDistance(a, b)),
+                              zoom,
+                            }
+                          }
+                          dragRef.current = null
+                        } else {
+                          dragRef.current = {
+                            offset: effectiveOffset,
+                            pointerId: event.pointerId,
+                            x: event.clientX,
+                            y: event.clientY,
+                          }
                         }
-                        event.currentTarget.setPointerCapture(event.pointerId)
                       }}
                       onPointerMove={(event) => {
+                        if (pointersRef.current.has(event.pointerId)) {
+                          pointersRef.current.set(event.pointerId, {
+                            x: event.clientX,
+                            y: event.clientY,
+                          })
+                        }
+                        if (
+                          pointersRef.current.size === 2 &&
+                          pinchStartRef.current
+                        ) {
+                          const [a, b] = [...pointersRef.current.values()]
+                          if (a && b) {
+                            const scale =
+                              pointerDistance(a, b) /
+                              pinchStartRef.current.distance
+                            setZoom(
+                              clampZoom(pinchStartRef.current.zoom * scale),
+                            )
+                          }
+                          return
+                        }
                         const drag = dragRef.current
                         if (!drag || drag.pointerId !== event.pointerId) return
                         setOffset(
@@ -422,14 +672,32 @@ export function ProfilePhotoEditor({
                         )
                       }}
                       onPointerUp={(event) => {
+                        pointersRef.current.delete(event.pointerId)
+                        if (pointersRef.current.size < 2) {
+                          pinchStartRef.current = null
+                        }
                         if (dragRef.current?.pointerId === event.pointerId) {
                           dragRef.current = null
+                        }
+                        if (pointersRef.current.size === 0) setDragging(false)
+                        if (
+                          event.currentTarget.hasPointerCapture?.(
+                            event.pointerId,
+                          )
+                        ) {
                           event.currentTarget.releasePointerCapture(
                             event.pointerId,
                           )
                         }
                       }}
+                      onWheel={(event) => {
+                        event.preventDefault()
+                        const delta = -event.deltaY * 0.0025
+                        setZoom((current) => clampZoom(current + delta))
+                      }}
                       ref={cropRef}
+                      role="application"
+                      tabIndex={0}
                     >
                       <div
                         className="profile-photo-crop__image-frame"
@@ -445,13 +713,17 @@ export function ProfilePhotoEditor({
                           src={sourceUrl}
                           style={{
                             height: metrics.height * baseScale,
-                            transform: `rotate(${rotation}deg) scale(${zoom})`,
+                            transform: `scale(${flipped ? -zoom : zoom}, ${zoom}) rotate(${rotation}deg)`,
                             width: metrics.width * baseScale,
                           }}
                           unoptimized
                           width={metrics.width}
                         />
                       </div>
+                      <span
+                        aria-hidden="true"
+                        className="profile-photo-crop__grid"
+                      />
                       <span
                         aria-hidden="true"
                         className="profile-photo-crop__mask"
@@ -482,27 +754,39 @@ export function ProfilePhotoEditor({
                           aria-label="Rotate left"
                           onClick={() => rotate(-90)}
                           size="sm"
+                          title="Rotate left"
                           type="button"
                           variant="outline"
                         >
                           <RotateCcw aria-hidden="true" />
                         </Button>
                         <Button
-                          aria-label="Center image"
-                          onClick={() => {
-                            setOffset(initialOffset)
-                            setZoom(1)
-                          }}
+                          aria-label="Flip horizontal"
+                          aria-pressed={flipped}
+                          data-active={flipped || undefined}
+                          onClick={() => setFlipped((current) => !current)}
+                          size="sm"
+                          title="Flip horizontally"
+                          type="button"
+                          variant="outline"
+                        >
+                          <FlipHorizontal2 aria-hidden="true" />
+                        </Button>
+                        <Button
+                          aria-label="Reset adjustments"
+                          disabled={!isModified}
+                          onClick={resetAdjustments}
                           size="sm"
                           type="button"
                           variant="outline"
                         >
-                          Center
+                          Reset
                         </Button>
                         <Button
                           aria-label="Rotate right"
                           onClick={() => rotate(90)}
                           size="sm"
+                          title="Rotate right"
                           type="button"
                           variant="outline"
                         >
@@ -514,7 +798,31 @@ export function ProfilePhotoEditor({
                 ) : (
                   <button
                     className="profile-photo-picker"
+                    data-drop-active={dropActive || undefined}
                     onClick={() => inputRef.current?.click()}
+                    onDragEnter={(event) => {
+                      event.preventDefault()
+                      setDropActive(true)
+                    }}
+                    onDragLeave={(event) => {
+                      if (
+                        event.currentTarget.contains(
+                          event.relatedTarget as Node,
+                        )
+                      ) {
+                        return
+                      }
+                      setDropActive(false)
+                    }}
+                    onDragOver={(event) => {
+                      event.preventDefault()
+                      setDropActive(true)
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      setDropActive(false)
+                      chooseFile(event.dataTransfer.files?.[0])
+                    }}
                     type="button"
                   >
                     {currentPhotoUrl ? (
@@ -531,8 +839,10 @@ export function ProfilePhotoEditor({
                         <ImagePlus aria-hidden="true" />
                       </span>
                     )}
-                    <strong>Choose a photo</strong>
-                    <span>JPEG, PNG, or WebP · up to 8 MiB</span>
+                    <strong>
+                      {dropActive ? "Drop photo here" : "Choose a photo"}
+                    </strong>
+                    <span>JPEG, PNG, or WebP · up to 8 MiB · or drop here</span>
                   </button>
                 )}
 
@@ -615,7 +925,7 @@ export function ProfilePhotoEditor({
                 </footer>
               </section>
             </div>,
-            document.getElementById("app-device-viewport") ?? document.body,
+            portalTarget,
           )
         : null}
     </>

@@ -618,14 +618,59 @@ function isRealIp(ip: string | null): ip is string {
   return ip !== null && !LOOPBACK_PATTERN.test(ip.trim())
 }
 
+export function SignOutAllConfirmation({
+  onOpenChange,
+  open,
+}: Readonly<{
+  onOpenChange: (open: boolean) => void
+  open: boolean
+}>) {
+  const router = useRouter()
+  const offline = useOptionalOffline()
+
+  return (
+    <ConfirmationDialog
+      confirmLabel="Sign out everywhere"
+      description="Every signed-in device, including this one, will be signed out."
+      onConfirm={async () => {
+        await offline?.syncBeforeLogout().catch(() => undefined)
+        const result = await signOutEverywhereAction().catch(
+          (error: unknown) => {
+            offline?.resumeAfterLogoutFailure()
+            throw error
+          },
+        )
+        if (result.ok) {
+          await parkOfflineChanges().catch(() => {
+            toast.error("Offline changes could not be locked on this device.")
+          })
+          notifyOtherTabs()
+          router.push("/sign-in")
+        } else {
+          offline?.resumeAfterLogoutFailure()
+          toast.error(result.error.message)
+        }
+      }}
+      onOpenChange={onOpenChange}
+      open={open}
+      title="Sign out of all devices?"
+      trigger={null}
+      triggerLabel="Sign out all"
+      variant="destructive"
+    />
+  )
+}
+
 export function SessionsCard({
   inProfileSheet = false,
   currentSessionId,
   initialSessions,
+  onRequestSignOutAll,
 }: Readonly<{
   inProfileSheet?: boolean
   currentSessionId: string | null
   initialSessions: readonly SessionView[]
+  onRequestSignOutAll?: (() => void) | undefined
 }>) {
   const router = useRouter()
   const offline = useOptionalOffline()
@@ -701,7 +746,16 @@ export function SessionsCard({
   const otherSessions = sessions.filter((s) => s.id !== currentSessionId)
   const currentSession = sessions.find((s) => s.id === currentSessionId)
 
-  const signOutAll = (
+  const signOutAll = onRequestSignOutAll ? (
+    <button
+      type="button"
+      className="pf-devices-all"
+      onClick={onRequestSignOutAll}
+    >
+      <LogOut size={17} aria-hidden="true" />
+      Sign out of all devices
+    </button>
+  ) : (
     <ConfirmationDialog
       confirmLabel="Sign out everywhere"
       description="Every signed-in device, including this one, will be signed out."

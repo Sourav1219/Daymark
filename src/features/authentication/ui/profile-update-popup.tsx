@@ -2,22 +2,28 @@
 
 import { useEffect } from "react"
 import { createPortal } from "react-dom"
-import { Check, MailCheck, Sparkles, UserRound } from "lucide-react"
+import { MailCheck, UserRound, X } from "lucide-react"
+
+import styles from "./profile-update-popup.module.css"
 
 export type ProfileUpdateKind = "email" | "name"
 
 const updateCopy = {
   email: {
-    eyebrow: "Email verified",
-    heading: "Sign-in updated!",
-    message: "Your verified email is now your Traketo sign-in identity.",
+    announcement: "Sign-in email updated and verified.",
+    badge: "Verified",
+    detail: "updated",
+    title: "Email",
   },
   name: {
-    eyebrow: "Profile refreshed",
-    heading: "Looking good!",
-    message: "Your new display name is now used across Traketo.",
+    announcement: "Profile name updated.",
+    badge: "Saved",
+    detail: "updated",
+    title: "Name",
   },
 } as const
+
+const noticeDurationMs = 3_000
 
 export function ProfileUpdatePopup({
   kind,
@@ -30,51 +36,39 @@ export function ProfileUpdatePopup({
   const Icon = kind === "email" ? MailCheck : UserRound
 
   useEffect(() => {
-    const timeout = window.setTimeout(onDismiss, 5_000)
+    const timeout = window.setTimeout(onDismiss, noticeDurationMs)
     return () => window.clearTimeout(timeout)
   }, [onDismiss])
 
-  useEffect(() => {
-    function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onDismiss()
-    }
-
-    window.addEventListener("keydown", dismissOnEscape)
-    return () => window.removeEventListener("keydown", dismissOnEscape)
-  }, [onDismiss])
+  const portalTarget =
+    typeof document !== "undefined"
+      ? (document.getElementById("app-device-viewport") ?? document.body)
+      : null
+  if (!portalTarget) return null
 
   return createPortal(
-    <div className="profile-update-popup__backdrop">
-      <section
-        aria-labelledby="profile-update-popup-title"
-        aria-live="polite"
-        aria-modal="true"
-        className="profile-update-popup"
-        data-kind={kind}
-        role="dialog"
-      >
-        <div aria-hidden="true" className="profile-update-popup__ambient">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <div aria-hidden="true" className="profile-update-popup__visual">
-          <span className="profile-update-popup__ring" />
-          <span className="profile-update-popup__icon">
-            <Icon />
-            <Sparkles />
-          </span>
-        </div>
-        <span className="profile-update-popup__eyebrow">{copy.eyebrow}</span>
-        <h2 id="profile-update-popup-title">{copy.heading}</h2>
-        <p>{copy.message}</p>
-        <button autoFocus onClick={onDismiss} type="button">
-          Done <Check aria-hidden="true" />
-        </button>
-        <span aria-hidden="true" className="profile-update-popup__timer" />
-      </section>
+    <div
+      className={styles.notice}
+      data-kind={kind}
+      data-profile-update-notice=""
+      style={{ ["--pu-notice-ms" as string]: `${noticeDurationMs}ms` }}
+    >
+      <div role="status" aria-live="polite">
+        <span className="sr-only">{copy.announcement}</span>
+        <span aria-hidden="true" className={styles.icon}>
+          <Icon />
+        </span>
+        <span aria-hidden="true" className={styles.text}>
+          <b>{copy.title}</b>
+          {copy.detail}
+        </span>
+        <strong aria-hidden="true">{copy.badge}</strong>
+      </div>
+      <button type="button" aria-label="Dismiss" onClick={onDismiss}>
+        <X aria-hidden="true" />
+      </button>
+      <span aria-hidden="true" className={styles.progress} />
     </div>,
-    document.getElementById("app-device-viewport") ?? document.body,
+    portalTarget,
   )
 }

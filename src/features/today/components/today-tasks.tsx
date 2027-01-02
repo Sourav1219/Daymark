@@ -34,6 +34,7 @@ import {
   Flame,
   History,
   MessageSquareText,
+  Pencil,
   Plus,
   Star,
   Trash2,
@@ -74,7 +75,6 @@ const priorityIcon: Record<QuestPriority, LucideIcon> = {
   low: Circle,
   medium: Star,
 }
-import { TaskClassificationControl } from "./task-classification-control"
 import {
   finishCompletionMotion,
   returnCompletedTask,
@@ -85,13 +85,10 @@ import {
   unfoldRestoredTask,
   type TodayDeletion,
 } from "./task-trash-notice"
-import { EditTaskSheet, type TaskEdit } from "./edit-task-sheet"
+import { EditTaskSheet } from "./edit-task-sheet"
 import { HomeDeletedRows } from "./home-deleted-rows"
 import { RestoreQuestScheduleDialog } from "@/features/quests/components/restore-quest-schedule-dialog"
-import {
-  formatTaskTypeLabel,
-  type TaskClassification,
-} from "@/features/quests/domain/classification"
+import { formatTaskTypeLabel } from "@/features/quests/domain/classification"
 
 /**
  * The start of a task's slot for the timeline's time column, split so it
@@ -118,24 +115,17 @@ export function timelineTime(label: string): {
   }
 }
 
-type ClassificationHandler = (
-  id: string,
-  value: TaskClassification,
-  version: number,
-  priority?: QuestPriority,
-) => void
 const TodayTaskContext = createContext<{
   timezone: string
   selectedDate?: string | undefined
-  onClassified?: ClassificationHandler | undefined
-  onEdit?: (edit: TaskEdit) => void
+  onEdit?: (edit: TodayCard) => void
   onRescheduled?: ((task: RestoredTaskNotice) => void) | undefined
 }>({ timezone: "UTC" })
 
 type TodayTasksProps = Readonly<{
   bucket?: HomeBucket
+  customTypes?: readonly string[] | undefined
   timezone?: string
-  onClassified?: ClassificationHandler | undefined
   /** Opens task creation in place; without it the empty state links to Tasks. */
   onCreateTask?: (() => void) | undefined
   empty: boolean
@@ -148,8 +138,8 @@ type TodayTasksProps = Readonly<{
 
 export function TodayTasks({
   bucket,
+  customTypes,
   timezone = "UTC",
-  onClassified,
   onCreateTask,
   empty,
   focusedQuestId,
@@ -158,7 +148,7 @@ export function TodayTasks({
   selectedDate,
   sections,
 }: TodayTasksProps) {
-  const [editing, setEditing] = useState<TaskEdit | null>(null)
+  const [editing, setEditing] = useState<TodayCard | null>(null)
   const showCompletion = useTaskCompletionCelebration()
   // Only a collapsed Missed section needs delivery state for its layout.
   const addedId = sections.some(
@@ -459,7 +449,6 @@ export function TodayTasks({
   return (
     <TodayTaskContext.Provider
       value={{
-        onClassified,
         onRescheduled: setRescheduledTask,
         onEdit: setEditing,
         selectedDate,
@@ -468,7 +457,8 @@ export function TodayTasks({
     >
       {editing && (
         <EditTaskSheet
-          edit={editing}
+          card={editing}
+          customTypes={customTypes}
           timezone={timezone}
           onClose={() => setEditing(null)}
         />
@@ -836,7 +826,7 @@ function TodayTaskCard({
   onDeleteStarted: (task: TodayDeletion) => void
   reopening?: boolean | undefined
 }>) {
-  const { selectedDate, timezone, onClassified, onRescheduled, onEdit } =
+  const { selectedDate, timezone, onRescheduled, onEdit } =
     useContext(TodayTaskContext)
   const [pending, startTransition] = useTransition()
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -1061,7 +1051,7 @@ function TodayTaskCard({
       e.button !== 0 ||
       (e.pointerType === "touch" && !e.isPrimary) ||
       (e.target as Element).closest(
-        "button:not(.today-card__title), a, input, select, textarea, [data-slot='checkbox']",
+        "button:not(.today-card__edit), a, input, select, textarea, [data-slot='checkbox']",
       )
     )
       return
@@ -1159,11 +1149,9 @@ function TodayTaskCard({
       if (
         editable &&
         e.currentTarget.contains(target) &&
-        !target.closest(
-          "button, a, input, select, textarea, .task-classification, [role='dialog']",
-        )
+        !target.closest("button, a, input, select, textarea, [role='dialog']")
       ) {
-        onEdit?.({ card, scheduleOnly: false })
+        onEdit?.(card)
       }
     },
     [isSwipedOpen, editable, onEdit, card],
@@ -1284,21 +1272,7 @@ function TodayTaskCard({
             <div className="today-card__body">
               <div className="today-card__copy">
                 <div className="today-card__heading-line">
-                  {editable ? (
-                    <button
-                      type="button"
-                      className="today-card__title"
-                      aria-label={`Edit task ${card.title}`}
-                      onClick={() => {
-                        if (!isSwipedOpen)
-                          onEdit?.({ card, scheduleOnly: false })
-                      }}
-                    >
-                      {card.title}
-                    </button>
-                  ) : (
-                    <p className="today-card__title">{card.title}</p>
-                  )}
+                  <p className="today-card__title">{card.title}</p>
                   <span className="today-card__heading-actions">
                     {hasDescription ? (
                       <button
@@ -1318,50 +1292,21 @@ function TodayTaskCard({
                       <span className="today-card__completed">Completed</span>
                     ) : missed ? (
                       <span className="today-card__missed">Missed</span>
-                    ) : (
-                      <span className="today-card__priority">
-                        {card.priority}
-                      </span>
-                    )}
+                    ) : null}
                   </span>
                 </div>
               </div>
-              {completed || missed ? (
+              <div className="today-card__attributes">
                 <span className="today-card__type" data-type={card.taskType}>
-                  {formatTaskTypeLabel(card)}
+                  <span>{formatTaskTypeLabel(card)}</span>
                 </span>
-              ) : null}
-              {!completed && !missed && !reopening ? (
-                <TaskClassificationControl
-                  card={card}
-                  onClassified={onClassified}
-                  onSchedule={(task) =>
-                    onEdit?.({ card: task, scheduleOnly: true })
-                  }
-                />
-              ) : null}
+                {!completed && !missed && (
+                  <span className="today-card__priority">{card.priority}</span>
+                )}
+              </div>
               <p className="today-card__meta">
                 <span className="today-card__schedule">
-                  {editable ? (
-                    <button
-                      type="button"
-                      className="today-card__date"
-                      aria-label={`Schedule ${card.title}`}
-                      onClick={() => {
-                        if (!isSwipedOpen)
-                          onEdit?.({ card, scheduleOnly: true })
-                      }}
-                    >
-                      <CalendarDays aria-hidden="true" />
-                      <span>
-                        {cardDateKey
-                          ? showDateBadge
-                            ? card.dateLabel
-                            : "Edit time"
-                          : "Add date"}
-                      </span>
-                    </button>
-                  ) : showDateBadge ? (
+                  {showDateBadge && (cardDateKey || !editable) ? (
                     <span className="today-card__date">
                       <CalendarDays aria-hidden="true" />
                       <span>{card.dateLabel}</span>
@@ -1398,6 +1343,19 @@ function TodayTaskCard({
                 />
               ) : null}
             </div>
+            {editable && (
+              <button
+                type="button"
+                className="today-card__edit"
+                aria-label={`Edit task ${card.title}`}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  if (!isSwipedOpen) onEdit?.(card)
+                }}
+              >
+                <Pencil size={17} aria-hidden="true" />
+              </button>
+            )}
             {completed ? (
               <span
                 role="img"

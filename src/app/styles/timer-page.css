@@ -1736,6 +1736,14 @@
   font-weight: 750;
 }
 
+.gs-room-exit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
 .gs-leave {
   display: inline-flex;
   height: 2.5rem;
@@ -1751,8 +1759,16 @@
   font-weight: 850;
 }
 
+.gs-leave--muted {
+  color: var(--night-muted, var(--gs-muted));
+}
+
 .gs-leave:hover {
   background: var(--night-raised, #fdf1f1);
+}
+
+.gs-leave--muted:hover {
+  background: var(--night-raised, #f1f5f9);
 }
 
 .gs-leave svg {

@@ -7,6 +7,7 @@ import {
 import Image from "next/image"
 import {
   useCallback,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -36,8 +37,16 @@ import "@/app/styles/timezone.css"
 import "@/app/styles/notification-sheet.css"
 import { ProfileHeading } from "./profile-heading"
 import { PushNotificationControl } from "@/features/reminders/components/push-notification-control"
+import {
+  NotificationChangedNotice,
+  type NotificationChangeMode,
+} from "@/features/reminders/components/notification-changed-notice"
 import { modernTimezone } from "@/features/reminders/domain/timezone"
 import { TimezoneSettings } from "@/features/reminders/components/timezone-settings"
+import {
+  TimezoneChangedNotice,
+  type TimezoneChangeNotice,
+} from "@/features/reminders/components/timezone-changed-notice"
 
 import {
   Dialog,
@@ -52,7 +61,10 @@ import {
   ProfileUpdatePopup,
   type ProfileUpdateKind,
 } from "@/features/authentication/ui/profile-update-popup"
-import { SessionsCard } from "@/features/authentication/ui/security-data-panel"
+import {
+  SessionsCard,
+  SignOutAllConfirmation,
+} from "@/features/authentication/ui/security-data-panel"
 import { useLogout } from "@/features/offline/components/offline-logout-button"
 import { useCookieConsent } from "@/features/privacy/ui/cookie-consent-provider"
 import type { EmailReminderConsent } from "@/features/reminders/application/actions"
@@ -122,6 +134,7 @@ export function ProfileExperience({
   const [sheet, setSheet] = useState<
     "devices" | "edit" | "timezone" | "notifications" | "install" | null
   >(deepLink)
+  const [confirmSignOutAll, setConfirmSignOutAll] = useState(false)
   function closePreference() {
     setSheet(null)
     if (deepLink) router.replace("/profile", { scroll: false })
@@ -130,6 +143,39 @@ export function ProfileExperience({
   const [updateNotice, setUpdateNotice] = useState<ProfileUpdateKind | null>(
     null,
   )
+  const [timezoneNotice, setTimezoneNotice] =
+    useState<TimezoneChangeNotice | null>(null)
+  const [notificationNotice, setNotificationNotice] = useState<{
+    key: number
+    mode: NotificationChangeMode
+  } | null>(null)
+  const dismissNotificationNotice = useCallback(
+    () => setNotificationNotice(null),
+    [],
+  )
+  const handleNotificationChanged = useCallback(
+    (mode: NotificationChangeMode) => {
+      setNotificationNotice((prev) => ({ key: (prev?.key ?? 0) + 1, mode }))
+    },
+    [],
+  )
+  const pendingTimezoneRoute = useRef(false)
+  const dismissTimezoneNotice = useCallback(() => {
+    setTimezoneNotice(null)
+    if (pendingTimezoneRoute.current) {
+      pendingTimezoneRoute.current = false
+      router.replace("/profile", { scroll: false })
+    }
+  }, [router])
+  function handleTimezoneSaved(change?: TimezoneChangeNotice) {
+    setSheet(null)
+    if (change) {
+      pendingTimezoneRoute.current = Boolean(deepLink)
+      setTimezoneNotice(change)
+      return
+    }
+    if (deepLink) router.replace("/profile", { scroll: false })
+  }
   const displayName = legacyDemoNamePattern.test(name) ? "Demo User" : name
   const sessionCount = Math.max(initialSessions.length, 1)
   const sessionLabel = `${sessionCount} active ${sessionCount === 1 ? "session" : "sessions"}`
@@ -272,7 +318,10 @@ export function ProfileExperience({
         onClose={closePreference}
         hiddenDescription="Manage reminder alerts for this browser."
       >
-        <PushNotificationControl publicKey={pushPublicKey} />
+        <PushNotificationControl
+          publicKey={pushPublicKey}
+          onChanged={handleNotificationChanged}
+        />
       </ProfileSheet>
       <ProfileSheet
         hiddenDescription="Choose a time zone or follow your device."
@@ -285,7 +334,7 @@ export function ProfileExperience({
           manual={timezoneManual}
           timezone={timezone}
           version={settingsVersion}
-          onSaved={closePreference}
+          onSaved={handleTimezoneSaved}
         />
       </ProfileSheet>
       <ProfileSheet
@@ -314,11 +363,33 @@ export function ProfileExperience({
           inProfileSheet
           currentSessionId={currentSessionId}
           initialSessions={initialSessions}
+          onRequestSignOutAll={() => {
+            setSheet(null)
+            setConfirmSignOutAll(true)
+          }}
         />
       </ProfileSheet>
+      <SignOutAllConfirmation
+        open={confirmSignOutAll}
+        onOpenChange={setConfirmSignOutAll}
+      />
 
       {updateNotice ? (
         <ProfileUpdatePopup kind={updateNotice} onDismiss={dismissUpdate} />
+      ) : null}
+      {timezoneNotice ? (
+        <TimezoneChangedNotice
+          key={`${timezoneNotice.mode}:${timezoneNotice.toTimezone}`}
+          change={timezoneNotice}
+          onDismiss={dismissTimezoneNotice}
+        />
+      ) : null}
+      {notificationNotice ? (
+        <NotificationChangedNotice
+          key={notificationNotice.key}
+          mode={notificationNotice.mode}
+          onDismiss={dismissNotificationNotice}
+        />
       ) : null}
     </div>
   )

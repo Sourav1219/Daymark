@@ -1,10 +1,11 @@
 "use client"
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { X } from "lucide-react"
 import { toast } from "sonner"
 
 import { useNewTask } from "@/components/shell/new-task-provider"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -20,26 +21,26 @@ import {
 import { QuestFormFields } from "@/features/quests/components/quest-form-fields"
 import { useSheetDismiss } from "@/features/quests/components/use-sheet-dismiss"
 import { parseEditQuestForm } from "@/features/quests/validation/quest-validation"
-import { loadNewTaskOptions } from "../application/home-actions"
 import { homeQuestSnapshot } from "../domain/home-snapshot"
 import type { TodayCard } from "../types"
 import { prefersReducedMotion, useTaskSheetSteps } from "./use-task-sheet-steps"
 import { fitTaskViewport } from "./fit-task-viewport"
+import "@/app/styles/quest-studio.css"
 import "@/app/styles/new-task-sheet.css"
 
-export type TaskEdit = { card: TodayCard; scheduleOnly: boolean }
-
 export function EditTaskSheet({
-  edit,
+  card,
+  customTypes,
   timezone,
   onClose,
 }: {
-  edit: TaskEdit
+  card: TodayCard
+  customTypes?: readonly string[] | undefined
   timezone: string
   onClose: () => void
 }) {
   // The editor keeps the original version even if Home refreshes mid-edit.
-  const quest = homeQuestSnapshot(edit.card)
+  const quest = homeQuestSnapshot(card)
   const offline = useOptionalOffline()
   const feedback = useNewTask()
   const {
@@ -51,11 +52,10 @@ export function EditTaskSheet({
     onClick,
     onInput,
     onScroll,
-  } = useTaskSheetSteps(edit.scheduleOnly ? 2 : 1, true)
+  } = useTaskSheetSteps(2, true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
-  const [options, setOptions] =
-    useState<Awaited<ReturnType<typeof loadNewTaskOptions>>>()
+  const exitTimer = useRef(0)
   const { dismiss, leaveThen, sheetProps } = useSheetDismiss({
     disabled: saving,
     open: true,
@@ -66,14 +66,8 @@ export function EditTaskSheet({
 
   useEffect(() => {
     toast.dismiss("home-task-saved")
+    return () => window.clearTimeout(exitTimer.current)
   }, [])
-
-  useEffect(() => {
-    if (step !== 3 || !navigator.onLine) return
-    void loadNewTaskOptions()
-      .then(setOptions)
-      .catch(() => {})
-  }, [step])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,9 +89,6 @@ export function EditTaskSheet({
     }
     const queued = !navigator.onLine || offline?.isOffline
     cancelAdvance()
-    const origin = event.currentTarget
-      .querySelector<HTMLButtonElement>('button[type="submit"]')
-      ?.getBoundingClientRect()
     setSaving(true)
     setError("")
     try {
@@ -128,8 +119,11 @@ export function EditTaskSheet({
         }
       }
       leaveThen(() => {
-        onClose()
-        if (!queued && feedback && origin && !prefersReducedMotion()) {
+        const node = sheet.current
+        const button = node?.querySelector<HTMLButtonElement>(
+          ".quest-composer__submit",
+        )
+        if (!queued && feedback && node && button && !prefersReducedMotion()) {
           const title = String(data.get("title") ?? quest.title).trim()
           const classification = classificationAfterEdit(
             quest,
@@ -140,7 +134,7 @@ export function EditTaskSheet({
             id: quest.id,
             date: null,
             title,
-            origin,
+            origin: button.getBoundingClientRect(),
             taskType:
               taskTypes.find((type) => type === data.get("taskType")) ??
               classification.taskType,
@@ -148,8 +142,12 @@ export function EditTaskSheet({
               data.get("customType") ?? classification.customType ?? "",
             ),
           })
+          node.inert = true
+          node.dataset.delivering = ""
+          exitTimer.current = window.setTimeout(onClose, 340)
           return
         }
+        onClose()
         toast.success(
           queued
             ? "Changes saved offline. Syncing when connected."
@@ -165,7 +163,9 @@ export function EditTaskSheet({
   }
 
   function close() {
-    if (!saving) dismiss(sheet.current)
+    if (saving) return
+    cancelAdvance()
+    dismiss(sheet.current)
   }
   return (
     <Dialog
@@ -183,12 +183,9 @@ export function EditTaskSheet({
         portalContainer={document.getElementById("app-device-viewport")}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
-          const focusTarget = edit.scheduleOnly
-            ? sheet.current
-            : sheet.current?.querySelector<HTMLInputElement>(
-                'input[name="title"]',
-              )
-          focusTarget?.focus({ preventScroll: true })
+          sheet.current
+            ?.querySelector<HTMLInputElement>('input[name="title"]')
+            ?.focus({ preventScroll: true })
         }}
       >
         <div className="today-sheet__grip" aria-hidden="true" />
@@ -196,9 +193,7 @@ export function EditTaskSheet({
           <div>
             <DialogTitle className="today-sheet__title">Edit task</DialogTitle>
             <DialogDescription className="today-sheet__description">
-              {step === 1
-                ? "Start with a title. You can set a time next."
-                : "Choose a day or keep it flexible."}
+              Choose a day or keep it flexible.
             </DialogDescription>
           </div>
           <button
@@ -218,32 +213,43 @@ export function EditTaskSheet({
           onClick={onClick}
           onScroll={onScroll}
         >
-          <div className="quest-create-card" data-step={step}>
+          <div className="quest-create-card scroll-mt-20" data-step={step}>
             <form
+              className="grid gap-3.5"
               data-saving={saving || undefined}
               onSubmit={save}
               aria-busy={saving}
               inert={saving}
               onInput={() => setError("")}
+              onKeyDown={(event) => {
+                if (
+                  (event.metaKey || event.ctrlKey) &&
+                  (event.key === "Enter" || event.key === "NumpadEnter")
+                ) {
+                  event.preventDefault()
+                  event.currentTarget.requestSubmit()
+                }
+              }}
             >
               <QuestFormFields
                 variant="edit-sheet"
                 defaults={quest}
-                customTypes={options?.customTypes}
+                customTypes={customTypes}
                 idPrefix="home-edit"
                 timezone={timezone}
                 inSheet
               />
               <div className="quest-create-card__footer">
                 {error && <p role="alert">{error}</p>}
-                <button
+                <Button
                   type="submit"
                   className="quest-composer__submit"
+                  aria-busy={saving}
                   data-pending-action={saving || undefined}
                   disabled={saving || !hasTitle}
                 >
                   {saving ? "Saving…" : "Save changes"}
-                </button>
+                </Button>
               </div>
             </form>
           </div>

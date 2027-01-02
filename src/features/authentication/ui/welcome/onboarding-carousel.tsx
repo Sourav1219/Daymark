@@ -11,6 +11,7 @@ import {
   type PanInfo,
 } from "motion/react"
 import { ArrowRight, ChevronsRight } from "lucide-react"
+import Link from "next/link"
 import {
   Fragment,
   useEffect,
@@ -109,13 +110,15 @@ const wordVariants = {
 
 function Title({
   active,
+  isPrimary,
   page,
-}: Readonly<{ active: boolean; page: CarouselPage }>) {
+}: Readonly<{ active: boolean; isPrimary: boolean; page: CarouselPage }>) {
   const reduceMotion = useWelcomeReducedMotion()
   let wordIndex = 0
+  const Heading = isPrimary ? "h1" : "h2"
 
   return (
-    <h1
+    <Heading
       aria-label={page.title.map((segment) => segment.text).join(" ")}
       className="wl-display !text-[34px]"
       style={{ color: "var(--wl-ink)" }}
@@ -155,7 +158,7 @@ function Title({
           })}
         </span>
       ))}
-    </h1>
+    </Heading>
   )
 }
 
@@ -222,10 +225,10 @@ function Slide({
         </FitToSpace>
       </motion.div>
       <motion.div
-        className="flex flex-col gap-3 px-7 pt-2"
+        className="flex min-h-[148px] flex-col gap-3 px-7 pt-2"
         style={{ opacity: textOpacity, x: textX }}
       >
-        <Title active={active} page={page} />
+        <Title active={active} isPrimary={index === 0} page={page} />
         <motion.p
           className="wl-body"
           initial={active && !reduceMotion ? { opacity: 0, y: 5 } : false}
@@ -244,48 +247,50 @@ function Dot({
   filling,
   index,
   onSelect,
+  passed,
   progress,
 }: Readonly<{
   /** 0 to 1: how far through its time the current page is. */
   fill: MotionValue<number>
-  /** True for the current page's dot while the intro advances by itself. */
+  /** True for the current page's segment while the intro advances by itself. */
   filling: boolean
   index: number
   onSelect: () => void
+  passed: boolean
   progress: MotionValue<number>
 }>) {
   const distance = useTransform(progress, (value) =>
     Math.min(1, Math.abs(value - index)),
   )
-  const width = useTransform(distance, [0, 1], [28, 8])
-  const opacity = useTransform(distance, [0, 1], [1, 0.28])
+  const opacity = useTransform(distance, [0, 1], [1, passed ? 0.55 : 0.22])
 
   return (
-    <motion.button
+    <button
       aria-label={`Go to page ${index + 1}`}
-      className="wl-dot relative h-2 overflow-hidden rounded-full"
+      className="wl-dot relative flex h-11 w-9 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[color:var(--wl-blue)]"
       onClick={onSelect}
-      style={{ width }}
       type="button"
     >
-      {/* While advancing by itself the current dot is a track that fills
-          up, so the next page never arrives unannounced. */}
-      <motion.span
-        aria-hidden="true"
-        className="absolute inset-0 rounded-full"
-        style={{
-          background: "currentColor",
-          opacity: filling ? 0.28 : opacity,
-        }}
-      />
-      {filling ? (
+      <span className="relative block h-1.5 w-full overflow-hidden rounded-full">
+        {/* Sleek segmented capsule bar: cohesive visually while giving each
+            button a comfortable 36x44px hit target (passes WCAG & Lighthouse). */}
         <motion.span
           aria-hidden="true"
-          className="absolute inset-0 origin-left rounded-full"
-          style={{ background: "currentColor", scaleX: fill }}
+          className="absolute inset-0 rounded-full"
+          style={{
+            background: "currentColor",
+            opacity: filling ? 0.24 : opacity,
+          }}
         />
-      ) : null}
-    </motion.button>
+        {filling ? (
+          <motion.span
+            aria-hidden="true"
+            className="absolute inset-0 origin-left rounded-full"
+            style={{ background: "currentColor", scaleX: fill }}
+          />
+        ) : null}
+      </span>
+    </button>
   )
 }
 
@@ -522,7 +527,7 @@ export function OnboardingCarousel({
       >
         <div
           aria-label={`Page ${index + 1} of ${pages.length}`}
-          className="flex justify-center gap-2 pb-2"
+          className="-my-3 flex justify-center gap-2"
           role="group"
         >
           {pages.map((page, dotIndex) => (
@@ -535,6 +540,7 @@ export function OnboardingCarousel({
                 takeOver()
                 goTo(dotIndex)
               }}
+              passed={dotIndex < index}
               progress={progress}
             />
           ))}
@@ -573,6 +579,38 @@ export function OnboardingCarousel({
         >
           I already have an account
         </TapButton>
+        <nav
+          aria-label="About Traketo"
+          className="-mt-2 -mb-2 flex items-center justify-center"
+        >
+          {(
+            [
+              { href: "/about", label: "About" },
+              { href: "/contact", label: "Contact" },
+              { href: "/privacy", label: "Privacy" },
+              { href: "/terms", label: "Terms" },
+            ] as const
+          ).map((item, itemIndex) => (
+            <Fragment key={item.href}>
+              {itemIndex > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="text-[11px] opacity-40"
+                  style={{ color: "var(--wl-muted)" }}
+                >
+                  ·
+                </span>
+              ) : null}
+              <Link
+                className="inline-flex min-h-11 min-w-11 items-center justify-center px-2.5 text-[11.5px] font-bold text-[color:var(--wl-muted)] transition-colors hover:text-[color:var(--wl-ink)] focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-[color:var(--wl-blue)]"
+                href={item.href}
+                prefetch={false}
+              >
+                {item.label}
+              </Link>
+            </Fragment>
+          ))}
+        </nav>
       </div>
     </motion.div>
   )

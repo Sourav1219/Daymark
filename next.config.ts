@@ -49,10 +49,11 @@ const nextConfig: NextConfig = {
     // Next 16.4.5 can restore stale HMR hashes after a dev server restart
     // and repeatedly reload pages. Leave the production build cache intact.
     turbopackFileSystemCacheForDev: false,
-    // The public entry route is dominated by compact Tailwind CSS. Inlining it
-    // removes the stylesheet discovery round trip that Lighthouse reports as
-    // render-blocking, which is most valuable for first-time sign-in visits.
-    inlineCss: true,
+    // Keep inlineCss off: in Next 16.4.5 it duplicated CSS 3-4x inside
+    // self.__next_f.push() RSC payloads, bloating /sign-in to 676 KB HTML
+    // and /about to 715 KB HTML. Served once as an immutable stylesheet,
+    // pages stay tiny and cacheable across navigations.
+    inlineCss: false,
     // Integrity attributes protect cached JavaScript assets while public pages
     // use a static CSP and can therefore be served without a function.
     sri: { algorithm: "sha256" },
